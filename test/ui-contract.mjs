@@ -41,6 +41,10 @@ const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanife
 assert.match(config, /APP_NAME = 'Louvre Audio Map'/, 'app name must be Louvre Audio Map');
 assert.match(indexHtml, /icons\/icon-192\.png/, 'index.html must reference custom app icon');
 assert.match(indexHtml, /icons\/apple-touch-icon\.png/, 'index.html must reference apple-touch-icon');
+assert.match(indexHtml, /meta name="description"[^>]*非公式/, 'index.html must include an unofficial self-guide meta description');
+assert.match(indexHtml, /property="og:image" content="https:\/\/[^"]+\/og-image\.png"/, 'index.html must declare an absolute og:image URL');
+assert.match(indexHtml, /meta name="mobile-web-app-capable" content="yes"/, 'index.html must declare mobile-web-app-capable');
+assert.match(indexHtml, /<noscript>/, 'index.html must include a noscript fallback');
 assert.ok(manifest.icons.some(i => i.src.includes('icon-512.png')), 'manifest must include custom 512px PNG icon');
 assert.match(sw, /icons\/icon-192\.png/, 'Service Worker must cache custom app icons');
 assert.match(main, /class="splash-mona-frame"/, 'Mona Lisa opening popup frame must be rendered on splash');
