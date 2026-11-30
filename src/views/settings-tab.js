@@ -75,6 +75,17 @@ export function settingsTabView(ctx, hasMini) {
       </div>
       <div class="setting-row">
         <div>
+          <strong>${esc(tr('settings.themeTitle'))}</strong>
+          <small>${esc(tr('settings.themeSub'))}</small>
+        </div>
+        <div class="rate-chips" role="group" aria-label="${esc(tr('settings.themeTitle'))}">
+          <button type="button" class="chip ${state.themeMode === 'light' ? 'active' : ''}" data-set-theme="light" aria-pressed="${state.themeMode === 'light'}">${esc(tr('settings.themeLight'))}</button>
+          <button type="button" class="chip ${state.themeMode === 'dark' ? 'active' : ''}" data-set-theme="dark" aria-pressed="${state.themeMode === 'dark'}">${esc(tr('settings.themeDark'))}</button>
+          <button type="button" class="chip ${state.themeMode === 'system' ? 'active' : ''}" data-set-theme="system" aria-pressed="${state.themeMode === 'system'}">${esc(tr('settings.themeAuto'))}</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div>
           <strong>${esc(tr('settings.cacheTitle'))}</strong>
           <small>${esc(tr('settings.cacheCount', {count: state.downloaded.size}))}</small>
         </div>
@@ -99,7 +110,7 @@ export function settingsTabView(ctx, hasMini) {
           <small>${esc(tr('settings.speedSub'))}</small>
         </div>
         <div class="rate-chips">
-          ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${r}x</button>`).join('')}
+          ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${formatRate(r)}</button>`).join('')}
         </div>
       </div>
       <div class="setting-row">
@@ -189,6 +200,16 @@ export function wireSettingsTab(ctx) {
   document.querySelector('[data-sign-out]')?.addEventListener('click', () => cloudSync?.signOut());
   document.querySelector('[data-clear-cache]')?.addEventListener('click', audio.clearAudioCache);
   document.querySelector('[data-replay-onboarding]')?.addEventListener('click', () => startOnboardingTour(ctx));
+  document.querySelectorAll('[data-set-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.setTheme;
+      if (!['light', 'dark', 'system'].includes(next) || state.themeMode === next) return;
+      state.themeMode = next;
+      ctx.applyTheme?.(next);
+      ctx.persistState();
+      ctx.render({skipTransition: true});
+    });
+  });
   document.querySelector('[data-reset-progress]')?.addEventListener('click', () => {
     if (!window.confirm(t('settings.resetConfirm', null, state.lang))) return;
     ctx.clearProgressNotice();

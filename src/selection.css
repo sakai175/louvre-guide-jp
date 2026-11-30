@@ -1,1 +1,1 @@
-.audio-row.selected{background:#fff7f3;border-color:#dcbec0;box-shadow:inset 3px 0 0 var(--color-destination),0 4px 14px rgb(65 48 26 / 8%);outline:none}
+.audio-row.selected{background:var(--surface-dest-card);border-color:var(--border-dest-card);box-shadow:inset 3px 0 0 var(--color-destination),var(--shadow-selection);outline:none}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
+import {clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, orthogonalizePoints, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
 import {floorGeoData} from '../src/floor-map-geo.js';
 import {buildNavigationView, indexNavigationGraph, navigationStateForSelection, navigationStateFromRoute} from '../src/navigation.js';
 import {advanceOnRouteAudio} from '../src/route-progress.js';
@@ -358,4 +358,27 @@ console.log('floor map contract: passed');
   assert.ok(floorM1Svg.includes(expectedAttr), 'switching to floor -1 must preserve exact camera viewBox without reset');
   resetMapCameraView();
   assert.equal(getMapZoomPercent(), 100, 'resetMapCameraView must restore 100% view');
+}
+
+// Orthogonal route geometry: every rendered route polyline edge must be strictly horizontal or vertical
+{
+  const diagonal = orthogonalizePoints([[520, 370], [558, 369], [558, 290], [634, 220]]);
+  assert.ok(diagonal.length >= 3, 'orthogonalized route must contain right-angle segments');
+  assert.deepEqual(diagonal[0], [520, 370], 'route start anchor must stay exact');
+  assert.deepEqual(diagonal.at(-1), [634, 220], 'route end anchor must stay exact');
+  for (let i = 0; i < diagonal.length - 1; i += 1) {
+    const [x1, y1] = diagonal[i];
+    const [x2, y2] = diagonal[i + 1];
+    assert.ok(x1 === x2 || y1 === y2, `segment ${i} must be strictly horizontal or vertical: (${x1},${y1})->(${x2},${y2})`);
+  }
+  const f0Nav = buildNavigationView(navigationIndex, navigationStateForSelection(navigationIndex, ['venus', 'victory', 'mona'], 'victory'));
+  const f0Markup = floorMapMarkup({floor: 0, floorLabel: '0階', works, selectedId: 'victory', navigation: f0Nav, routeWorkIds: ['venus', 'victory', 'mona']});
+  for (const match of f0Markup.matchAll(/<polyline class="route-(?:active|passed)" points="([^"]+)"/g)) {
+    const pts = match[1].trim().split(/\s+/).map(pair => pair.split(',').map(Number));
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      assert.ok(x1 === x2 || y1 === y2, `rendered floor-0 route edge must be orthogonal: (${x1},${y1})->(${x2},${y2})`);
+    }
+  }
 }

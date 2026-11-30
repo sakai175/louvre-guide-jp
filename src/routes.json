@@ -1,5 +1,16 @@
 [
   {
+    "id": "preset-45",
+    "minutes": 45,
+    "kind": "time",
+    "label": "45分コース",
+    "subtitle": "超有名4作品を最短動線（0階→1階）で巡る",
+    "ids": ["venus", "victory", "mona", "catalog-0003"],
+    "visit": 6,
+    "walk": 13,
+    "buffer": 8
+  },
+  {
     "id": "preset-90",
     "minutes": 90,
     "kind": "time",

@@ -4221,19 +4221,6 @@
       "available": true
     },
     {
-      "from": "junction:f0:core",
-      "to": "junction:f0:denon",
-      "cost": 16,
-      "kind": "corridor",
-      "via": [
-        [
-          558,
-          290
-        ]
-      ],
-      "available": true
-    },
-    {
       "from": "junction:f0:denon",
       "to": "door:f0:403",
       "cost": 5,
@@ -5111,23 +5098,6 @@
         ],
         [
           733,
-          367
-        ]
-      ],
-      "available": true
-    },
-    {
-      "from": "junction:f1:core",
-      "to": "junction:f1:denon-east",
-      "cost": 16,
-      "kind": "corridor",
-      "via": [
-        [
-          664,
-          300
-        ],
-        [
-          664,
           367
         ]
       ],

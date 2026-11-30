@@ -1,7 +1,7 @@
 import {navigationStateForSelection, navigationStateFromRoute} from '../navigation.js';
 import {advanceOnRouteAudio, destinationWorkId} from '../route-progress.js';
 import {correctLocation, findRoomCandidates} from '../location-support.js';
-import {buildTimedRouteWorks, moveMyPlanItem, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, removeMyPlanItem, timeCourseBounds, toggleMyPlan} from '../my-plan.js';
+import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, buildTimedRouteWorks, isTimeCourseAllowed, moveMyPlanItem, optimizeFloorGroupedWorks, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, removeMyPlanItem, timeCourseBounds, toggleMyPlan} from '../my-plan.js';
 import {localizeRoute, localizeWork, t} from '../i18n.js';
 import {savePendingSharedPlan} from './plan-share.js';
 import {runWithRouteLoader} from './route-loader.js';
@@ -27,7 +27,7 @@ export function createPlanActions(ctx) {
     const mainSet = new Set(plan?.ids || []);
     const unique = [...new Set((rawIds || []).filter(id => id && ctx.byId[id] && !mainSet.has(id)))];
     if (unique.length <= 1) return {ids: unique, changed: false};
-    const result = optimizeRemainingWorks(ctx.navigationIndex, unique, ctx.state.viewed, {
+    const result = optimizeFloorGroupedWorks(ctx.navigationIndex, unique, ctx.state.viewed, {
       preferElevator: ctx.state.preferElevator,
       startNodeId: optionalAnchorNodeId(plan)
     });
@@ -193,7 +193,10 @@ export function createPlanActions(ctx) {
   }
 
   function chooseTimedCourse(minutes, count, {goMap = true, animate = true} = {}) {
-    const bounds = timeCourseBounds(minutes, ctx.maxRoutableCount);
+    // 無料プラン（planTier === 'free'）では45分コース・基準値前後1作品（3〜5作品）に制限する
+    const planTier = ctx.state.planTier || DEFAULT_PLAN_TIER;
+    const effectiveMinutes = isTimeCourseAllowed(minutes, {planTier}) ? minutes : FREE_PLAN_MINUTES;
+    const bounds = timeCourseBounds(effectiveMinutes, ctx.maxRoutableCount, {planTier});
     const safeCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
     const built = buildTimedRouteWorks(ctx.works, ctx.navigationIndex, {
       minutes: bounds.minutes,
@@ -578,6 +581,66 @@ export function createPlanActions(ctx) {
     ctx.render();
   }
 
+  function stepMapRoute(delta) {
+    const rIds = ctx.routableIds();
+    if (!rIds.length) return false;
+    const isComplete = Boolean(ctx.state.navigation?.routeComplete);
+    const currentDestId = isComplete
+      ? null
+      : (destinationWorkId(ctx.navigationIndex, ctx.state.navigation) || rIds.find(id => !ctx.state.viewed.has(id)) || rIds[0]);
+    const currentIndex = isComplete ? rIds.length : rIds.indexOf(currentDestId);
+
+    if (delta > 0) {
+      if (isComplete || !currentDestId) return false;
+      if (!ctx.state.viewed.has(currentDestId)) {
+        toggleViewed(currentDestId);
+        return true;
+      }
+      const nextId = rIds.slice(Math.max(0, currentIndex) + 1).find(id => !ctx.state.viewed.has(id)) || null;
+      if (nextId) {
+        const base = navigationStateForSelection(ctx.navigationIndex, rIds, nextId, ctx.navOptions());
+        ctx.state.navigation = {
+          ...base,
+          currentNodeId: `work:${currentDestId}`,
+          destinationNodeId: `work:${nextId}`,
+          routeComplete: false
+        };
+        ctx.state.selected = nextId;
+      } else {
+        ctx.state.navigation = {
+          ...(ctx.state.navigation || navigationStateFromRoute(ctx.navigationIndex, rIds)),
+          currentNodeId: `work:${currentDestId}`,
+          destinationNodeId: null,
+          routeComplete: true
+        };
+        ctx.state.selected = currentDestId;
+      }
+      ctx.persistState();
+      ctx.render();
+      return true;
+    }
+
+    if (delta < 0) {
+      const targetIndex = currentIndex - 1;
+      if (targetIndex < 0 || targetIndex >= rIds.length) return false;
+      const targetId = rIds[targetIndex];
+      ctx.state.viewed.delete(targetId);
+      ctx.state.navigation = navigationStateForSelection(ctx.navigationIndex, rIds, targetId, ctx.navOptions());
+      ctx.state.selected = targetId;
+      const targetNode = ctx.navigationIndex.nodes.get(`work:${targetId}`);
+      if (Number.isFinite(targetNode?.floor)) {
+        ctx.state.floor = targetNode.floor;
+      }
+      ctx.state.undo = null;
+      ctx.persistState();
+      const title = localizeWork(ctx.byId[targetId], ctx.state.lang)?.title ?? tr('notice.workFallback');
+      ctx.setNotice(tr('audio.backTargetNotice', {title}), false, 3000);
+      ctx.render();
+      return true;
+    }
+    return false;
+  }
+
   function handleRouteArrival(workId, eventId) {
     if (ctx.state.processedArrivalEvents.has(eventId)) return false;
     ctx.state.processedArrivalEvents.add(eventId);
@@ -778,6 +841,7 @@ export function createPlanActions(ctx) {
     handleMoveMyPlan,
     handleRemoveMyPlan,
     toggleViewed,
+    stepMapRoute,
     handleRouteArrival,
     undoArrival,
     lookupRoom,

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {indexNavigationGraph, navigationStateFromRoute, buildNavigationView} from '../src/navigation.js';
-import {activePlanMeta, buildTimedRouteWorks, countPaceZones, formatMinutesLabel, moveMyPlanItem, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, planStopEstimates, removeMyPlanItem, routableWorkIds, timeCourseBounds, toggleMyPlan} from '../src/my-plan.js';
+import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, activePlanMeta, buildTimedRouteWorks, countPaceZones, formatMinutesLabel, isTimeCourseAllowed, moveMyPlanItem, optimizeFloorGroupedWorks, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, planStopEstimates, removeMyPlanItem, routableWorkIds, timeCourseBounds, toggleMyPlan} from '../src/my-plan.js';
 import {createAppStore, STORAGE_KEY} from '../src/app/state.js';
 import {createPlanActions} from '../src/app/plan-actions.js';
 import {planTabView} from '../src/views/plan-tab.js';
+import {audioRowsMarkup, catalogAddSheetMarkup} from '../src/views/audio-tab.js';
+import {courseSelectView} from '../src/views/course-select.js';
 
 const graph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
 const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.meta.url), 'utf8'));
@@ -124,7 +126,7 @@ const timedMeta = activePlanMeta({
   customTimedMinutes: 120
 });
 assert.equal(timedMeta.ids.length, 16);
-assert.match(timedMeta.label, /120分コース（16作品）/);
+assert.match(timedMeta.label, /120分コース：16作品/);
 
 const theme = routes.find(route => route.kind === 'theme');
 const extraWork = works.find(work => index.nodes.has(`work:${work.id}`) && !theme.ids.includes(work.id) && !routes.find(route => route.id === 'preset-90').ids.includes(work.id));
@@ -166,18 +168,35 @@ const extraOptionalCandidates = works
   .slice(0, 3);
 assert.equal(actions.addOptionalWorksToActivePlan(extraOptionalCandidates.map(w => w.id)), true, 'multiple optional works can be added');
 const lastMainRoutable = ctx.currentPlan().routableIds.at(-1);
-const expectedOptionalOrder = optimizeWorkOrder(
+const expectedOptionalOrder = optimizeFloorGroupedWorks(
   index,
   [optionalWork.id, ...extraOptionalCandidates.map(w => w.id)],
+  store.state.viewed,
   {preferElevator: store.state.preferElevator, startNodeId: `work:${lastMainRoutable}`}
 ).ids;
-assert.deepEqual(store.state.optionalWorkIds[theme.id], expectedOptionalOrder, 'multiple optional works must be optimized among themselves starting from the end of the main plan');
+assert.deepEqual(store.state.optionalWorkIds[theme.id], expectedOptionalOrder, 'multiple optional works must be floor-grouped and optimized within each floor starting from the end of the main plan');
+// Verify explicit 1F -> 2F -> 0F one-way exit-bound floor order (same floor -> upper asc -> lower desc)
+const floor0SampleA = works.find(w => w.floor === 0 && index.nodes.has(`work:${w.id}`) && w.room === '403') || works.find(w => w.floor === 0 && index.nodes.has(`work:${w.id}`));
+const floor0SampleB = works.find(w => w.floor === 0 && index.nodes.has(`work:${w.id}`) && w.id !== floor0SampleA.id);
+const floor1Sample = works.find(w => w.floor === 1 && index.nodes.has(`work:${w.id}`) && w.id !== 'mona');
+const floor2Sample = works.find(w => w.floor === 2 && index.nodes.has(`work:${w.id}`));
+const groupedOptional = optimizeFloorGroupedWorks(
+  index,
+  [floor0SampleA.id, floor2Sample.id, floor0SampleB.id, floor1Sample.id],
+  new Set(),
+  {preferElevator: false, startNodeId: 'work:mona'}
+).ids;
+const groupedFloors = groupedOptional.map(id => index.nodes.get(`work:${id}`).floor);
+assert.deepEqual(groupedFloors, [1, 2, 0, 0], 'optional works starting from 1F must visit 1F -> 2F -> 0F without bouncing between floors');
 assert.deepEqual(ctx.routableIds().slice(-expectedOptionalOrder.length), expectedOptionalOrder, 'optimized optional works must follow the end of the main plan in routableIds');
 const planHtmlWithOptional = planTabView({...ctx, artworkImages: {}, appBase: new URL('../', import.meta.url)}, false);
 assert.match(planHtmlWithOptional, /data-promote-optional/, 'optional work must appear below the route');
 assert.match(planHtmlWithOptional, /plan-optional-divider/, 'optional section must be clearly visually separated from the main plan');
 assert.match(planHtmlWithOptional, /plan-card is-optional/, 'optional cards must have distinct styling from main plan cards');
-assert.match(planHtmlWithOptional, /status-pill optional/, 'optional cards must carry the optional status badge');
+assert.doesNotMatch(planHtmlWithOptional, /status-pill optional/, 'optional cards must not repeat the redundant optional badge inside the optional section');
+const optionalSectionHtml = planHtmlWithOptional.slice(planHtmlWithOptional.indexOf('plan-optional-list'));
+assert.match(optionalSectionHtml, /<span class="status-pill(?:\s+(?:dest|done))?">/, 'optional cards must always render a single-line status pill matching main plan cards');
+assert.match(optionalSectionHtml, /plan-card-actions is-optional-actions[\s\S]*?plan-card-action-row[\s\S]*?data-toggle-viewed[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?<\/div>\s*<div class="plan-card-action-row">[\s\S]*?data-promote-optional[\s\S]*?data-remove-optional/, 'optional card buttons must stay fixed in a 2-row layout (top: done/play/map, bottom: promote/remove)');
 for (const w of extraOptionalCandidates) {
   assert.equal(actions.removeOptionalWorkFromActivePlan(w.id), true);
 }
@@ -261,5 +280,64 @@ actions.choosePresetCourse('preset-90', {goMap: true, animate: false});
 assert.equal(store.state.floor, -2, 'starting a preset course must open the map at entrance floor (-2)');
 actions.chooseTimedCourse(120, 12, {goMap: true, animate: false});
 assert.equal(store.state.floor, -2, 'starting a timed course must open the map at entrance floor (-2)');
+assert.equal(store.state.planTier, DEFAULT_PLAN_TIER, 'initial planTier must default to free until billing is implemented');
+assert.equal(store.state.minutes, FREE_PLAN_MINUTES, 'free tier must restrict timed course creation to 45 minutes');
+assert.ok(store.state.customTimedIds.length >= 3 && store.state.customTimedIds.length <= 5, 'free tier 45-min course must clamp count to 4 ± 1 (3..5 works)');
+
+// Freemium bounds & UI verification (free tier vs future paid tier)
+const b45Free = timeCourseBounds(45, 100, {planTier: 'free'});
+assert.deepEqual({minutes: b45Free.minutes, min: b45Free.min, recommended: b45Free.recommended, max: b45Free.max}, {minutes: 45, min: 3, recommended: 4, max: 5});
+assert.equal(isTimeCourseAllowed(45, {planTier: 'free'}), true);
+assert.equal(isTimeCourseAllowed(90, {planTier: 'free'}), false);
+assert.equal(isTimeCourseAllowed(180, {planTier: 'free'}), false);
+assert.equal(isTimeCourseAllowed(90, {planTier: 'paid'}), true);
+const b90Paid = timeCourseBounds(90, 100, {planTier: 'paid'});
+assert.deepEqual({minutes: b90Paid.minutes, min: b90Paid.min, recommended: b90Paid.recommended, max: b90Paid.max}, {minutes: 90, min: 3, recommended: 8, max: 14});
+const freeCourseHtml = courseSelectView(ctx);
+assert.match(freeCourseHtml, /data-pick-minutes="45"[^>]*aria-pressed="true"(?![^>]*disabled)/, 'free tier course screen must allow selecting 45-min course');
+assert.match(freeCourseHtml, /data-pick-minutes="90"[^>]*disabled/, 'free tier course screen must lock 90-min course');
+assert.match(freeCourseHtml, /min="3" max="5"/, 'free tier slider must restrict count adjustment to 3..5');
+store.state.planTier = 'paid';
+const paidCourseHtml = courseSelectView(ctx);
+assert.doesNotMatch(paidCourseHtml, /data-pick-minutes="90"[^>]*disabled/, 'paid tier course screen must unlock 90-min course');
+actions.chooseTimedCourse(120, 12, {goMap: false, animate: false});
+assert.equal(store.state.minutes, 120, 'paid tier must allow creating 120-min timed course');
+assert.equal(store.state.customTimedIds.length, 12, 'paid tier must allow full work count range');
+store.state.planTier = DEFAULT_PLAN_TIER;
+
+// Audio catalog "+ 追加" must offer route/optional choice for the active course without overwriting with My Plan
+actions.choosePresetCourse('preset-90', {goMap: false, animate: false});
+const myPlanBeforeCatalogAdd = [...store.state.myPlanIds];
+const catalogCandidate = works.find(w => index.nodes.has(`work:${w.id}`) && !ctx.currentPlan().ids.includes(w.id));
+assert.ok(catalogCandidate, 'need a mapped work outside preset-90 for catalog add test');
+const audioRowHtml = audioRowsMarkup({...ctx, preferredLengthFor: () => 60}, [catalogCandidate]);
+assert.match(audioRowHtml, /data-catalog-add-work=/, 'audio catalog cards must open the route/optional choice sheet instead of forcing My Plan');
+assert.doesNotMatch(audioRowHtml, /data-toggle-myplan=/, 'audio catalog cards must not directly toggle myPlanIds');
+store.state.catalogAddWorkId = catalogCandidate.id;
+const addSheetHtml = catalogAddSheetMarkup(ctx);
+assert.match(addSheetHtml, /data-catalog-add-mode="route"/, 'catalog add sheet must offer adding to the active route');
+assert.match(addSheetHtml, /data-catalog-add-mode="optional"/, 'catalog add sheet must offer adding to optional works');
+assert.equal(actions.addOptionalWorkToActivePlan(catalogCandidate.id, {animate: false}), true);
+assert.equal(store.state.planMode, 'preset', 'adding an optional work from catalog must NOT switch planMode to myplan');
+assert.equal(store.state.routeId, 'preset-90', 'active preset course must remain selected');
+assert.deepEqual(store.state.myPlanIds, myPlanBeforeCatalogAdd, 'preset course catalog add must not mutate myPlanIds');
+assert.ok((store.state.optionalWorkIds['preset-90'] || []).includes(catalogCandidate.id), 'optional work must be attached to preset-90');
+assert.equal(actions.addWorkToActivePlan(catalogCandidate.id, {animate: false}), true);
+assert.equal(store.state.planMode, 'preset', 'adding to route from catalog must NOT switch planMode to myplan');
+assert.ok(ctx.currentPlan().ids.includes(catalogCandidate.id), 'work must be included in preset-90 route');
+store.state.catalogAddWorkId = null;
+
+// Map toolbar route stepping (next route & previous route)
+actions.choosePresetCourse('preset-45', {goMap: false, animate: false});
+store.state.viewed = new Set();
+const firstLegId = ctx.routableIds()[0];
+const secondLegId = ctx.routableIds()[1];
+assert.equal(actions.stepMapRoute(-1), false, 'cannot step before the first route leg');
+assert.equal(actions.stepMapRoute(1), true, 'next-route button must complete first stop and advance to second');
+assert.equal(store.state.viewed.has(firstLegId), true);
+assert.equal(store.state.navigation.destinationNodeId, `work:${secondLegId}`);
+assert.equal(actions.stepMapRoute(-1), true, 'previous-route button must restore the previous leg');
+assert.equal(store.state.viewed.has(firstLegId), false);
+assert.equal(store.state.navigation.destinationNodeId, `work:${firstLegId}`);
 
 console.log('my-plan and custom routing: passed');

@@ -17,7 +17,7 @@ export const WING_NAMES = Object.freeze({
   Sully: 'シュリー',
   Denon: 'ドゥノン'
 });
-export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+export const PLAYBACK_RATES = [0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
 export const DEFAULT_DURATIONS = [60, 120];
 
 export function formatWing(wing, lang = getLang()) {

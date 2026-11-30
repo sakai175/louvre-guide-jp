@@ -408,6 +408,135 @@ function facilityIconMarkup(item, facilityFilter, lang = getLang()) {
   return `<g class="facility facility-badge facility-${escapeHtml(item.type)} ${isPicked ? 'is-picked' : ''} ${isDimmed ? 'is-dimmed' : ''}" ${common} data-facility-type="${escapeHtml(item.type)}"${linkAttr} aria-label="${escapeHtml(ariaLabel)}">${pickRing}${facilityBadgeGraphic(item.type)}</g>`;
 }
 
+const round1 = value => Math.round(value * 10) / 10;
+
+function simplifyOrthogonalPoints(pts) {
+  const out = [];
+  for (const pt of pts) {
+    const p = [round1(pt[0]), round1(pt[1])];
+    const prev = out.at(-1);
+    if (prev && prev[0] === p[0] && prev[1] === p[1]) continue;
+    if (out.length >= 2) {
+      const a = out[out.length - 2];
+      const b = out[out.length - 1];
+      const sameX = a[0] === b[0] && b[0] === p[0];
+      const sameY = a[1] === b[1] && b[1] === p[1];
+      if (sameX || sameY) {
+        out[out.length - 1] = p;
+        continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+export function orthogonalizePoints(points) {
+  if (!Array.isArray(points) || points.length < 2) return Array.isArray(points) ? points : [];
+  const raw = [];
+  for (const pt of points) {
+    const p = [round1(pt[0]), round1(pt[1])];
+    const prev = raw.at(-1);
+    if (!prev || prev[0] !== p[0] || prev[1] !== p[1]) raw.push(p);
+  }
+  if (raw.length < 2) return raw;
+
+  const ortho = [raw[0]];
+  let prevDir = null;
+  for (let i = 0; i < raw.length - 1; i += 1) {
+    const [x1, y1] = ortho.at(-1);
+    const [x2, y2] = raw[i + 1];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) continue;
+    if (Math.abs(dx) < 0.05) {
+      ortho.push([x1, y2]);
+      prevDir = 'V';
+    } else if (Math.abs(dy) < 0.05) {
+      ortho.push([x2, y1]);
+      prevDir = 'H';
+    } else {
+      let horizontalFirst;
+      if (prevDir === 'H') {
+        horizontalFirst = true;
+      } else if (prevDir === 'V') {
+        horizontalFirst = false;
+      } else if (i + 2 < raw.length) {
+        const nextDx = Math.abs(raw[i + 2][0] - x2);
+        const nextDy = Math.abs(raw[i + 2][1] - y2);
+        // End moving in the same axis as the following segment to minimize turns.
+        horizontalFirst = nextDy >= nextDx;
+      } else {
+        horizontalFirst = Math.abs(dx) >= Math.abs(dy);
+      }
+      if (horizontalFirst) {
+        ortho.push([x2, y1], [x2, y2]);
+        prevDir = 'V';
+      } else {
+        ortho.push([x1, y2], [x2, y2]);
+        prevDir = 'H';
+      }
+    }
+  }
+
+  let cleaned = simplifyOrthogonalPoints(ortho);
+  const MICRO_JOG = 7;
+  for (let pass = 0; pass < 4; pass += 1) {
+    let changed = false;
+    for (let i = 0; i <= cleaned.length - 4; i += 1) {
+      const a = cleaned[i];
+      const b = cleaned[i + 1];
+      const c = cleaned[i + 2];
+      const d = cleaned[i + 3];
+      const abH = a[1] === b[1] && a[0] !== b[0];
+      const bcV = b[0] === c[0] && b[1] !== c[1];
+      const cdH = c[1] === d[1] && c[0] !== d[0];
+      const abV = a[0] === b[0] && a[1] !== b[1];
+      const bcH = b[1] === c[1] && b[0] !== c[0];
+      const cdV = c[0] === d[0] && c[1] !== d[1];
+      // Smooth tiny perpendicular corridor jitters while keeping exact start/end anchors.
+      if (abH && bcV && cdH && Math.abs(c[1] - b[1]) <= MICRO_JOG && Math.sign(b[0] - a[0]) === Math.sign(d[0] - c[0])) {
+        if (i > 0 && i + 3 < cleaned.length - 1) {
+          const targetY = Math.abs(d[0] - c[0]) >= Math.abs(b[0] - a[0]) ? c[1] : a[1];
+          cleaned[i][1] = targetY;
+          cleaned[i + 1][1] = targetY;
+          cleaned[i + 2][1] = targetY;
+          cleaned[i + 3][1] = targetY;
+          changed = true;
+          break;
+        }
+      } else if (abV && bcH && cdV && Math.abs(c[0] - b[0]) <= MICRO_JOG && Math.sign(b[1] - a[1]) === Math.sign(d[1] - c[1])) {
+        if (i > 0 && i + 3 < cleaned.length - 1) {
+          const targetX = Math.abs(d[1] - c[1]) >= Math.abs(b[1] - a[1]) ? c[0] : a[0];
+          cleaned[i][0] = targetX;
+          cleaned[i + 1][0] = targetX;
+          cleaned[i + 2][0] = targetX;
+          cleaned[i + 3][0] = targetX;
+          changed = true;
+          break;
+        }
+      }
+    }
+    cleaned = simplifyOrthogonalPoints(cleaned);
+    if (!changed) break;
+  }
+
+  // Final pass guaranteeing every consecutive edge is strictly horizontal or vertical.
+  const strict = [cleaned[0]];
+  for (let i = 1; i < cleaned.length; i += 1) {
+    const [x1, y1] = strict.at(-1);
+    const [x2, y2] = cleaned[i];
+    if (x1 !== x2 && y1 !== y2) strict.push([x2, y1]);
+    strict.push([x2, y2]);
+  }
+  return simplifyOrthogonalPoints(strict);
+}
+
+const orthogonalizeSegments = (segments, floor) => (segments ?? [])
+  .filter(segment => segment.floor === floor)
+  .map(segment => ({...segment, points: orthogonalizePoints(segment.points)}))
+  .filter(segment => segment.points.length >= 2);
+
 const polylineMarkup = (segments, floor, className) => segments
   .filter(segment => segment.floor === floor)
   .map(segment => `<polyline class="${className}" points="${segment.points.map(point => point.join(',')).join(' ')}"/>`)
@@ -493,8 +622,9 @@ function resolveCalloutPillPos(candidates, width, height, obstacles) {
 
 function routeLayerMarkup(floor, navigation, roomLabelBoxes = [], lang = getLang()) {
   if (!navigation) return {passedMarkup: '', activeMarkup: '', calloutsMarkup: '', avoidBoxes: []};
-  const activeSegments = (navigation.remainingSegments ?? []).filter(segment => segment.floor === floor);
-  const passed = polylineMarkup(navigation.passedSegments ?? [], floor, 'route-passed');
+  const passedSegments = orthogonalizeSegments(navigation.passedSegments, floor);
+  const activeSegments = orthogonalizeSegments(navigation.remainingSegments, floor);
+  const passed = polylineMarkup(passedSegments, floor, 'route-passed');
   const activeCasing = polylineMarkup(activeSegments, floor, 'route-active-casing');
   const active = polylineMarkup(activeSegments, floor, 'route-active');
   const dirArrows = routeDirectionArrowsMarkup(activeSegments, floor);

@@ -57,6 +57,8 @@ assert.match(main, /data-prefer-elevator/, 'route priority toggle (shortest vs e
 assert.match(main, /setPreferElevator\(!state\.preferElevator\)/, 'stairs/EV toggle must flip regardless of which side is tapped');
 assert.match(main, /data-toggle-autoplay/, 'continuous playback toggle must exist');
 assert.match(main, /data-set-large-text/, 'text size toggle must exist');
+assert.match(main, /data-set-theme="dark"/, 'settings tab must provide dark mode toggle');
+assert.match(css, /:root\[data-theme="dark"\]/, 'dark mode theme variables and styles must be defined');
 assert.match(main, /data-clear-search/, 'search clear button must exist');
 assert.match(main, /data-pick-minutes/, 'step 1 time picker must exist');
 assert.match(main, /data-count-slider/, 'step 2 work count slider must exist');
@@ -92,7 +94,11 @@ assert.doesNotMatch(main, /作品タップで解説を読みながら再生で�
 assert.match(main, /'tabs\.map': 'マップ'/);
 assert.match(main, /'tabs\.plan': 'プラン一覧'/);
 assert.match(main, /'tabs\.audio': '音声一覧'/);
-assert.match(main, /'tabs\.settings': '案内・設定'/);
+assert.match(main, /'tabs\.settings': '設定'/);
+const mainEntrySrc = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.doesNotMatch(mainEntrySrc, /class="header-app-icon"/, 'main header must not show the left app logo icon');
+assert.doesNotMatch(mainEntrySrc, /<div class="header-brand">\s*<img|<div class="header-brand">\s*<b>/s, 'main header must not show truncated app title text');
+assert.match(css, /\.plan-summary-card h1\s*\{[^}]*white-space:\s*nowrap/s, 'course title in plan summary must stay on a single line');
 assert.match(main, /data-set-lang/, 'language switcher controls must exist');
 assert.doesNotMatch(splashSource, /data-splash-lang|data-splash-start/, 'splash must not ask for language selection');
 const languageMarkup = languageSelectView({state: {lang: 'ja'}});
@@ -145,6 +151,25 @@ assert.match(css, /\.guide-push-enter\s*\{[^}]*guide-slide-from-right/, 'push/po
 assert.match(main, /data-seek/, 'Spotify-style player must provide interactive seek bar');
 assert.match(main, /data-open-audio-settings/, 'top-right audio settings trigger must exist');
 assert.match(main, /data-rate-slider/, 'audio settings must include playback speed adjustment');
+assert.match(main, /step="0\.2"/, 'audio speed slider must step in 0.2x increments');
+assert.match(main, /data-rate-tick=/, 'audio speed slider must plot tick marks aligned to each rate step');
+assert.match(css, /\.audio-settings-sheet\s*\{[^}]*min-height:\s*86dvh/s, 'audio settings sheet must open tall near the top of the viewport');
+assert.match(css, /\.rate-tick\s*\{[^}]*calc\(var\(--tick-pos,\s*0\)\s*\*\s*\(100%\s*-\s*var\(--rate-thumb\)\)\s*\+\s*var\(--rate-thumb\)\s*\/\s*2\)/s, 'speed tick labels must align mathematically with the slider thumb center');
+const audioTabSrc = await readFile(new URL('../src/views/audio-tab.js', import.meta.url), 'utf8');
+assert.doesNotMatch(audioTabSrc, /audio-settings-trigger/, 'audio catalog header must not display the redundant audio settings button below the title');
+assert.match(css, /\.audio-row-controls\s*\{[^}]*width:\s*100%/s, 'audio catalog row controls must fill the full card width without left whitespace');
+assert.match(css, /\.audio-row-controls\s+\.save-btn\s*\{[^}]*min-height:\s*54px/s, 'audio catalog row controls must be 1.5x taller (54px)');
+assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define light theme-color meta tag');
+assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define dark theme-color meta tag');
+assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/s, 'CSS must activate OS-linked dark mode via prefers-color-scheme: dark');
+assert.match(css, /\.fac-bg-wc\s*\{\s*fill:\s*#df7a20;/, 'AGENTS.md §3-2 WC orange color must be preserved');
+assert.match(css, /\.fac-bg-elevator\s*\{\s*fill:\s*#7c3aed;/, 'AGENTS.md §3-2 elevator purple color must be preserved');
+assert.match(css, /\.fac-bg-stairs-down\s*\{\s*fill:\s*#0e9457;/, 'AGENTS.md §3-2 stairs-down green color must be preserved');
+assert.match(css, /\.fac-bg-stairs-up\s*\{\s*fill:\s*#1565d8;/, 'AGENTS.md §3-2 stairs-up blue color must be preserved');
+const baseCss = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+assert.doesNotMatch(baseCss + css + indexHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'external Google Fonts requests must be completely removed for EU/GDPR and offline reliability');
+assert.match(baseCss, /--font-sans:/, 'base CSS must define system sans-serif font stack variable');
+assert.match(baseCss, /--font-serif:/, 'base CSS must define system serif font stack variable');
 assert.match(main, /data-bulk-download/, 'offline bulk course download must be provided');
 assert.match(main, /mediaSession/, 'Media Session API integration must be wired');
 assert.match(sw, /floor-map-geo\.js/, 'Service Worker must cache floor-map-geo.js for offline map support');
@@ -186,6 +211,9 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   const floorTabsHtml = htmlFloor0Dest.match(/<div class="floor-tabs[\s\S]*?<\/div>/)?.[0] || '';
   assert.doesNotMatch(floorTabsHtml, /<small>/, 'floor tabs must not display artwork count labels');
   assert.doesNotMatch(htmlFloor0Dest, /data-floor="1" data-destination-floor="true"/, 'non-destination floor must not be marked as destination');
+  assert.match(htmlFloor0Dest, /data-map-step-route="-1"[^>]*>1個前のルートを表示する<\/button>/, 'map toolbar must provide the previous-route button');
+  assert.match(htmlFloor0Dest, /data-map-step-route="1"[^>]*>次のルートに進む<\/button>/, 'map toolbar must provide the next-route button');
+  assert.doesNotMatch(htmlFloor0Dest, /data-open-plan/, 'map toolbar must no longer show the old プラン一覧を見る button');
 
   const htmlComplete = mapTabView(baseCtx({
     available: true,
@@ -198,6 +226,9 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
     plannedSegments: []
   }), false);
   assert.doesNotMatch(htmlComplete, /floor-next-badge|data-destination-floor="true"/, 'completed route must not show a 次の作品 floor badge');
+  assert.match(htmlComplete, /route-complete-celebration/, 'completed route must display the upgraded gallery celebration card');
+  assert.match(htmlComplete, /complete-emblem/, 'completed route celebration card must include the gallery crest emblem');
+  assert.match(htmlComplete, /おめでとうございます/, 'completed route celebration card must display a congratulatory message');
 }
 
 console.log('support and information UI contract: passed');

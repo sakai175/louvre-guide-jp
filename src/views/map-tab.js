@@ -120,6 +120,12 @@ export function mapTabView(ctx, hasMini) {
   const wcCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'wc').length;
   const cafeCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'cafe').length;
   const optionalRoutable = ctx.optionalRoutableIds ? ctx.optionalRoutableIds(plan) : [];
+  const routableAll = ctx.routableIds ? ctx.routableIds() : [...plan.routableIds, ...optionalRoutable];
+  const currentLegIndex = nav.complete
+    ? routableAll.length
+    : (destinationId ? routableAll.indexOf(destinationId) : -1);
+  const canStepPrev = routableAll.length > 0 && currentLegIndex > 0;
+  const canStepNext = routableAll.length > 0 && !nav.complete && Boolean(destinationId);
   const emptyOrCompleteNote = !(plan.routableIds.length || optionalRoutable.length)
     ? `<section class="route-guidance route-empty">
         <div><span class="guidance-label">${esc(tr('map.emptyTitle'))}</span><strong>${esc(tr('map.emptyStrong'))}</strong></div>
@@ -127,8 +133,29 @@ export function mapTabView(ctx, hasMini) {
         <button class="secondary compact-btn" type="button" data-go-audio-mapped>${esc(tr('map.emptyBtn', {count: works.filter(w => w.locationPrecision === 'room').length}))}</button>
       </section>`
     : nav.complete
-      ? `<section class="route-guidance route-complete" aria-label="${esc(tr('map.completeAria'))}">
-          <p class="next-action"><span>${esc(tr('map.completeLead'))}</span>${esc(tr('map.completeBody'))}</p>
+      ? `<section class="route-guidance route-complete route-complete-celebration" aria-label="${esc(tr('map.completeAria'))}">
+          <div class="complete-ornament" aria-hidden="true">
+            <svg viewBox="0 0 120 36" fill="none">
+              <path d="M8 18h30M82 18h30" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".55"/>
+              <path d="M46 18l4-4 4 4-4 4-4-4ZM66 18l4-4 4 4-4 4-4-4Z" fill="currentColor" opacity=".45"/>
+              <path d="M56 18l4-6 4 6-4 6-4-6Z" fill="currentColor" opacity=".8"/>
+            </svg>
+          </div>
+          <div class="complete-head">
+            <div class="complete-emblem" aria-hidden="true">
+              <svg viewBox="0 0 36 36" fill="none">
+                <path d="M9.5 24.5C6.5 21 6 15.5 8.5 11M26.5 24.5C29.5 21 30 15.5 27.5 11" stroke="#e9cb85" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M11 26.5c2 1.4 4.5 2.2 7 2.2s5-.8 7-2.2" stroke="#e9cb85" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M18 5.5l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4L18 5.5Z" fill="#f3d893"/>
+                <path d="M13 18.6l3.4 3.4 6.8-7.2" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="complete-heading-copy">
+              <span class="complete-badge">${esc(tr('map.completeBadge', {total: planTotal || viewedInPlan}))}</span>
+              <h2 class="complete-title">${esc(tr('map.completeLead'))}</h2>
+            </div>
+          </div>
+          <p class="complete-body">${esc(tr('map.completeBody'))}</p>
         </section>`
       : '';
 
@@ -194,8 +221,8 @@ export function mapTabView(ctx, hasMini) {
         ${planTotal ? `<div class="map-mini-progress" aria-hidden="true"><span style="width:${planPct}%"></span></div>` : ''}
       </div>
       <div class="map-toolbar-actions">
-        ${destWork && !state.viewed.has(destWork.id) ? `<button type="button" class="done-quick-cta map-done-cta" data-toggle-viewed="${esc(destWork.id)}" title="${esc(destWork.title)}">${esc(tr('plan.markDoneCta'))}</button>` : ''}
-        <button type="button" class="pill-action-btn" data-open-plan>${esc(tr('map.openPlan'))}</button>
+        <button type="button" class="pill-action-btn map-route-step-btn is-prev" data-map-step-route="-1" ${canStepPrev ? '' : 'disabled'}>${esc(tr('map.prevRouteBtn'))}</button>
+        <button type="button" class="done-quick-cta map-route-step-btn is-next" data-map-step-route="1" ${canStepNext ? '' : 'disabled'}>${esc(tr('map.nextRouteBtn'))}</button>
       </div>
     </div>
 
@@ -221,6 +248,13 @@ export function wireMapTab(ctx) {
       ctx.persistState();
       window.scrollTo(0, 0);
       ctx.render();
+    };
+  });
+  document.querySelectorAll('[data-map-step-route]').forEach(btn => {
+    btn.onclick = () => {
+      const delta = Number(btn.dataset.mapStepRoute);
+      if (!Number.isFinite(delta)) return;
+      planActions.stepMapRoute(delta);
     };
   });
 

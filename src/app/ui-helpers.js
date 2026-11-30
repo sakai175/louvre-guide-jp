@@ -24,7 +24,10 @@ export function formatClock(seconds) {
 }
 
 export function formatRate(rate) {
-  return `${Number(rate.toFixed(2))}x`;
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return '1.0x';
+  const rounded1 = Math.round(num * 10) / 10;
+  return Math.abs(num - rounded1) < 0.001 ? `${rounded1.toFixed(1)}x` : `${Number(num.toFixed(2))}x`;
 }
 
 export function wingClass(wing) {

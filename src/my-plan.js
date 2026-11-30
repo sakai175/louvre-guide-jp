@@ -2,26 +2,61 @@ import {shortestPath} from './navigation.js';
 import {priorityTierFor} from './catalog.js';
 import {getLang, localizeRoute, t} from './i18n.js';
 
+/**
+ * 【将来の課金機能（フリーミアムモデル）に向けた制限仕様メモ】
+ * - 無料（未課金）ユーザー（planTier === 'free'）：
+ *     1. 滞在時間は「45分コース」のみ選択可能（90 / 120 / 150 / 180分コースはロック）。
+ *     2. 巡る作品数の調整幅は、基準値（4作品）から前後1作品（3〜5作品）までに制限。
+ * - 有料（課金済み）ユーザー（planTier === 'paid'）：
+ *     1. 用意されているすべての滞在時間（45 / 90 / 120 / 150 / 180分コース）を選択可能。
+ *     2. 巡る作品数の調整幅も、従来通り「楽」から「大変」まで自由に動かせるよう制限を解除。
+ *
+ * ※ 課金機能未実装の暫定対応として、現在は全ユーザーに初期値 DEFAULT_PLAN_TIER = 'free' を適用している。
+ *    将来的に課金状態と連動させる際は、state.planTier を 'paid' | 'free' へ切り替えるだけで解除できる。
+ */
+export const FREE_PLAN_MINUTES = 45;
+export const FREE_PLAN_COUNT_DELTA = 1;
+export const DEFAULT_PLAN_TIER = 'free';
+
 const TIME_COURSE_BOUNDS = Object.freeze({
+  45: {min: 3, recommended: 4, max: 6},
   90: {min: 3, recommended: 8, max: 14},
   120: {min: 3, recommended: 12, max: 20},
   150: {min: 3, recommended: 15, max: 26},
   180: {min: 3, recommended: 18, max: 32}
 });
 
-export function timeCourseBounds(minutes, maxRoutable = 100) {
-  const m = Number(minutes) || 90;
+export function isTimeCourseAllowed(minutes, {planTier = DEFAULT_PLAN_TIER} = {}) {
+  if (planTier === 'paid') return true;
+  return Number(minutes) === FREE_PLAN_MINUTES;
+}
+
+export function timeCourseBounds(minutes, maxRoutable = 100, {planTier = 'paid'} = {}) {
+  const requested = Number(minutes) || FREE_PLAN_MINUTES;
+  const m = planTier === 'free' ? FREE_PLAN_MINUTES : requested;
   const preset = TIME_COURSE_BOUNDS[m];
-  const min = preset ? preset.min : 3;
-  const rawRec = preset ? preset.recommended : Math.max(min, Math.round(m / 10));
+  const baseMin = preset ? preset.min : 3;
+  const rawRec = preset ? preset.recommended : Math.max(baseMin, Math.round(m / 10));
   const rawMax = preset ? preset.max : Math.max(rawRec + 4, Math.round(m / 5.8));
-  const cap = Math.max(min, Number(maxRoutable) || rawMax);
-  const max = Math.min(rawMax, cap);
-  const recommended = Math.min(rawRec, max);
-  return {minutes: m, min, recommended, max};
+  const cap = Math.max(baseMin, Number(maxRoutable) || rawMax);
+  const fullMax = Math.min(rawMax, cap);
+  const recommended = Math.min(rawRec, fullMax);
+  if (planTier === 'free') {
+    const min = Math.max(baseMin, recommended - FREE_PLAN_COUNT_DELTA);
+    const max = Math.min(fullMax, recommended + FREE_PLAN_COUNT_DELTA);
+    return {minutes: m, min, recommended, max, restricted: true};
+  }
+  return {minutes: m, min: baseMin, recommended, max: fullMax, restricted: false};
 }
 
 export function countPaceZones(bounds) {
+  if (bounds.max - bounds.min === 2 && bounds.recommended > bounds.min && bounds.recommended < bounds.max) {
+    return [
+      {key: 'easy', min: bounds.min, max: bounds.min},
+      {key: 'standard', min: bounds.recommended, max: bounds.recommended},
+      {key: 'hard', min: bounds.max, max: bounds.max}
+    ];
+  }
   const easyMax = Math.min(bounds.max, Math.max(bounds.min, bounds.recommended - 2));
   const standardMax = Math.min(bounds.max, Math.max(easyMax, bounds.recommended + 1));
   return [
@@ -312,6 +347,93 @@ export function optimizeRemainingWorks(
   };
 }
 
+/**
+ * 延長プラン（時間が余れば見る作品）向け：
+ * 出口が -2階にある前提で、出発階を基準に
+ * 「同じ階 → 上の階（昇順） → 下の階（降順・-2階出口方向）」の一方向で階層グルーピングし、
+ * 各階グループ内では直前の地点から最短距離になるよう巡回順を最適化する。
+ */
+export function optimizeFloorGroupedWorks(
+  navigationIndex,
+  workIds,
+  viewedIds = null,
+  {preferElevator = false, startNodeId = 'entrance:pyramid:fm2'} = {}
+) {
+  const input = Array.isArray(workIds) ? [...workIds] : [];
+  if (input.length <= 1 || !navigationIndex?.nodes) {
+    return {ids: input, changed: false, beforeCost: 0, afterCost: 0, savedPercent: 0};
+  }
+  const viewedSet = viewedIds instanceof Set
+    ? viewedIds
+    : new Set(Array.isArray(viewedIds) ? viewedIds : []);
+  const doneIds = [];
+  const remainingIds = [];
+  for (const id of input) {
+    if (viewedSet.has(id)) doneIds.push(id);
+    else remainingIds.push(id);
+  }
+  if (remainingIds.length <= 1) {
+    const finalIds = [...doneIds, ...remainingIds];
+    const changed = finalIds.some((id, idx) => id !== input[idx]);
+    return {ids: finalIds, changed, beforeCost: 0, afterCost: 0, savedPercent: 0};
+  }
+
+  let anchorNode = startNodeId && navigationIndex.nodes.has(startNodeId)
+    ? startNodeId
+    : 'entrance:pyramid:fm2';
+  for (let i = doneIds.length - 1; i >= 0; i -= 1) {
+    const candidate = `work:${doneIds[i]}`;
+    if (navigationIndex.nodes.has(candidate)) {
+      anchorNode = candidate;
+      break;
+    }
+  }
+  const startFloor = navigationIndex.nodes.get(anchorNode)?.floor ?? -2;
+
+  const byFloor = new Map();
+  const unmapped = [];
+  for (const id of remainingIds) {
+    const node = navigationIndex.nodes.get(`work:${id}`);
+    if (!node || !Number.isFinite(node.floor)) {
+      unmapped.push(id);
+      continue;
+    }
+    if (!byFloor.has(node.floor)) byFloor.set(node.floor, []);
+    byFloor.get(node.floor).push(id);
+  }
+
+  const presentFloors = [...byFloor.keys()];
+  const orderedFloors = [
+    ...(byFloor.has(startFloor) ? [startFloor] : []),
+    ...presentFloors.filter(f => f > startFloor).sort((a, b) => a - b),
+    ...presentFloors.filter(f => f < startFloor).sort((a, b) => b - a)
+  ];
+
+  const orderedRoutable = [];
+  let cursorNodeId = anchorNode;
+  for (const floor of orderedFloors) {
+    const floorIds = byFloor.get(floor) || [];
+    const opt = floorIds.length > 1
+      ? optimizeWorkOrder(navigationIndex, floorIds, {preferElevator, startNodeId: cursorNodeId}).ids
+      : floorIds;
+    orderedRoutable.push(...opt);
+    const lastId = opt.at(-1);
+    if (lastId && navigationIndex.nodes.has(`work:${lastId}`)) {
+      cursorNodeId = `work:${lastId}`;
+    }
+  }
+
+  const finalIds = [...doneIds, ...orderedRoutable, ...unmapped];
+  const changed = finalIds.some((id, idx) => id !== input[idx]);
+  return {
+    ids: finalIds,
+    changed,
+    beforeCost: 0,
+    afterCost: 0,
+    savedPercent: 0
+  };
+}
+
 export function formatMinutesLabel(minutes, lang = getLang()) {
   const rounded = Math.round(minutes * 2) / 2;
   const value = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
@@ -412,7 +534,7 @@ export function activePlanMeta({planMode, routeId, minutes, routes, myPlanIds, s
   const editedIds = Array.isArray(routeEdits?.[route?.id]) ? routeEdits[route.id] : null;
   const timedIds = editedIds !== null ? editedIds : customTimedIds;
   if (route?.kind !== 'theme' && Array.isArray(timedIds) && (editedIds !== null || timedIds.length)) {
-    const targetMinutes = Number(customTimedMinutes || minutes || route?.minutes || 90);
+    const targetMinutes = Number(customTimedMinutes || route?.minutes || minutes || 90);
     const bounds = timeCourseBounds(targetMinutes, 120);
     const pace = paceSummaryFor(targetMinutes, timedIds.length, bounds, lang);
     const audioMinutes = timedIds.length ? Math.ceil((timedIds.length * duration) / 60) : 0;
@@ -424,7 +546,7 @@ export function activePlanMeta({planMode, routeId, minutes, routes, myPlanIds, s
       : 0;
     return {
       mode: 'preset',
-      id: `preset-${targetMinutes}`,
+      id: route?.id ?? `preset-${targetMinutes}`,
       kind: 'time',
       label: t('routes.customTimed.label', {minutes: targetMinutes, count: timedIds.length}, lang),
       subtitle: editedIds !== null ? t('routes.edited.subtitle', null, lang) : t('routes.customTimed.subtitle', {pace: pace.label}, lang),

@@ -50,6 +50,10 @@ export function audioSettingsModalMarkup(ctx) {
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   if (!state.audioSettingsOpen) return '';
+  const minRate = PLAYBACK_RATES[0];
+  const maxRate = PLAYBACK_RATES[PLAYBACK_RATES.length - 1];
+  const clampedRate = Math.min(maxRate, Math.max(minRate, state.playbackRate));
+  const rateRatio = (clampedRate - minRate) / (maxRate - minRate);
   return `<div class="sheet-backdrop" data-close-audio-settings></div>
   <section class="audio-settings-sheet" role="dialog" aria-modal="true" aria-label="${esc(tr('mini.settingsTitle'))}">
     <div class="sheet-handle-bar">
@@ -62,10 +66,19 @@ export function audioSettingsModalMarkup(ctx) {
         <strong>${esc(tr('mini.speedTitle'))}</strong>
         <span class="rate-value-badge" data-rate-readout>${formatRate(state.playbackRate)}</span>
       </div>
-      <input class="rate-slider" type="range" min="0.5" max="2" step="0.05" value="${state.playbackRate}" data-rate-slider aria-label="${esc(tr('mini.speedSliderAria'))}">
-      <div class="rate-slider-scale"><span>${esc(tr('mini.speedSlow'))}</span><span>${esc(tr('mini.speedNormal'))}</span><span>${esc(tr('mini.speedFast'))}</span></div>
-      <div class="rate-chips">
-        ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${r}x</button>`).join('')}
+      <div class="rate-slider-wrap">
+        <input class="rate-slider" type="range" min="${minRate}" max="${maxRate}" step="0.2" value="${clampedRate}" style="--rate-ratio:${rateRatio.toFixed(6)}" data-rate-slider aria-label="${esc(tr('mini.speedSliderAria'))}">
+        <div class="rate-slider-scale" aria-hidden="true">
+          ${PLAYBACK_RATES.map(r => {
+            const pos = (r - minRate) / (maxRate - minRate);
+            const isActive = Math.abs(state.playbackRate - r) < 0.01;
+            const isNormal = Math.abs(r - 1.0) < 0.01;
+            return `<span class="rate-tick ${isActive ? 'is-active' : ''} ${isNormal ? 'is-normal' : ''}" data-rate-tick="${r}" style="--tick-pos:${pos.toFixed(6)}"><i class="rate-tick-mark"></i><em class="rate-tick-label">${formatRate(r)}</em>${isNormal ? `<small class="rate-tick-sub">${esc(tr('mini.textNormal'))}</small>` : ''}</span>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="rate-chips rate-preset-chips">
+        ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${formatRate(r)}</button>`).join('')}
       </div>
     </div>
     <div class="audio-setting-block audio-setting-inline">

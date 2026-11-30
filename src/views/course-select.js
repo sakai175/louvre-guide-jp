@@ -1,4 +1,4 @@
-import {countPaceZones, timeCourseBounds} from '../my-plan.js';
+import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, countPaceZones, isTimeCourseAllowed, timeCourseBounds} from '../my-plan.js';
 import {SUPPORTED_LANGS, localizeRoute, t} from '../i18n.js';
 import {esc} from '../app/ui-helpers.js';
 
@@ -27,8 +27,11 @@ export function courseSelectView(ctx) {
     ? `<button class="text-back-btn" type="button" data-cancel-course>${esc(tr('course.backBtn'))}</button>`
     : `<button class="text-back-btn" type="button" data-back-language>← ${esc(tr('app.splashLangLabel'))}</button>`;
   const isThemeActive = state.hasChosenCourse && state.planMode === 'preset' && themeRoutes.some(r => r.id === state.routeId);
-  const selectedMinutes = state.draftMinutes || 90;
-  const bounds = timeCourseBounds(selectedMinutes, maxRoutableCount);
+  // 無料ユーザー（暫定の初期状態）は45分コース・作品数±1のみ許可。有料化後は state.planTier = 'paid' で全コース・全幅を解放する。
+  const planTier = state.planTier || DEFAULT_PLAN_TIER;
+  const isPaid = planTier === 'paid';
+  const selectedMinutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
+  const bounds = timeCourseBounds(selectedMinutes, maxRoutableCount, {planTier});
   const selectedCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(state.draftCount || bounds.recommended)));
   const paceZones = countPaceZones(bounds);
   const zoneEndPct = key => {
@@ -46,12 +49,15 @@ export function courseSelectView(ctx) {
       <div class="step-head"><span class="step-num">STEP 1</span><strong>${esc(tr('course.step1Title'))}</strong></div>
       <div class="time-pick-grid">
         ${timeRoutes.map(item => {
-          const isPicked = selectedMinutes === item.minutes;
-          return `<button class="time-pick-card ${isPicked ? 'active' : ''}" type="button" data-pick-minutes="${item.minutes}" aria-pressed="${isPicked}">
+          const allowed = isTimeCourseAllowed(item.minutes, {planTier});
+          const isPicked = allowed && selectedMinutes === item.minutes;
+          return `<button class="time-pick-card ${isPicked ? 'active' : ''} ${allowed ? '' : 'is-locked'}" type="button" data-pick-minutes="${item.minutes}" aria-pressed="${isPicked}" ${allowed ? '' : 'disabled'}>
             <strong>${item.minutes}<small>${esc(tr('course.minUnit'))}</small></strong>
+            ${allowed ? '' : `<span class="time-lock-badge">${esc(tr('course.paidOnlyBadge'))}</span>`}
           </button>`;
         }).join('')}
       </div>
+      ${!isPaid ? `<p class="course-tier-note">${esc(tr('course.freeLimitNote'))}</p>` : ''}
     </section>
 
     <section class="step-block" aria-label="${esc(tr('course.step2Aria'))}">
@@ -61,7 +67,7 @@ export function courseSelectView(ctx) {
           <div class="count-slider-col">
             <input class="count-slider" type="range" min="${bounds.min}" max="${bounds.max}" step="1" value="${selectedCount}" style="--easy-end:${zoneEndPct('easy')}%;--standard-end:${zoneEndPct('standard')}%" data-count-slider aria-label="${esc(tr('course.sliderAria'))}" aria-describedby="count-pace-legend">
             <div class="count-pace-legend" id="count-pace-legend">
-              ${paceZones.map(zone => `<span class="count-pace-zone ${zone.key}"><i aria-hidden="true"></i>${esc(tr('course.paceZone.' + zone.key))} <small>${zone.min}–${zone.max}</small></span>`).join('')}
+              ${paceZones.map(zone => `<span class="count-pace-zone ${zone.key}"><i aria-hidden="true"></i>${esc(tr('course.paceZone.' + zone.key))} <small>${zone.min === zone.max ? zone.min : `${zone.min}–${zone.max}`}</small></span>`).join('')}
             </div>
           </div>
           <label class="count-number-box">
@@ -113,8 +119,11 @@ export function courseSelectView(ctx) {
 
 export function wireCourseSelect(ctx) {
   const {state, maxRoutableCount, planActions} = ctx;
+  const activePlanTier = () => state.planTier || DEFAULT_PLAN_TIER;
   const syncCountUI = rawValue => {
-    const bounds = timeCourseBounds(state.draftMinutes || 90, maxRoutableCount);
+    const planTier = activePlanTier();
+    const minutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
+    const bounds = timeCourseBounds(minutes, maxRoutableCount, {planTier});
     const parsed = Math.round(Number(rawValue));
     if (!Number.isFinite(parsed)) return;
     const clamped = Math.max(bounds.min, Math.min(bounds.max, parsed));
@@ -129,8 +138,10 @@ export function wireCourseSelect(ctx) {
 
   document.querySelectorAll('[data-pick-minutes]').forEach(btn => {
     btn.onclick = () => {
+      const planTier = activePlanTier();
       const m = Number(btn.dataset.pickMinutes);
-      const bounds = timeCourseBounds(m, maxRoutableCount);
+      if (!isTimeCourseAllowed(m, {planTier})) return;
+      const bounds = timeCourseBounds(m, maxRoutableCount, {planTier});
       state.draftMinutes = bounds.minutes;
       state.draftCount = bounds.recommended;
       ctx.render();
@@ -151,7 +162,9 @@ export function wireCourseSelect(ctx) {
     event.target.value = String(state.draftCount);
   });
   document.querySelector('[data-start-timed-route]')?.addEventListener('click', () => {
-    planActions.chooseTimedCourse(state.draftMinutes || 90, state.draftCount, {goMap: true});
+    const planTier = activePlanTier();
+    const minutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
+    planActions.chooseTimedCourse(minutes, state.draftCount, {goMap: true});
   });
   document.querySelectorAll('[data-course-id]').forEach(btn => {
     btn.onclick = () => planActions.choosePresetCourse(btn.dataset.courseId, {goMap: true});

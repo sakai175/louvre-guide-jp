@@ -179,6 +179,17 @@ export function createAudioController(ctx) {
       ctx.render();
     } else {
       document.querySelectorAll('[data-rate-readout]').forEach(el => { el.textContent = formatRate(next); });
+      document.querySelectorAll('[data-rate-slider]').forEach(slider => {
+        const min = Number(slider.min);
+        const max = Number(slider.max);
+        if (Number.isFinite(min) && Number.isFinite(max) && max > min) {
+          const ratio = Math.max(0, Math.min(1, (next - min) / (max - min)));
+          slider.style.setProperty('--rate-ratio', ratio.toFixed(6));
+        }
+      });
+      document.querySelectorAll('[data-rate-tick]').forEach(tick => {
+        tick.classList.toggle('is-active', Math.abs(Number(tick.dataset.rateTick) - next) < 0.01);
+      });
       document.querySelectorAll('[data-set-rate]').forEach(btn => {
         btn.classList.toggle('active', Math.abs(Number(btn.dataset.setRate) - next) < 0.01);
       });

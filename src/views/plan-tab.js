@@ -94,9 +94,8 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
           ${thumbMarkup(ctx, work, 'thumb-md')}
           <div class="plan-card-copy">
             <div class="plan-card-badges">
-              <span class="status-pill optional">${esc(tr('plan.optionalBadge'))}</span>
               ${priorityBadgeMarkup(work, lang)}
-              ${isDest ? `<span class="status-pill dest">${esc(tr('plan.statusDest'))}</span>` : isViewed ? `<span class="status-pill done">${esc(tr('plan.statusDone'))}</span>` : ''}
+              ${isDest ? `<span class="status-pill dest">${esc(tr('plan.statusDest'))}</span>` : isViewed ? `<span class="status-pill done">${esc(tr('plan.statusDone'))}</span>` : `<span class="status-pill">${esc(tr('plan.statusPlanned'))}</span>`}
               ${!mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
             </div>
             <strong>${esc(work.title)}</strong>
@@ -106,15 +105,19 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
             </div>
           </div>
         </div>
-        <div class="plan-card-actions">
-          <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(id)}" aria-pressed="${isViewed}">
-            <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
-            <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
-          </button>
-          <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
-          ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
-          ${mapped ? `<button type="button" class="action-chip" data-promote-optional="${esc(id)}">${esc(tr('plan.promoteOptional'))}</button>` : ''}
-          <button type="button" class="action-chip" data-remove-optional="${esc(id)}">${esc(tr('plan.removeOptional'))}</button>
+        <div class="plan-card-actions is-optional-actions">
+          <div class="plan-card-action-row">
+            <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(id)}" aria-pressed="${isViewed}">
+              <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
+              <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
+            </button>
+            <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
+            ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
+          </div>
+          <div class="plan-card-action-row">
+            ${mapped ? `<button type="button" class="action-chip" data-promote-optional="${esc(id)}">${esc(tr('plan.promoteOptional'))}</button>` : ''}
+            <button type="button" class="action-chip" data-remove-optional="${esc(id)}">${esc(tr('plan.removeOptional'))}</button>
+          </div>
         </div>
       </li>`;
     }).join('')}</ol>
@@ -179,12 +182,10 @@ export function planTabView(ctx, hasMini) {
   return `<main class="tab-screen plan-screen ${hasMini ? 'has-mini-player' : ''}">
     <section class="plan-summary-card ${isAllDone ? 'is-complete' : ''}">
       <div class="plan-summary-top">
-        <div>
-          <span class="eyebrow">${esc(plan.isShared ? tr('plan.eyebrowShared') : plan.isCustom ? tr('plan.eyebrowCustom') : plan.kind === 'theme' ? tr('plan.eyebrowTheme') : tr('plan.eyebrowRec'))}</span>
-          <h1>${esc(plan.label)}</h1>
-        </div>
+        <span class="eyebrow">${esc(plan.isShared ? tr('plan.eyebrowShared') : plan.isCustom ? tr('plan.eyebrowCustom') : plan.kind === 'theme' ? tr('plan.eyebrowTheme') : tr('plan.eyebrowRec'))}</span>
         <div class="plan-progress-badge">${esc(tr('plan.progressBadge', {viewed: viewedInPlan, total: items.length}))}${items.length ? ` (${pct}%)` : ''}${optionalIds.length ? `<span class="plan-optional-summary-pill">${esc(tr('plan.optionalSummaryPill', {count: optionalIds.length}))}</span>` : ''}</div>
       </div>
+      <h1 class="plan-summary-title">${esc(plan.label)}</h1>
       ${items.length ? `<div class="plan-progress-panel">
         <div class="plan-progress-foot">
           ${isAllDone
@@ -247,17 +248,20 @@ export function planTabView(ctx, hasMini) {
             </div>
           </div>
           <div class="plan-card-actions">
-            <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(work.id)}" aria-pressed="${isViewed}">
-              <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
-              <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
-            </button>
-            <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(work.id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
-            ${hasMap ? `<button type="button" class="action-chip" data-show-map="${esc(work.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
-            ${plan.isCustom ? `
+            <div class="plan-card-action-row">
+              <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(work.id)}" aria-pressed="${isViewed}">
+                <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
+                <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
+              </button>
+              <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(work.id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
+              ${hasMap ? `<button type="button" class="action-chip" data-show-map="${esc(work.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
+              ${!plan.isCustom && !plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
+            </div>
+            ${plan.isCustom ? `<div class="plan-card-action-row">
               <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveUpAria'))}">↑</button>
               <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="1" ${index === items.length - 1 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveDownAria'))}">↓</button>
-            ` : ''}
-            ${!plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
+              ${!plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
+            </div>` : ''}
           </div>
         </li>`;
       }).join('')}

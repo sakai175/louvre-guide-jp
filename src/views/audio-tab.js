@@ -1,7 +1,8 @@
 import {audioLengthsFor, catalogWorks, priorityTierFor} from '../catalog.js';
 import {activePlanMeta} from '../my-plan.js';
 import {localizeWork, t} from '../i18n.js';
-import {creatorMeta, esc, formatAudioLengthLabel, formatRate, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
+import {creatorMeta, esc, formatAudioLengthLabel, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function visibleAudioWorks(ctx) {
   const {works, state} = ctx;
@@ -21,13 +22,19 @@ export function audioRowsMarkup(ctx, items) {
   if (!items.length) {
     return `<div class="empty-catalog"><p>${esc(tr('catalog.emptyMsg'))}</p><button type="button" class="secondary compact-btn" data-reset-audio-filter>${esc(tr('catalog.resetFilterBtn'))}</button></div>`;
   }
-  const myPlanSet = new Set(state.myPlanIds);
+  const plan = ctx.currentPlan ? ctx.currentPlan() : {id: 'myplan', ids: state.myPlanIds || [], isShared: false};
+  const activeRouteSet = new Set(plan.ids || []);
+  const activeOptionalSet = new Set(
+    plan.isShared
+      ? []
+      : (ctx.optionalIdsFor ? ctx.optionalIdsFor(plan) : (state.optionalWorkIds?.[plan.id] || []))
+  );
   return items.map(rawWork => {
     const work = localizeWork(rawWork, lang);
     const lengths = audioLengthsFor(work);
     const length = ctx.preferredLengthFor(work);
     const saved = state.downloaded.has(`${work.id}-${length}`);
-    const inMyPlan = myPlanSet.has(work.id);
+    const inActivePlan = activeRouteSet.has(work.id) || activeOptionalSet.has(work.id);
     const isPlaying = state.playing === work.id;
     const isMapped = work.locationPrecision === 'room' || work.locationPrecision === 'area';
     const locClass = work.locationPrecision === 'off-view'
@@ -40,7 +47,7 @@ export function audioRowsMarkup(ctx, items) {
     const lengthSelect = lengths.length > 1
       ? `<select data-audio-length="${esc(work.id)}" aria-label="${esc(tr('catalog.lengthAria', {title: work.title}))}">${lengths.map(opt => `<option value="${opt}" ${length === opt ? 'selected' : ''}>${esc(formatAudioLengthLabel(opt, lang))}</option>`).join('')}</select>`
       : '';
-    return `<article class="audio-row ${state.selected === work.id ? 'selected' : ''} ${isPlaying ? 'is-playing' : ''} ${inMyPlan ? 'in-myplan' : ''}" id="audio-row-${esc(work.id)}">
+    return `<article class="audio-row ${state.selected === work.id ? 'selected' : ''} ${isPlaying ? 'is-playing' : ''} ${inActivePlan ? 'in-myplan' : ''}" id="audio-row-${esc(work.id)}">
       <div class="audio-row-main" data-open-detail="${esc(work.id)}" role="button" tabindex="0">
         ${thumbMarkup(ctx, work, 'thumb-sm')}
         <div class="audio-row-copy">
@@ -55,9 +62,9 @@ export function audioRowsMarkup(ctx, items) {
       </div>
       <div class="audio-row-controls">
         ${lengthSelect}
-        <button type="button" class="myplan-toggle-btn ${inMyPlan ? 'active' : ''}" data-toggle-myplan="${esc(work.id)}" aria-label="${esc(tr('catalog.toggleMyPlanAria'))}" aria-pressed="${inMyPlan}">
-          <span aria-hidden="true">${inMyPlan ? '★' : '＋'}</span>
-          <span>${esc(inMyPlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}</span>
+        <button type="button" class="myplan-toggle-btn ${inActivePlan ? 'active' : ''}" data-catalog-add-work="${esc(work.id)}" aria-label="${esc(tr('plan.addWorkBtn'))}" aria-pressed="${inActivePlan}">
+          <span aria-hidden="true">${inActivePlan ? '★' : '＋'}</span>
+          <span>${esc(inActivePlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}</span>
         </button>
         <button type="button" class="play-btn ${isPlaying ? 'active' : ''}" data-audio-play="${esc(work.id)}" aria-label="${esc(isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${isPlaying ? '⏸' : '▶'}</button>
         <button type="button" class="save-btn" data-audio-download="${esc(work.id)}" ${saved ? 'disabled' : ''}>${saved ? '✓' : esc(tr('catalog.saveBtn'))}</button>
@@ -86,7 +93,7 @@ export function audioTabView(ctx, hasMini) {
         lang
       })
     : null;
-  const hasDock = myPlanCount > 0;
+  const hasDock = state.planMode === 'myplan' && myPlanCount > 0;
   return `<main class="tab-screen audio-screen ${hasMini ? 'has-mini-player' : ''} ${hasDock ? 'has-myplan-dock' : ''}">
     <section class="audio-header">
       <div class="audio-header-top">
@@ -94,10 +101,6 @@ export function audioTabView(ctx, hasMini) {
           <div class="eyebrow">${esc(tr('catalog.eyebrow'))}</div>
           <h1>${esc(tr('catalog.title', {total: works.length}))}</h1>
         </div>
-        <button type="button" class="audio-settings-trigger" data-open-audio-settings aria-label="${esc(tr('catalog.audioSettingsOpenAria'))}">
-          <span aria-hidden="true">⚙</span>
-          <span>${esc(tr('catalog.audioSettingsBtn', {rate: formatRate(state.playbackRate)}))}</span>
-        </button>
       </div>
     </section>
     <section class="audio-catalog" aria-label="${esc(tr('catalog.listAria'))}">
@@ -169,10 +172,13 @@ export function wireAudioRows(ctx) {
       audio.saveAudioButton(btn, id, length);
     };
   });
-  document.querySelectorAll('.audio-list [data-toggle-myplan]').forEach(btn => {
+  document.querySelectorAll('.audio-list [data-catalog-add-work]').forEach(btn => {
     btn.onclick = event => {
       event.stopPropagation();
-      planActions.handleToggleMyPlan(btn.dataset.toggleMyplan);
+      const workId = btn.dataset.catalogAddWork;
+      if (!workId || !byId[workId]) return;
+      state.catalogAddWorkId = workId;
+      ctx.render({overlayOnly: true});
     };
   });
   document.querySelectorAll('.audio-list [data-open-detail]').forEach(el => {
@@ -224,4 +230,95 @@ export function wireAudioTab(ctx) {
     };
   });
   wireAudioRows(ctx);
+}
+
+export function catalogAddSheetMarkup(ctx) {
+  const {state, byId, navigationIndex} = ctx;
+  const workId = state.catalogAddWorkId;
+  if (!workId || !byId[workId]) return '';
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
+  const work = localizeWork(byId[workId], lang);
+  const plan = ctx.currentPlan();
+  const mapped = navigationIndex.nodes.has(`work:${workId}`);
+  const inRoute = plan.ids.includes(workId);
+  const optionalIds = plan.isShared ? [] : (ctx.optionalIdsFor ? ctx.optionalIdsFor(plan) : (state.optionalWorkIds?.[plan.id] || []));
+  const inOptional = !inRoute && optionalIds.includes(workId);
+  return `<div class="sheet-backdrop" data-close-catalog-add></div>
+  <section class="catalog-add-sheet" role="dialog" aria-modal="true" aria-label="${esc(tr('plan.addMethodTitle'))}">
+    <div class="sheet-handle-bar">
+      <span class="sheet-grabber" aria-hidden="true"></span>
+      <h2>${esc(tr('plan.addMethodTitle'))}</h2>
+      <button type="button" class="sheet-close-btn" data-close-catalog-add aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
+    </div>
+    <div class="catalog-add-target">
+      ${thumbMarkup(ctx, work, 'thumb-sm')}
+      <div class="catalog-add-target-copy">
+        <span class="catalog-add-course-pill">${esc(plan.label)}</span>
+        <strong>${esc(work.title)}</strong>
+        <small>${esc(workStatus(work, lang))}</small>
+      </div>
+    </div>
+    ${plan.isShared ? `<div class="catalog-add-shared-note">
+      <p>${esc(tr('share.copyToMyPlanBtn'))}</p>
+      <button type="button" class="primary compact-btn" data-copy-active-shared>${esc(tr('share.copyToMyPlanBtn'))}</button>
+    </div>` : `<p class="catalog-add-intro">${esc(tr('plan.addMethodIntro'))}</p>
+    <div class="plan-add-choices">
+      <button type="button" class="plan-add-choice" data-catalog-add-mode="route" ${!mapped || inRoute ? 'disabled' : ''}>
+        <div class="catalog-add-choice-head">
+          <strong>${esc(tr('plan.addRouteChoice'))}</strong>
+          ${inRoute ? `<span class="status-pill done">${esc(tr('catalog.inMyPlanShort'))}</span>` : !mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
+        </div>
+        <span>${esc(tr('plan.addRouteDescription'))}</span>
+      </button>
+      <button type="button" class="plan-add-choice" data-catalog-add-mode="optional" ${inRoute || inOptional ? 'disabled' : ''}>
+        <div class="catalog-add-choice-head">
+          <strong>${esc(tr('plan.addOptionalChoice'))}</strong>
+          ${inOptional ? `<span class="status-pill optional">${esc(tr('catalog.inMyPlanShort'))}</span>` : ''}
+        </div>
+        <span>${esc(tr('plan.addOptionalDescription'))}</span>
+      </button>
+    </div>
+    ${inRoute || inOptional ? `<div class="catalog-add-footer">
+      <button type="button" class="action-chip danger catalog-add-remove-btn" data-catalog-remove-work="${esc(workId)}">${esc(inOptional ? tr('plan.removeOptional') : tr('plan.removeBtn'))}</button>
+    </div>` : ''}`}
+  </section>`;
+}
+
+export function wireCatalogAddSheet(ctx, root = document) {
+  const {state, planActions} = ctx;
+  const dismiss = ({skipTransition = false} = {}) => {
+    state.catalogAddWorkId = null;
+    ctx.render({skipTransition, overlayOnly: true});
+  };
+  wireSheetSwipeDismiss({
+    sheet: root.querySelector('.catalog-add-sheet'),
+    backdrop: root.querySelector('.sheet-backdrop[data-close-catalog-add]'),
+    onDismiss: () => dismiss({skipTransition: true})
+  });
+  root.querySelectorAll('[data-close-catalog-add]').forEach(el => {
+    el.onclick = () => dismiss();
+  });
+  root.querySelectorAll('[data-catalog-add-mode]').forEach(btn => {
+    btn.onclick = () => {
+      const workId = state.catalogAddWorkId;
+      const mode = btn.dataset.catalogAddMode;
+      if (!workId) return;
+      state.catalogAddWorkId = null;
+      if (mode === 'route') {
+        planActions.addWorkToActivePlan(workId);
+      } else {
+        planActions.addOptionalWorkToActivePlan(workId);
+      }
+    };
+  });
+  root.querySelector('[data-catalog-remove-work]')?.addEventListener('click', event => {
+    const workId = event.currentTarget.dataset.catalogRemoveWork;
+    if (!workId) return;
+    const plan = ctx.currentPlan();
+    const inRoute = plan.ids.includes(workId);
+    state.catalogAddWorkId = null;
+    if (inRoute) planActions.removeWorkFromActivePlan(workId);
+    else planActions.removeOptionalWorkFromActivePlan(workId);
+  });
 }

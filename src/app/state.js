@@ -2,7 +2,7 @@ import {DEFAULT_DURATIONS} from '../app-config.js';
 import {buildNavigationView, navigationStateFromRoute} from '../navigation.js';
 import {validStoredProgress} from '../route-progress.js';
 import {audioLengthsFor} from '../catalog.js';
-import {activePlanMeta, planStopEstimates, timeCourseBounds} from '../my-plan.js';
+import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, activePlanMeta, isTimeCourseAllowed, planStopEstimates, timeCourseBounds} from '../my-plan.js';
 import {audioRelativePath, detectBrowserLang, normalizeLang, setLang} from '../i18n.js';
 
 export const STORAGE_KEY = 'louvre-guide-state-v3';
@@ -35,8 +35,15 @@ export function createAppStore({
 }) {
   const initialLang = setLang(persistedBoot?.lang ? normalizeLang(persistedBoot.lang) : detectBrowserLang());
   const maxRoutableCount = works.filter(w => w.locationPrecision === 'room' && navigationIndex.nodes.has(`work:${w.id}`)).length;
-  const initialMinutes = routes.some(r => r.kind !== 'theme' && r.minutes === persistedBoot?.minutes) ? persistedBoot.minutes : 90;
-  const initialBounds = timeCourseBounds(initialMinutes, maxRoutableCount);
+  // 将来の課金機能実装前は暫定で全ユーザーへ無料プラン制限（DEFAULT_PLAN_TIER = 'free'）を適用する
+  const initialPlanTier = DEFAULT_PLAN_TIER;
+  const persistedMinutes = routes.some(r => r.kind !== 'theme' && r.minutes === persistedBoot?.minutes)
+    ? persistedBoot.minutes
+    : FREE_PLAN_MINUTES;
+  const initialMinutes = isTimeCourseAllowed(persistedMinutes, {planTier: initialPlanTier})
+    ? persistedMinutes
+    : FREE_PLAN_MINUTES;
+  const initialBounds = timeCourseBounds(initialMinutes, maxRoutableCount, {planTier: initialPlanTier});
   const initialCustomTimedIds = Array.isArray(persistedBoot?.customTimedIds)
     ? persistedBoot.customTimedIds.filter(id => byId[id] && navigationIndex.nodes.has(`work:${id}`))
     : null;
@@ -69,9 +76,10 @@ export function createAppStore({
     hasChosenCourse: Boolean(persistedBoot?.hasChosenCourse),
     tab: ['map', 'plan', 'audio', 'settings'].includes(persistedBoot?.tab) ? persistedBoot.tab : 'map',
     planMode: initialPlanMode,
+    planTier: initialPlanTier,
     routeId: routes.some(r => r.id === persistedBoot?.routeId)
       ? persistedBoot.routeId
-      : (routes.find(r => r.kind !== 'theme' && r.minutes === persistedBoot?.minutes)?.id ?? routes[0]?.id ?? 'preset-90'),
+      : (routes.find(r => r.kind !== 'theme' && r.minutes === initialMinutes)?.id ?? routes[0]?.id ?? 'preset-45'),
     minutes: initialMinutes,
     customTimedIds: initialCustomTimedIds?.length ? initialCustomTimedIds : null,
     customTimedMinutes: initialCustomTimedIds?.length ? (Number(persistedBoot?.customTimedMinutes) || initialMinutes) : null,
@@ -85,6 +93,7 @@ export function createAppStore({
     facilityFilter: 'none',
     autoPlayNext: Boolean(persistedBoot?.autoPlayNext),
     largeText: Boolean(persistedBoot?.largeText),
+    themeMode: ['light', 'dark', 'system'].includes(persistedBoot?.themeMode) ? persistedBoot.themeMode : 'system',
     offline: typeof navigator !== 'undefined' && navigator.onLine === false,
     myPlanIds: Array.isArray(persistedBoot?.myPlanIds) ? persistedBoot.myPlanIds.filter(id => byId[id]) : [],
     sharedPlan: initialSharedPlan,
@@ -100,6 +109,7 @@ export function createAppStore({
     planAddMode: null,
     planAddQuery: '',
     planAddSelected: [],
+    catalogAddWorkId: null,
     audioSettingsOpen: false,
     duration: DEFAULT_DURATIONS.includes(persistedBoot?.duration) ? persistedBoot.duration : 60,
     playbackRate: clampRate(persistedBoot?.playbackRate ?? 1),
@@ -253,6 +263,7 @@ export function createAppStore({
         preferElevator: state.preferElevator,
         autoPlayNext: state.autoPlayNext,
         largeText: state.largeText,
+        themeMode: state.themeMode,
         myPlanIds: state.myPlanIds,
         sharedPlan: state.sharedPlan,
         returnPlanSnapshot: state.returnPlanSnapshot,

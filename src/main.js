@@ -12,7 +12,7 @@ import {authGateView, wireAuthGate} from './views/auth-gate.js';
 import {courseSelectView, languageSelectView, wireCourseSelect} from './views/course-select.js';
 import {mapTabView, wireMapTab} from './views/map-tab.js';
 import {bulkSaveSheetMarkup, planTabView, wireBulkSaveSheet, wirePlanTab} from './views/plan-tab.js';
-import {audioTabView, visibleAudioWorks, wireAudioTab} from './views/audio-tab.js';
+import {audioTabView, catalogAddSheetMarkup, visibleAudioWorks, wireAudioTab, wireCatalogAddSheet} from './views/audio-tab.js';
 import {settingsTabView, wireSettingsTab} from './views/settings-tab.js';
 import {closeWorkDetail, openWorkDetail, workDetailSheetMarkup, wireWorkDetailSheet} from './views/work-detail-sheet.js';
 import {audioSettingsModalMarkup, miniPlayerMarkup, wireAudioSettingsModal, wireMiniPlayer} from './views/mini-player.js';
@@ -93,6 +93,38 @@ const persistedBoot = readPersistedState();
 const bootLang = setLang(persistedBoot?.lang ? normalizeLang(persistedBoot.lang) : detectBrowserLang());
 const skipSplashImmediate = typeof window !== 'undefined'
   && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function resolveTheme(mode) {
+  if (mode === 'dark') return 'dark';
+  if (mode === 'light') return 'light';
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(mode) {
+  const normalized = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+  const resolved = resolveTheme(normalized);
+  if (typeof document !== 'undefined') {
+    if (normalized === 'system') {
+      document.documentElement.removeAttribute('data-theme');
+      document.documentElement.style.colorScheme = 'light dark';
+    } else {
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = resolved;
+    }
+    const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+    themeMetas.forEach(meta => {
+      if (normalized === 'system') {
+        const media = meta.getAttribute('media') || '';
+        meta.setAttribute('content', media.includes('dark') ? '#12110f' : '#174943');
+      } else {
+        meta.setAttribute('content', resolved === 'dark' ? '#12110f' : '#174943');
+      }
+    });
+  }
+  return resolved;
+}
+
+applyTheme(persistedBoot?.themeMode || 'system');
 
 document.title = APP_NAME;
 const app = document.querySelector('#app');
@@ -204,6 +236,7 @@ const ctx = {
   visibleAudioWorks: () => visibleAudioWorks(ctx),
   openWorkDetail: (workId, roomWorkIds) => openWorkDetail(ctx, workId, roomWorkIds),
   closeWorkDetail: () => closeWorkDetail(ctx),
+  applyTheme,
   forceRefreshApp: opts => forceRefreshApp({
     ...opts,
     onOffline: () => {
@@ -217,6 +250,10 @@ const ctx = {
 ctx.audio = createAudioController(ctx);
 ctx.planActions = createPlanActions(ctx);
 ctx.cloudSync = createAuthSyncController(ctx);
+applyTheme(ctx.state.themeMode);
+window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+  if (ctx.state.themeMode === 'system') applyTheme('system');
+});
 
 async function switchAppLanguage(next) {
   if (!next || next === ctx.state.lang) return;
@@ -305,7 +342,7 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
       const nextTab = btn.dataset.tab;
-      const hadOverlay = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.shareModal?.open);
+      const hadOverlay = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.shareModal?.open);
       if (state.tab === nextTab && !hadOverlay && !(nextTab === 'plan' && state.planAddOpen)) {
         window.scrollTo({top: 0, behavior: 'smooth'});
         return;
@@ -314,6 +351,7 @@ function wireShell(root = document) {
       if (state.tab !== 'plan') state.planAddOpen = false;
       state.bulkSaveOpen = false;
       state.detailWorkId = null;
+      state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
       ctx.persistState();
       window.scrollTo(0, 0);
@@ -413,6 +451,7 @@ function wireMain() {
   wireShell();
   wireAudioSettingsModal(ctx);
   wireBulkSaveSheet(ctx);
+  wireCatalogAddSheet(ctx);
   wireMapTab(ctx);
   wirePlanTab(ctx);
   wireWorkDetailSheet(ctx);
@@ -482,6 +521,7 @@ function overlaysMarkup(hasMini) {
     ${workDetailSheetMarkup(ctx)}
     ${audioSettingsModalMarkup(ctx)}
     ${bulkSaveSheetMarkup(ctx)}
+    ${catalogAddSheetMarkup(ctx)}
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
     ${onboardingTourMarkup(ctx)}
@@ -493,6 +533,7 @@ function wireOverlayHost(host) {
   wireShell(host);
   wireAudioSettingsModal(ctx, host);
   wireBulkSaveSheet(ctx, host);
+  wireCatalogAddSheet(ctx, host);
   wireWorkDetailSheet(ctx);
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
@@ -503,9 +544,9 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
   const pageMeta = currentPageMeta(state);
-  const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.shareModal?.open,
+  const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
-  const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.shareModal?.open || state.incomingSharedPlan);
+  const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.shareModal?.open || state.incomingSharedPlan);
   const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
@@ -526,7 +567,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     wireOverlayHost(overlayHost);
     ctx.audio.syncSeekBars();
     if (shouldAnimateLayer) {
-      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog');
+      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .share-modal-sheet, .share-popup-dialog');
       const backdrop = overlayHost.querySelector('.sheet-backdrop');
       applyTransientClass(sheet, 'guide-layer-enter');
       applyTransientClass(backdrop, 'guide-backdrop-enter');
@@ -541,7 +582,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     }
     if (kind === 'layer') {
       if (shouldAnimateLayer) {
-        applyTransientClass(app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog'), 'guide-layer-enter');
+        applyTransientClass(app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .share-modal-sheet, .share-popup-dialog'), 'guide-layer-enter');
         applyTransientClass(app.querySelector('.sheet-backdrop'), 'guide-backdrop-enter');
       }
     } else if (navClass) {
@@ -635,8 +676,6 @@ function renderContent() {
   app.innerHTML = `
     <header class="main-header">
       <div class="header-brand">
-        <img class="header-app-icon" src="${iconUrl}" alt="">
-        <b>${esc(APP_NAME)}</b>
         <span class="header-course-tag">${esc(plan.label)}</span>
         ${state.offline ? `<span class="offline-pill" role="status">${esc(t('app.offline', null, lang))}</span>` : ''}
       </div>
@@ -710,6 +749,7 @@ window.addEventListener('keydown', event => {
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }
     else if (ctx.state.audioSettingsOpen) { ctx.state.audioSettingsOpen = false; render({overlayOnly: true}); }
+    else if (ctx.state.catalogAddWorkId) { ctx.state.catalogAddWorkId = null; render({overlayOnly: true}); }
     else if (ctx.state.bulkSaveOpen) { ctx.state.bulkSaveOpen = false; ctx.state.bulkSaveSelectedIds = new Set(); render({overlayOnly: true}); }
     else if (ctx.state.detailWorkId) closeWorkDetail(ctx);
   }
