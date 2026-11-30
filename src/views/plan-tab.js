@@ -1,6 +1,7 @@
 import {destinationWorkId} from '../route-progress.js';
 import {catalogWorks} from '../catalog.js';
 import {localizeWork, t} from '../i18n.js';
+import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {creatorMeta, esc, formatAudioLengthLabel, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
@@ -242,6 +243,16 @@ export function wireBulkSaveSheet(ctx, root = document) {
       state.bulkSaveSelectedIds = new Set();
       ctx.render({overlayOnly: true});
     });
+  });
+  wireSheetSwipeDismiss({
+    sheet: root.querySelector('.bulk-save-sheet'),
+    backdrop: root.querySelector('.sheet-backdrop[data-close-bulk-save]'),
+    handleSelector: '.bulk-save-head',
+    onDismiss: () => {
+      state.bulkSaveOpen = false;
+      state.bulkSaveSelectedIds = new Set();
+      ctx.render({skipTransition: true, overlayOnly: true});
+    }
   });
   root.querySelectorAll('[data-bulk-save-work]').forEach(input => {
     input.addEventListener('change', () => {

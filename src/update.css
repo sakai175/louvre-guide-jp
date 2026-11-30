@@ -1566,12 +1566,12 @@
   padding: 12px 18px calc(26px + env(safe-area-inset-bottom));
   box-shadow: 0 -10px 40px rgb(0 0 0 / 24%);
 }
-.work-sheet { overscroll-behavior-y: contain; }
-.work-sheet .sheet-handle-bar { touch-action: none; user-select: none; cursor: grab; }
-.work-sheet.is-dragging .sheet-handle-bar { cursor: grabbing; }
-.work-sheet.is-dragging { user-select: none; }
-.work-sheet.is-dragging, .sheet-backdrop.is-dragging { transition: none; }
-.work-sheet.is-settling { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+.work-sheet, .audio-settings-sheet, .share-modal-sheet, .bulk-save-sheet { overscroll-behavior-y: contain; }
+.work-sheet .sheet-handle-bar, .audio-settings-sheet .sheet-handle-bar, .share-modal-sheet .sheet-handle-bar, .bulk-save-sheet .bulk-save-head { touch-action: none; user-select: none; cursor: grab; }
+.work-sheet.is-dragging .sheet-handle-bar, .audio-settings-sheet.is-dragging .sheet-handle-bar, .share-modal-sheet.is-dragging .sheet-handle-bar, .bulk-save-sheet.is-dragging .bulk-save-head { cursor: grabbing; }
+.work-sheet.is-dragging, .audio-settings-sheet.is-dragging, .share-modal-sheet.is-dragging, .bulk-save-sheet.is-dragging { user-select: none; }
+.work-sheet.is-dragging, .audio-settings-sheet.is-dragging, .share-modal-sheet.is-dragging, .bulk-save-sheet.is-dragging, .sheet-backdrop.is-dragging { transition: none; }
+.work-sheet.is-settling, .audio-settings-sheet.is-settling, .share-modal-sheet.is-settling, .bulk-save-sheet.is-settling { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
 .sheet-backdrop.is-settling { transition: opacity .22s ease; }
 .bulk-save-sheet {
   position: fixed;

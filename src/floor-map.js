@@ -945,6 +945,16 @@ export function wireFloorMap({onWorkSelect}) {
   let lastPinch = null;
   let pointerStart = null;
   let didDrag = false;
+  let animRaf = 0;
+  let dragVelocity = {vx: 0, vy: 0, lastAt: 0};
+  let lastEmptyTap = null;
+  const reduceMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const cancelMotion = () => {
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = 0;
+    }
+  };
   const status = frame.querySelector('[data-map-status]');
   const applyView = () => {
     clampView(view);
@@ -955,31 +965,66 @@ export function wireFloorMap({onWorkSelect}) {
     if (status) status.textContent = `${Math.round(zoom * 100)}%`;
     savedViews.set(floorKey, {...view});
   };
-  const zoomAt = (factor, clientX, clientY) => {
+  const computeZoomTarget = (factor, clientX, clientY) => {
     const rect = svg.getBoundingClientRect();
     const pointX = view.x + (clientX - rect.left) / rect.width * view.width;
     const pointY = view.y + (clientY - rect.top) / rect.height * view.height;
     const nextWidth = Math.min(BASE_VIEW.width, Math.max(MIN_VIEW_WIDTH, view.width * factor));
     const nextHeight = nextWidth * BASE_VIEW.height / BASE_VIEW.width;
     const ratio = nextWidth / view.width;
-    view.x = pointX - (pointX - view.x) * ratio;
-    view.y = pointY - (pointY - view.y) * ratio;
-    view.width = nextWidth;
-    view.height = nextHeight;
-    applyView();
+    const target = {
+      x: pointX - (pointX - view.x) * ratio,
+      y: pointY - (pointY - view.y) * ratio,
+      width: nextWidth,
+      height: nextHeight
+    };
+    clampView(target);
+    return target;
   };
-  const reset = () => { Object.assign(view, BASE_VIEW); applyView(); };
+  const animateViewTo = (target, durationMs = 180) => {
+    cancelMotion();
+    if (reduceMotion() || durationMs <= 0) {
+      Object.assign(view, target);
+      applyView();
+      return;
+    }
+    const start = {...view};
+    const startedAt = performance.now();
+    const step = now => {
+      if (!svg.isConnected) { animRaf = 0; return; }
+      const raw = Math.min(1, (now - startedAt) / durationMs);
+      const t = 1 - Math.pow(1 - raw, 3);
+      view.x = start.x + (target.x - start.x) * t;
+      view.y = start.y + (target.y - start.y) * t;
+      view.width = start.width + (target.width - start.width) * t;
+      view.height = start.height + (target.height - start.height) * t;
+      applyView();
+      if (raw < 1) animRaf = requestAnimationFrame(step);
+      else animRaf = 0;
+    };
+    animRaf = requestAnimationFrame(step);
+  };
+  const zoomAt = (factor, clientX, clientY, {smooth = false} = {}) => {
+    const target = computeZoomTarget(factor, clientX, clientY);
+    if (smooth) animateViewTo(target);
+    else { cancelMotion(); Object.assign(view, target); applyView(); }
+  };
+  const reset = ({smooth = false} = {}) => {
+    if (smooth) animateViewTo({...BASE_VIEW});
+    else { cancelMotion(); Object.assign(view, BASE_VIEW); applyView(); }
+  };
 
   frame.querySelectorAll('[data-map-action]').forEach(button => button.addEventListener('click', () => {
     const rect = svg.getBoundingClientRect();
-    if (button.dataset.mapAction === 'reset') reset();
-    else zoomAt(button.dataset.mapAction === 'in' ? 0.76 : 1.3, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (button.dataset.mapAction === 'reset') reset({smooth: true});
+    else zoomAt(button.dataset.mapAction === 'in' ? 0.76 : 1.3, rect.left + rect.width / 2, rect.top + rect.height / 2, {smooth: true});
   }));
   svg.addEventListener('wheel', event => {
     event.preventDefault();
     zoomAt(event.deltaY < 0 ? 0.88 : 1.14, event.clientX, event.clientY);
   }, {passive:false});
   svg.addEventListener('pointerdown', event => {
+    cancelMotion();
     if (event.target.closest('[data-map-work]')) {
       pointerStart = {x:event.clientX, y:event.clientY};
       didDrag = false;
@@ -989,6 +1034,7 @@ export function wireFloorMap({onWorkSelect}) {
     pointers.set(event.pointerId, {x:event.clientX, y:event.clientY});
     lastDrag = {x:event.clientX, y:event.clientY};
     pointerStart = {x:event.clientX, y:event.clientY};
+    dragVelocity = {vx: 0, vy: 0, lastAt: performance.now()};
     didDrag = false;
     svg.classList.add('is-dragging');
   });
@@ -1001,6 +1047,7 @@ export function wireFloorMap({onWorkSelect}) {
     const active = [...pointers.values()];
     if (active.length === 2) {
       didDrag = true;
+      dragVelocity = {vx: 0, vy: 0, lastAt: 0};
       const distance = Math.hypot(active[0].x - active[1].x, active[0].y - active[1].y);
       const midpoint = {x:(active[0].x + active[1].x) / 2, y:(active[0].y + active[1].y) / 2};
       if (lastPinch) zoomAt(lastPinch.distance / distance, midpoint.x, midpoint.y);
@@ -1011,16 +1058,42 @@ export function wireFloorMap({onWorkSelect}) {
     lastPinch = null;
     if (!lastDrag) return;
     const rect = svg.getBoundingClientRect();
-    view.x -= (event.clientX - lastDrag.x) / rect.width * view.width;
-    view.y -= (event.clientY - lastDrag.y) / rect.height * view.height;
+    const dxMap = (event.clientX - lastDrag.x) / rect.width * view.width;
+    const dyMap = (event.clientY - lastDrag.y) / rect.height * view.height;
+    view.x -= dxMap;
+    view.y -= dyMap;
+    const now = performance.now();
+    const dt = Math.max(8, now - (dragVelocity.lastAt || now));
+    dragVelocity = {vx: -dxMap / dt * 16, vy: -dyMap / dt * 16, lastAt: now};
     lastDrag = {x:event.clientX, y:event.clientY};
     applyView();
   });
+  const startInertia = () => {
+    if (reduceMotion()) return;
+    if (performance.now() - dragVelocity.lastAt > 80) return;
+    let {vx, vy} = dragVelocity;
+    if (Math.hypot(vx, vy) < 1.2) return;
+    const step = () => {
+      if (!svg.isConnected || pointers.size) { animRaf = 0; return; }
+      view.x += vx;
+      view.y += vy;
+      applyView();
+      vx *= 0.9;
+      vy *= 0.9;
+      if (Math.hypot(vx, vy) > 0.35) animRaf = requestAnimationFrame(step);
+      else animRaf = 0;
+    };
+    animRaf = requestAnimationFrame(step);
+  };
   const endPointer = event => {
+    const wasSingleDrag = didDrag && pointers.size === 1 && !lastPinch;
     pointers.delete(event.pointerId);
     lastPinch = null;
     lastDrag = pointers.size ? [...pointers.values()][0] : null;
-    if (!pointers.size) svg.classList.remove('is-dragging');
+    if (!pointers.size) {
+      svg.classList.remove('is-dragging');
+      if (wasSingleDrag) startInertia();
+    }
   };
   svg.addEventListener('pointerup', endPointer);
   svg.addEventListener('pointercancel', endPointer);
@@ -1067,8 +1140,24 @@ export function wireFloorMap({onWorkSelect}) {
     });
   };
   svg.addEventListener('click', event => {
-    if (didDrag || !openCluster || event.target.closest('[data-map-work]')) return;
-    closeSpider();
+    if (didDrag || event.target.closest('[data-map-work]')) return;
+    if (openCluster) {
+      closeSpider();
+      lastEmptyTap = null;
+      return;
+    }
+    const now = performance.now();
+    const isDoubleTap = lastEmptyTap
+      && now - lastEmptyTap.at < 280
+      && Math.hypot(event.clientX - lastEmptyTap.x, event.clientY - lastEmptyTap.y) < 28;
+    if (isDoubleTap) {
+      lastEmptyTap = null;
+      const zoom = BASE_VIEW.width / view.width;
+      if (zoom >= 2.2) reset({smooth: true});
+      else zoomAt(0.62, event.clientX, event.clientY, {smooth: true});
+    } else {
+      lastEmptyTap = {at: now, x: event.clientX, y: event.clientY};
+    }
   });
   svg.addEventListener('keydown', event => {
     if (event.key === 'Escape' && openCluster) { const marker = openCluster; closeSpider(); marker.focus(); }

@@ -30,6 +30,7 @@ const SHELL_ASSETS = [
   './src/app/cloud-sync.js',
   './src/app/plan-share.js',
   './src/app/ui-helpers.js',
+  './src/app/sheet-swipe.js',
   './src/app/route-loader.js',
   './src/app/audio-controller.js',
   './src/app/plan-actions.js',

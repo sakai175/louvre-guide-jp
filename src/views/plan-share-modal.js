@@ -1,5 +1,6 @@
 import {localizeWork, t} from '../i18n.js';
 import {buildSharedPlanUrl, parseSharedPlanInput, renderQrSvg, sanitizeSharedTitle, savePendingSharedPlan} from '../app/plan-share.js';
+import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {esc, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 let activeQrStream = null;
@@ -206,6 +207,19 @@ export function wireSharedPlanUI(ctx, root = document) {
       state.shareModal.error = '';
       ctx.render({overlayOnly: true});
     };
+  });
+
+  wireSheetSwipeDismiss({
+    sheet: root.querySelector('.share-modal-sheet'),
+    backdrop: root.querySelector('.sheet-backdrop[data-close-share-modal]'),
+    handleSelector: '.sheet-handle-bar',
+    onDismiss: () => {
+      stopQrScanner();
+      state.shareModal.open = false;
+      state.shareModal.scanning = false;
+      state.shareModal.error = '';
+      ctx.render({skipTransition: true, overlayOnly: true});
+    }
   });
 
   root.querySelectorAll('[data-share-modal-tab]').forEach(btn => {

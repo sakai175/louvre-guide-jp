@@ -1,5 +1,6 @@
 import {DEFAULT_DURATIONS, PLAYBACK_RATES} from '../app-config.js';
 import {localizeWork, t} from '../i18n.js';
+import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {creatorMeta, esc, formatAudioLengthLabel, formatClock, formatRate, thumbMarkup} from '../app/ui-helpers.js';
 
 export function miniPlayerMarkup(ctx) {
@@ -135,6 +136,16 @@ export function wireMiniPlayer(ctx, root = document) {
 
 export function wireAudioSettingsModal(ctx, root = document) {
   const {state, audio} = ctx;
+
+  wireSheetSwipeDismiss({
+    sheet: root.querySelector('.audio-settings-sheet'),
+    backdrop: root.querySelector('.sheet-backdrop[data-close-audio-settings]'),
+    handleSelector: '.sheet-handle-bar',
+    onDismiss: () => {
+      state.audioSettingsOpen = false;
+      ctx.render({skipTransition: true, overlayOnly: true});
+    }
+  });
 
   root.querySelectorAll('[data-open-audio-settings]').forEach(btn => {
     btn.onclick = () => {
