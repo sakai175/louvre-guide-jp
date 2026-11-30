@@ -83,6 +83,7 @@ export const en = Object.freeze({
   'audio.guideOneMin': '1 min',
   'audio.errorResume': 'Could not resume audio. Check your connection or audio file.',
   'audio.errorPlay': 'Could not play audio. Check your connection or audio file.',
+  'audio.errorOfflineUncached': 'This audio is not saved for offline playback. Save it while online first.',
   'audio.saving': 'Saving…',
   'audio.saveFailed': 'Failed',
   'audio.savedSingleNotice': 'Saved audio for "{title}" offline',

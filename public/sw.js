@@ -1,6 +1,7 @@
 const SHELL = 'louvre-shell-v109';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
+const NAVIGATE_TIMEOUT_MS = 2500;
 
 const SHELL_ASSETS = [
   './',
@@ -19,6 +20,10 @@ const SHELL_ASSETS = [
   './src/locales/ko.js',
   './src/locales/es.js',
   './src/locales/works.en.json',
+  './src/locales/works.fr.json',
+  './src/locales/works.zh.json',
+  './src/locales/works.ko.json',
+  './src/locales/works.es.json',
   './src/my-plan.js',
   './src/main.js',
   './src/app/state.js',
@@ -122,6 +127,13 @@ async function serveAudioWithRange(request, cachedResponse) {
   });
 }
 
+function fetchWithTimeout(request, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, {...options, signal: controller.signal})
+    .finally(() => clearTimeout(timer));
+}
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -131,7 +143,11 @@ self.addEventListener('fetch', event => {
       caches.open(AUDIO).then(async cache => {
         const cached = await cache.match(event.request.url);
         if (cached) return serveAudioWithRange(event.request, cached);
-        return fetch(event.request);
+        try {
+          return await fetch(event.request);
+        } catch {
+          return new Response('', {status: 503, statusText: 'Offline'});
+        }
       })
     );
     return;
@@ -141,27 +157,50 @@ self.addEventListener('fetch', event => {
       caches.open(IMAGES).then(async cache => {
         const cached = await cache.match(event.request);
         if (cached) return cached;
-        const response = await fetch(event.request);
-        if (response.ok) cache.put(event.request, response.clone());
-        return response;
+        try {
+          const response = await fetch(event.request);
+          if (response.ok) cache.put(event.request, response.clone());
+          return response;
+        } catch {
+          return new Response('', {status: 503, statusText: 'Offline'});
+        }
       })
     );
     return;
   }
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetchWithTimeout(event.request, {cache: 'no-cache'}, NAVIGATE_TIMEOUT_MS)
+        .then(response => {
+          if (response.ok && !url.search) {
+            const copy = response.clone();
+            caches.open(SHELL).then(cache => cache.put('./index.html', copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(SHELL);
+          return (await cache.match('./index.html'))
+            || (await cache.match('./'))
+            || new Response('', {status: 503, statusText: 'Offline'});
+        })
+    );
+    return;
+  }
+  // Atomic Cache-First for versioned SHELL assets so Lie-Fi never stalls or mixes module versions.
   event.respondWith(
-    fetch(event.request, {cache: 'no-cache'})
-      .then(response => {
+    caches.open(SHELL).then(async cache => {
+      const cached = await cache.match(event.request, {ignoreSearch: true});
+      if (cached) return cached;
+      try {
+        const response = await fetch(event.request, {cache: 'no-cache'});
         if (response.ok && !url.search) {
-          const copy = response.clone();
-          caches.open(SHELL).then(cache => cache.put(event.request, copy));
+          cache.put(event.request, response.clone());
         }
         return response;
-      })
-      .catch(async () => {
-        if (event.request.mode === 'navigate') {
-          return (await caches.match('./index.html')) || (await caches.match('./'));
-        }
-        return caches.match(event.request, {ignoreSearch: true});
-      })
+      } catch {
+        return new Response('', {status: 503, statusText: 'Offline'});
+      }
+    })
   );
 });

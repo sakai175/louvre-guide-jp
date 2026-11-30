@@ -83,6 +83,7 @@ export const zh = Object.freeze({
   'audio.guideOneMin': '1分钟',
   'audio.errorResume': '无法恢复播放，请检查网络或音频文件。',
   'audio.errorPlay': '无法播放音频，请检查网络或音频文件。',
+  'audio.errorOfflineUncached': '当前处于离线状态且该语音未保存，请先在有网络时保存。',
   'audio.saving': '保存中…',
   'audio.saveFailed': '保存失败',
   'audio.savedSingleNotice': '已将“{title}”的语音离线保存至设备',

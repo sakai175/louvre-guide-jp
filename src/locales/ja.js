@@ -83,6 +83,7 @@ export const ja = Object.freeze({
   'audio.guideOneMin': '1分',
   'audio.errorResume': '音声を再開できません。通信状態または音声ファイルを確認してください。',
   'audio.errorPlay': '音声を再生できません。通信状態または音声ファイルを確認してください。',
+  'audio.errorOfflineUncached': 'オフラインのため、未保存の音声は再生できません。通信できる場所で先に保存してください。',
   'audio.saving': '保存中…',
   'audio.saveFailed': '保存できません',
   'audio.savedSingleNotice': '「{title}」の音声を端末に保存しました',

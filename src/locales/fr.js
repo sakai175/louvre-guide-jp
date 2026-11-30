@@ -83,6 +83,7 @@ export const fr = Object.freeze({
   'audio.guideOneMin': '1 min',
   'audio.errorResume': 'Impossible de reprendre l’audio. Vérifiez votre connexion ou le fichier audio.',
   'audio.errorPlay': 'Impossible de lire l’audio. Vérifiez votre connexion ou le fichier audio.',
+  'audio.errorOfflineUncached': 'Cet audio n’est pas enregistré hors ligne. Enregistrez-le lorsque vous avez du réseau.',
   'audio.saving': 'Enregistrement…',
   'audio.saveFailed': 'Échec',
   'audio.savedSingleNotice': 'Audio de « {title} » enregistré hors ligne',

@@ -83,6 +83,7 @@ export const ko = Object.freeze({
   'audio.guideOneMin': '1분',
   'audio.errorResume': '오디오를 다시 재생할 수 없습니다. 연결 상태나 오디오 파일을 확인해 주세요.',
   'audio.errorPlay': '오디오를 재생할 수 없습니다. 연결 상태나 오디오 파일을 확인해 주세요.',
+  'audio.errorOfflineUncached': '오프라인 상태이며 저장되지 않은 음성입니다. 온라인에서 먼저 저장해 주세요.',
   'audio.saving': '저장 중…',
   'audio.saveFailed': '저장 실패',
   'audio.savedSingleNotice': '"{title}" 오디오를 오프라인으로 저장했습니다',

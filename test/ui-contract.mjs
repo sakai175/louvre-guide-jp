@@ -105,6 +105,12 @@ assert.match(main, /data-replay-onboarding/, 'settings tab must offer replay tri
 assert.match(main, /data-tour-overlay/, 'coach-mark onboarding overlay must exist');
 assert.match(main, /progress-next-strip/, 'plan tab progress area must surface next-stop quick action strip');
 assert.match(sw, /serveAudioWithRange/, 'Service Worker must support HTTP 206 Range responses for offline audio seeking');
+assert.match(sw, /const AUDIO = 'louvre-audio-v3';/, 'AUDIO cache name must stay stable so saved user audio is not wiped');
+for (const code of ['en', 'fr', 'zh', 'ko', 'es']) {
+  assert.ok(sw.includes(`'./src/locales/works.${code}.json'`), `Service Worker must precache works.${code}.json for offline multilingual support`);
+}
+assert.match(sw, /fetchWithTimeout/, 'Service Worker navigate requests must use a timeout fallback for museum Lie-Fi');
+assert.match(sw, /status: 503/, 'Service Worker must handle offline uncached fetch failures cleanly');
 assert.match(main, /myplan-dock/, 'audio catalog must render floating My Plan summary dock when items are added');
 assert.match(main, /plan-add-batch-bar/, 'plan add screen must support batch multi-select confirm bar');
 assert.doesNotMatch(mapTabSection, /floor-jump-banner|data-jump-floor/, 'floor jump banner must not be shown on the Map tab per user preference');

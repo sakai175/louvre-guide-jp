@@ -486,7 +486,10 @@ export function createAudioController(ctx) {
       if (ctx.state.player.sessionId !== sessionId) return;
       ctx.state.playing = null;
       ctx.state.player.hasStarted = false;
-      ctx.state.audioError = tr('audio.errorPlay');
+      const isOfflineUncached = Boolean(ctx.state.offline) && !ctx.state.downloaded.has(`${id}-${resolvedLength}`);
+      const msg = tr(isOfflineUncached ? 'audio.errorOfflineUncached' : 'audio.errorPlay');
+      ctx.state.audioError = msg;
+      ctx.setNotice(msg, false, 4000);
       ctx.render();
     }
   }

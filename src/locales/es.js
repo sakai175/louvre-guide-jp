@@ -83,6 +83,7 @@ export const es = Object.freeze({
   'audio.guideOneMin': '1 min',
   'audio.errorResume': 'No se pudo reanudar el audio. Comprueba tu conexión o el archivo de audio.',
   'audio.errorPlay': 'No se pudo reproducir el audio. Comprueba tu conexión o el archivo de audio.',
+  'audio.errorOfflineUncached': 'Este audio no está guardado sin conexión. Guárdalo primero cuando tengas red.',
   'audio.saving': 'Guardando…',
   'audio.saveFailed': 'Error',
   'audio.savedSingleNotice': 'Audio de «{title}» guardado sin conexión',
