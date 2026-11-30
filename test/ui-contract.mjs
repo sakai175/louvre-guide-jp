@@ -112,6 +112,8 @@ assert.match(main, /is-pop-bounce/, 'onboarding tour must trigger pop bounce ent
 assert.match(main, /selectors:\s*\['\.floor-tabs',\s*'\.map-subbar'/, 'onboarding step 2 must highlight both floor tabs and map subbar controls');
 assert.match(main, /PLAN_ONBOARDING_STEPS/, 'plan tab must define its 3-step onboarding tour');
 assert.match(main, /hasSeenPlanOnboarding/, 'plan tab onboarding state must be tracked separately');
+assert.match(main, /computeSpotlightRadius/, 'onboarding spotlight must adapt border-radius to target element');
+assert.match(main, /ResizeObserver/, 'onboarding spotlight must dynamically track layout and resize changes');
 assert.match(css, /@keyframes\s+tour-pop-bounce/, 'onboarding tour pop bounce keyframes must be defined');
 assert.match(main, /progress-next-strip/, 'plan tab progress area must surface next-stop quick action strip');
 assert.match(sw, /serveAudioWithRange/, 'Service Worker must support HTTP 206 Range responses for offline audio seeking');
@@ -134,6 +136,12 @@ assert.match(main, /data-mini-prev/, 'Spotify-style player must provide ⏮ prev
 assert.match(main, /data-mini-play/, 'Spotify-style player must provide ▶/⏸ toggle');
 assert.match(main, /data-mini-next/, 'Spotify-style player must provide ⏭ next/complete control');
 assert.match(main, /data-mini-close/, 'mini player must provide ✕ close/dismiss button');
+assert.match(css, /\.sheet-player-controls\.has-plan-nav\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1\.45fr\)\s+minmax\(0,\s*1fr\)/s, 'detail audio player must align prev, play, and next buttons on a single horizontal row');
+assert.match(css, /\.sheet-grabber\s*\{[^}]*position:\s*absolute;[^}]*left:\s*50%/s, 'sheet drag handle bar must stay horizontally centered independently of close button');
+assert.match(main, /classList\.remove\('guide-layer-enter'\)/, 'sheet swipe dismiss must clear entrance animation before transforming');
+assert.match(main, /function transitionClassFor/, 'navigation renderer must select directional forward/back transition classes');
+assert.match(css, /\.guide-tab-forward\s*\{[^}]*guide-tab-from-right/, 'horizontal tab transitions must animate directionally');
+assert.match(css, /\.guide-push-enter\s*\{[^}]*guide-slide-from-right/, 'push/pop screen transitions must animate directionally');
 assert.match(main, /data-seek/, 'Spotify-style player must provide interactive seek bar');
 assert.match(main, /data-open-audio-settings/, 'top-right audio settings trigger must exist');
 assert.match(main, /data-rate-slider/, 'audio settings must include playback speed adjustment');

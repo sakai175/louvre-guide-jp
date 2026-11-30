@@ -423,9 +423,59 @@ function wireMain() {
   wireOnboardingTour(ctx);
 }
 
-let renderedPageKey = null;
+const TAB_ORDER = Object.freeze({map: 0, plan: 1, audio: 2, settings: 3});
+let renderedPageMeta = null;
 let renderedLayerKey = null;
 let renderedHadLayer = false;
+
+function currentPageMeta(state) {
+  if (state.appPhase === 'main') {
+    const tabOrder = TAB_ORDER[state.tab] ?? 0;
+    const subDepth = state.tab === 'plan'
+      ? (state.planAddOpen ? (state.planAddMode ? 2 : 1) : 0)
+      : 0;
+    return {
+      key: `main:${state.tab}:${subDepth}`,
+      group: 'main',
+      order: 3,
+      tab: state.tab,
+      tabOrder,
+      subDepth
+    };
+  }
+  const phaseOrder = state.appPhase === 'select_language'
+    ? 0
+    : state.appPhase === 'auth_gate'
+      ? 1
+      : state.appPhase === 'select_time'
+        ? (state.courseEntry === 'main' ? 4 : 2)
+        : 0;
+  return {
+    key: `phase:${state.appPhase}`,
+    group: 'phase',
+    order: phaseOrder,
+    tab: null,
+    tabOrder: -1,
+    subDepth: 0
+  };
+}
+
+function transitionClassFor(prevMeta, nextMeta) {
+  if (!prevMeta || prevMeta.key === nextMeta.key) return null;
+  if (prevMeta.group === 'main' && nextMeta.group === 'main') {
+    if (prevMeta.tab === nextMeta.tab) {
+      return nextMeta.subDepth >= prevMeta.subDepth ? 'guide-push-enter' : 'guide-pop-enter';
+    }
+    return nextMeta.tabOrder >= prevMeta.tabOrder ? 'guide-tab-forward' : 'guide-tab-back';
+  }
+  return nextMeta.order >= prevMeta.order ? 'guide-page-forward' : 'guide-page-back';
+}
+
+function applyTransientClass(el, className) {
+  if (!el || !className) return;
+  el.classList.add(className);
+  el.addEventListener('animationend', () => el.classList.remove(className), {once: true});
+}
 
 function overlaysMarkup(hasMini) {
   return `
@@ -452,18 +502,18 @@ function wireOverlayHost(host) {
 function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
-  const pageKey = state.appPhase === 'main'
-    ? `main:${state.tab}:${state.planAddOpen ? 'add' : 'list'}`
-    : state.appPhase;
+  const pageMeta = currentPageMeta(state);
   const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
   const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.shareModal?.open || state.incomingSharedPlan);
+  const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
-  const kind = renderedPageKey && renderedPageKey !== pageKey
-    ? (renderedPageKey.startsWith('main:') && pageKey.startsWith('main:') ? 'tab' : 'page')
+  const navClass = transitionClassFor(prevPageMeta, pageMeta);
+  const kind = navClass
+    ? (prevPageMeta?.group === 'main' && pageMeta.group === 'main' ? 'tab' : 'page')
     : prevLayerKey !== null && prevLayerKey !== layerKey ? 'layer' : null;
-  renderedPageKey = pageKey;
+  renderedPageMeta = pageMeta;
   renderedLayerKey = layerKey;
   renderedHadLayer = hasLayer;
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -478,23 +528,25 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     if (shouldAnimateLayer) {
       const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog');
       const backdrop = overlayHost.querySelector('.sheet-backdrop');
-      sheet?.classList.add('guide-layer-enter');
-      backdrop?.classList.add('guide-backdrop-enter');
+      applyTransientClass(sheet, 'guide-layer-enter');
+      applyTransientClass(backdrop, 'guide-backdrop-enter');
     }
     return;
   }
 
   renderContent();
   if (kind && !skipTransition && !reduceMotion) {
-    if (kind === 'tab') app.querySelector('.bottom-tabs button.active')?.classList.add('guide-tab-arrive');
+    if (kind === 'tab' && prevPageMeta?.tab !== pageMeta.tab) {
+      applyTransientClass(app.querySelector('.bottom-tabs button.active'), 'guide-tab-arrive');
+    }
     if (kind === 'layer') {
       if (shouldAnimateLayer) {
-        app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog')?.classList.add('guide-layer-enter');
-        app.querySelector('.sheet-backdrop')?.classList.add('guide-backdrop-enter');
+        applyTransientClass(app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog'), 'guide-layer-enter');
+        applyTransientClass(app.querySelector('.sheet-backdrop'), 'guide-backdrop-enter');
       }
-    } else {
+    } else if (navClass) {
       const target = kind === 'tab' ? app.querySelector('.tab-screen') : app.firstElementChild;
-      target?.classList.add('guide-screen-enter');
+      applyTransientClass(target, navClass);
     }
   }
 }

@@ -1,5 +1,5 @@
 import {FLOORS} from '../app-config.js';
-import {floorMapMarkup, wireFloorMap} from '../floor-map.js';
+import {floorMapMarkup, getMapZoomPercent, wireFloorMap} from '../floor-map.js';
 import {floorGeoData} from '../floor-map-geo.js';
 import {getFloorName, localizeWork, t} from '../i18n.js';
 import {esc, workStatus} from '../app/ui-helpers.js';
@@ -151,7 +151,7 @@ export function mapTabView(ctx, hasMini) {
       </div>
       <div class="map-controls" aria-label="${esc(tr('map.controlsAria'))}">
         <button type="button" data-map-action="in" aria-label="${esc(tr('map.zoomInAria'))}">＋</button>
-        <output data-map-status aria-live="polite">100%</output>
+        <output data-map-status aria-live="polite">${getMapZoomPercent()}%</output>
         <button type="button" data-map-action="out" aria-label="${esc(tr('map.zoomOutAria'))}">−</button>
         <button type="button" data-map-action="reset">${esc(tr('map.resetBtn'))}</button>
       </div>
@@ -226,9 +226,16 @@ export function wireMapTab(ctx) {
 
   document.querySelectorAll('button[data-floor]').forEach(btn => {
     btn.onclick = () => {
-      state.floor = Number(btn.dataset.floor);
+      const nextFloor = Number(btn.dataset.floor);
+      if (nextFloor === state.floor) return;
+      const dir = nextFloor > state.floor ? 'up' : 'down';
+      state.floor = nextFloor;
       ctx.persistState();
-      ctx.render();
+      ctx.render({skipTransition: true});
+      const svg = document.querySelector('#floor-map');
+      if (svg) {
+        svg.classList.add(dir === 'up' ? 'is-floor-enter-up' : 'is-floor-enter-down');
+      }
     };
   });
 

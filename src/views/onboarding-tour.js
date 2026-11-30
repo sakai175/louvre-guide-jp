@@ -2,15 +2,15 @@ import {t} from '../i18n.js';
 import {esc} from '../app/ui-helpers.js';
 
 export const ONBOARDING_STEPS = Object.freeze([
-  {id: 'map', selector: '.map-frame', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body', pad: 6},
+  {id: 'map', selector: '.map-frame', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body', pad: 4},
   {id: 'floors', selectors: ['.floor-tabs', '.map-subbar', '.floor-next-badge'], titleKey: 'tour.step2Title', bodyKey: 'tour.step2Body', pad: 6},
   {id: 'plan', selector: '[data-tab="plan"]', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body', pad: 4}
 ]);
 
 export const PLAN_ONBOARDING_STEPS = Object.freeze([
-  {id: 'plan-add', selector: '[data-open-plan-add]', titleKey: 'tour.planStep1Title', bodyKey: 'tour.planStep1Body', pad: 6},
-  {id: 'plan-play', selector: '.plan-card [data-quick-play]', titleKey: 'tour.planStep2Title', bodyKey: 'tour.planStep2Body', pad: 6},
-  {id: 'plan-done', selector: '.plan-card [data-toggle-viewed]', titleKey: 'tour.planStep3Title', bodyKey: 'tour.planStep3Body', pad: 6}
+  {id: 'plan-add', selector: '[data-open-plan-add]', titleKey: 'tour.planStep1Title', bodyKey: 'tour.planStep1Body', pad: 4},
+  {id: 'plan-play', selector: '.plan-card [data-quick-play]', titleKey: 'tour.planStep2Title', bodyKey: 'tour.planStep2Body', pad: 4},
+  {id: 'plan-done', selector: '.plan-card [data-toggle-viewed]', titleKey: 'tour.planStep3Title', bodyKey: 'tour.planStep3Body', pad: 4}
 ]);
 
 function getTourSteps(onboarding) {
@@ -93,14 +93,20 @@ export function onboardingTourMarkup(ctx) {
   </div>`;
 }
 
-function getTargetUnionRect(step) {
+const SPOTLIGHT_BORDER_PX = 2;
+
+function getTargetElements(step) {
   const rawEls = Array.isArray(step.selectors)
     ? step.selectors.flatMap(sel => [...document.querySelectorAll(sel)])
     : [document.querySelector(step.selector)].filter(Boolean);
-  const els = rawEls.filter(el => {
+  return rawEls.filter(el => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });
+}
+
+function getTargetUnionRect(step) {
+  const els = getTargetElements(step);
   if (!els.length) return null;
   let left = Infinity;
   let top = Infinity;
@@ -113,7 +119,25 @@ function getTargetUnionRect(step) {
     if (r.right > right) right = r.right;
     if (r.bottom > bottom) bottom = r.bottom;
   }
-  return {left, top, right, bottom, width: right - left, height: bottom - top, first: els[0]};
+  return {left, top, right, bottom, width: right - left, height: bottom - top, first: els[0], count: els.length, elements: els};
+}
+
+function computeSpotlightRadius(rect, outset) {
+  if (!rect?.first) return `${12 + outset}px`;
+  if (rect.count > 1) return '16px';
+  const cs = typeof window !== 'undefined' ? window.getComputedStyle(rect.first) : null;
+  const raw = cs?.borderTopLeftRadius || cs?.borderRadius || '';
+  const parsed = parseFloat(raw);
+  const halfShort = Math.min(rect.width, rect.height) / 2;
+  if (!Number.isFinite(parsed) || parsed <= 0) return `${Math.max(8, outset)}px`;
+  if ((raw.includes('%') && parsed >= 50) || parsed >= halfShort - 1) {
+    return '9999px';
+  }
+  const outer = Math.round(parsed + outset);
+  if (outer >= (Math.min(rect.width, rect.height) + outset * 2) / 2 - 2) {
+    return '9999px';
+  }
+  return `${outer}px`;
 }
 
 function positionSpotlightAndPopover(step, {bounceMode = 'none', onReveal = null} = {}) {
@@ -149,18 +173,26 @@ function positionSpotlightAndPopover(step, {bounceMode = 'none', onReveal = null
     return;
   }
 
-  const pad = step.pad ?? 6;
-  const left = Math.max(4, Math.round(rect.left - pad));
-  const top = Math.max(4, Math.round(rect.top - pad));
-  const width = Math.min(vw - left - 4, Math.round(rect.width + pad * 2));
-  const height = Math.min(vh - top - 4, Math.round(rect.height + pad * 2));
+  const pad = step.pad ?? 4;
+  const outset = pad + SPOTLIGHT_BORDER_PX;
+  const rawLeft = rect.left - outset;
+  const rawTop = rect.top - outset;
+  const rawRight = rect.right + outset;
+  const rawBottom = rect.bottom + outset;
+  const left = Math.max(2, Math.round(rawLeft * 2) / 2);
+  const top = Math.max(2, Math.round(rawTop * 2) / 2);
+  const right = Math.min(vw - 2, Math.round(rawRight * 2) / 2);
+  const bottom = Math.min(vh - 2, Math.round(rawBottom * 2) / 2);
+  const width = Math.max(24, right - left);
+  const height = Math.max(24, bottom - top);
 
   if (backdrop) backdrop.style.display = 'none';
   spotlight.style.display = 'block';
   spotlight.style.left = `${left}px`;
   spotlight.style.top = `${top}px`;
-  spotlight.style.width = `${Math.max(24, width)}px`;
-  spotlight.style.height = `${Math.max(24, height)}px`;
+  spotlight.style.width = `${width}px`;
+  spotlight.style.height = `${height}px`;
+  spotlight.style.borderRadius = computeSpotlightRadius(rect, outset);
 
   const popW = popover.offsetWidth || Math.min(340, vw - 24);
   const popH = popover.offsetHeight || 190;
@@ -171,9 +203,9 @@ function positionSpotlightAndPopover(step, {bounceMode = 'none', onReveal = null
   const spaceAbove = top;
   let popTop;
   if (spaceBelow >= popH + 16) {
-    popTop = top + height + 12;
+    popTop = Math.round(top + height + 12);
   } else if (spaceAbove >= popH + 16) {
-    popTop = top - popH - 12;
+    popTop = Math.round(top - popH - 12);
   } else {
     popTop = Math.max(12, Math.min(vh - popH - 12, Math.round((vh - popH) / 2)));
   }
@@ -209,23 +241,76 @@ export function wireOnboardingTour(ctx) {
     }
   });
 
-  const rect = getTargetUnionRect(step);
-  if (rect && (rect.top < 56 || rect.bottom > window.innerHeight - 64)) {
-    rect.first.scrollIntoView({block: 'center', behavior: 'auto'});
+  const initialRect = getTargetUnionRect(step);
+  if (initialRect && (initialRect.top < 56 || initialRect.bottom > window.innerHeight - 64)) {
+    initialRect.first.scrollIntoView({block: 'center', behavior: 'auto'});
   }
 
-  const sync = () => positionSpotlightAndPopover(step);
-  const rafId = requestAnimationFrame(() => positionSpotlightAndPopover(step, {
-    bounceMode,
-    onReveal: () => {
-      if (state.onboarding) state.onboarding.bounceMode = 'none';
+  let active = true;
+  let syncRafId = 0;
+  let trackRafId = 0;
+  const sync = () => {
+    if (!active) return;
+    positionSpotlightAndPopover(step);
+  };
+  const scheduleSync = () => {
+    if (!active || syncRafId) return;
+    syncRafId = requestAnimationFrame(() => {
+      syncRafId = 0;
+      sync();
+    });
+  };
+
+  // Track layout settlement across screen slide-in transitions (~300ms) so the spotlight never lags behind.
+  const startedAt = performance.now();
+  const trackEntrance = () => {
+    if (!active) return;
+    sync();
+    if (performance.now() - startedAt < 400) {
+      trackRafId = requestAnimationFrame(trackEntrance);
     }
-  }));
-  window.addEventListener('resize', sync, {passive: true});
-  window.addEventListener('scroll', sync, {passive: true});
+  };
+
+  const rafId = requestAnimationFrame(() => {
+    if (!active) return;
+    positionSpotlightAndPopover(step, {
+      bounceMode,
+      onReveal: () => {
+        if (state.onboarding) state.onboarding.bounceMode = 'none';
+      }
+    });
+    trackRafId = requestAnimationFrame(trackEntrance);
+  });
+
+  const screenEl = document.querySelector('.tab-screen');
+  screenEl?.addEventListener('animationend', scheduleSync, {passive: true});
+  screenEl?.addEventListener('transitionend', scheduleSync, {passive: true});
+  window.addEventListener('resize', scheduleSync, {passive: true});
+  window.addEventListener('scroll', scheduleSync, {passive: true, capture: true});
+  window.visualViewport?.addEventListener('resize', scheduleSync, {passive: true});
+  window.visualViewport?.addEventListener('scroll', scheduleSync, {passive: true});
+
+  let resizeObserver = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(scheduleSync);
+    if (document.body) resizeObserver.observe(document.body);
+    for (const el of getTargetElements(step)) {
+      resizeObserver.observe(el);
+    }
+  }
+  document.fonts?.ready?.then(scheduleSync).catch(() => {});
+
   repositionCleanup = () => {
+    active = false;
     cancelAnimationFrame(rafId);
-    window.removeEventListener('resize', sync);
-    window.removeEventListener('scroll', sync);
+    cancelAnimationFrame(syncRafId);
+    cancelAnimationFrame(trackRafId);
+    screenEl?.removeEventListener('animationend', scheduleSync);
+    screenEl?.removeEventListener('transitionend', scheduleSync);
+    window.removeEventListener('resize', scheduleSync);
+    window.removeEventListener('scroll', scheduleSync, true);
+    window.visualViewport?.removeEventListener('resize', scheduleSync);
+    window.visualViewport?.removeEventListener('scroll', scheduleSync);
+    resizeObserver?.disconnect();
   };
 }

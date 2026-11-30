@@ -53,6 +53,7 @@ export function audioSettingsModalMarkup(ctx) {
   return `<div class="sheet-backdrop" data-close-audio-settings></div>
   <section class="audio-settings-sheet" role="dialog" aria-modal="true" aria-label="${esc(tr('mini.settingsTitle'))}">
     <div class="sheet-handle-bar">
+      <span class="sheet-grabber" aria-hidden="true"></span>
       <h2>${esc(tr('mini.settingsTitle'))}</h2>
       <button type="button" class="sheet-close-btn" data-close-audio-settings aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
     </div>
@@ -140,7 +141,6 @@ export function wireAudioSettingsModal(ctx, root = document) {
   wireSheetSwipeDismiss({
     sheet: root.querySelector('.audio-settings-sheet'),
     backdrop: root.querySelector('.sheet-backdrop[data-close-audio-settings]'),
-    handleSelector: '.sheet-handle-bar',
     onDismiss: () => {
       state.audioSettingsOpen = false;
       ctx.render({skipTransition: true, overlayOnly: true});

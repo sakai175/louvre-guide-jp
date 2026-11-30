@@ -56,7 +56,6 @@ export function authGateView(ctx) {
 
       <button type="button" class="auth-guest-btn" data-continue-guest>
         <strong>${esc(tr('authGate.guestBtn'))}</strong>
-        <small>${esc(tr('authGate.guestSub'))}</small>
       </button>
     </section>
   </main>`;

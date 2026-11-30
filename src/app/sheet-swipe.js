@@ -1,4 +1,14 @@
 const DEFAULT_INTERACTIVE = 'button, a, input, select, textarea, .room-siblings-list';
+const DEFAULT_HANDLE = '.sheet-handle-bar, .bulk-save-head, .sheet-grabber';
+
+function hasScrolledAncestor(target, boundary) {
+  let el = target instanceof Element ? target : null;
+  while (el && el !== boundary) {
+    if (el.scrollTop > 0) return true;
+    el = el.parentElement;
+  }
+  return boundary.scrollTop > 0;
+}
 
 export function wireSheetSwipeDismiss({
   sheet,
@@ -11,21 +21,22 @@ export function wireSheetSwipeDismiss({
 
   let gesture = null;
   const isInteractive = target => target instanceof Element && Boolean(target.closest(interactiveSelector));
+  const isOnHandle = target => target instanceof Element && Boolean(target.closest(handleSelector || DEFAULT_HANDLE));
   const canStart = target => {
     if (isInteractive(target)) return false;
     if (handleSelector) {
-      return target instanceof Element && Boolean(target.closest(handleSelector));
+      return isOnHandle(target);
     }
     return true;
   };
-  const startGesture = (x, y) => {
-    gesture = {x, y, startedAt: Date.now(), dragging: false, distance: 0};
+  const startGesture = (x, y, target) => {
+    gesture = {x, y, target, fromHandle: isOnHandle(target), startedAt: Date.now(), dragging: false, distance: 0};
   };
 
   sheet.addEventListener('touchstart', event => {
     if (event.touches.length !== 1 || !canStart(event.target)) return;
     const touch = event.touches[0];
-    startGesture(touch.clientX, touch.clientY);
+    startGesture(touch.clientX, touch.clientY, event.target);
   }, {passive: true});
 
   const moveGesture = (x, y, event) => {
@@ -34,9 +45,12 @@ export function wireSheetSwipeDismiss({
     const dy = y - gesture.y;
     if (!gesture.dragging) {
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { gesture = null; return; }
-      if (dy < -8 || (!handleSelector && sheet.scrollTop > 0)) { gesture = null; return; }
+      if (dy < -8 || (!gesture.fromHandle && hasScrolledAncestor(gesture.target, sheet))) { gesture = null; return; }
       if (dy < 8) return;
       gesture.dragging = true;
+      // Remove entrance animation fill-mode ('both') so inline transform/opacity takes immediate effect.
+      sheet.classList.remove('guide-layer-enter');
+      backdrop.classList.remove('guide-backdrop-enter');
       sheet.classList.add('is-dragging');
       backdrop.classList.add('is-dragging');
     }
@@ -85,7 +99,7 @@ export function wireSheetSwipeDismiss({
   sheet.addEventListener('touchcancel', () => finishGesture(true));
   sheet.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch' || event.button !== 0 || !canStart(event.target)) return;
-    startGesture(event.clientX, event.clientY);
+    startGesture(event.clientX, event.clientY, event.target);
     try { sheet.setPointerCapture(event.pointerId); } catch { /* ignore */ }
   });
   sheet.addEventListener('pointermove', event => {

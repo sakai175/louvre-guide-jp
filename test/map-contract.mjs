@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {clusterSpiderMarkup, floorMapMarkup} from '../src/floor-map.js';
+import {clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
 import {floorGeoData} from '../src/floor-map-geo.js';
 import {buildNavigationView, indexNavigationGraph, navigationStateForSelection, navigationStateFromRoute} from '../src/navigation.js';
 import {advanceOnRouteAudio} from '../src/route-progress.js';
@@ -342,4 +342,20 @@ console.log('floor map contract: passed');
   const mx = Number(monaMarker[2]);
   assert.ok(Math.abs(mx - 557.5) <= 20, `711 pin must stay near room 711 (x=557.5), got x=${mx}`);
   assert.match(monaClasses, /\bis-route-yielding\b/, 'non-destination pin overlapping active route/callouts must visually yield');
+}
+
+// Camera preservation across floor switches: zooming/panning on floor 0 keeps the exact viewBox on floor 1 and -1
+{
+  setMapCameraView({x: 240, y: 150, width: 480, height: 300});
+  const cam = getMapCameraView();
+  assert.equal(getMapZoomPercent(), 200, 'zoom percent must reflect shared camera view');
+  const expectedAttr = `viewBox="${cam.x} ${cam.y} ${cam.width} ${cam.height}"`;
+  const floor0Svg = floorMapMarkup({floor: 0, floorLabel: '0階', works, selectedId: null, navigation: null});
+  const floor1Svg = floorMapMarkup({floor: 1, floorLabel: '1階', works, selectedId: null, navigation: null});
+  const floorM1Svg = floorMapMarkup({floor: -1, floorLabel: '−1階', works, selectedId: null, navigation: null});
+  assert.ok(floor0Svg.includes(expectedAttr), 'floor 0 markup must render with preserved camera viewBox');
+  assert.ok(floor1Svg.includes(expectedAttr), 'switching to floor 1 must preserve exact camera viewBox without reset');
+  assert.ok(floorM1Svg.includes(expectedAttr), 'switching to floor -1 must preserve exact camera viewBox without reset');
+  resetMapCameraView();
+  assert.equal(getMapZoomPercent(), 100, 'resetMapCameraView must restore 100% view');
 }

@@ -108,11 +108,11 @@ export function workDetailSheetMarkup(ctx) {
             <span data-time-total data-time-work="${esc(work.id)}">${duration > 0 ? formatClock(duration) : '--:--'}</span>
           </div>
         </div>
-        <button type="button" class="primary sheet-play-main" data-detail-play="${esc(work.id)}">${esc(playBtnLabel)}</button>
-        ${planIdx >= 0 ? `<div class="sheet-player-sub">
-            <button type="button" class="secondary compact-btn" data-plan-step="${planIdx - 1}" ${planIdx <= 0 ? 'disabled' : ''}>${esc(tr('detail.prevWork'))}</button>
-            <button type="button" class="secondary compact-btn" data-plan-step="${planIdx + 1}" ${planIdx >= plan.ids.length - 1 ? 'disabled' : ''}>${esc(tr('detail.nextWork'))}</button>
-          </div>` : ''}
+        <div class="sheet-player-controls ${planIdx >= 0 ? 'has-plan-nav' : ''}">
+          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx - 1}" ${planIdx <= 0 ? 'disabled' : ''}>${esc(tr('detail.prevWork'))}</button>` : ''}
+          <button type="button" class="primary sheet-play-main" data-detail-play="${esc(work.id)}">${esc(playBtnLabel)}</button>
+          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx + 1}" ${planIdx >= plan.ids.length - 1 ? 'disabled' : ''}>${esc(tr('detail.nextWork'))}</button>` : ''}
+        </div>
         ${state.audioError ? `<p class="audio-error" role="alert">${esc(state.audioError)}</p>` : ''}
       </div>
 

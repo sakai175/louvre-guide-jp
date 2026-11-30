@@ -106,6 +106,7 @@ export function sharePlanModalMarkup(ctx) {
     <div class="sheet-backdrop" data-close-share-modal></div>
     <section class="share-modal-sheet" role="dialog" aria-modal="true" aria-label="${esc(tr('share.modalTitle'))}">
       <div class="sheet-handle-bar">
+        <span class="sheet-grabber" aria-hidden="true"></span>
         <h2>${esc(tr('share.modalTitle'))}</h2>
         <button type="button" class="sheet-close-btn" data-close-share-modal>${esc(tr('app.closeBtn'))}</button>
       </div>
@@ -171,6 +172,16 @@ export function wireSharedPlanUI(ctx, root = document) {
     };
   });
 
+  wireSheetSwipeDismiss({
+    sheet: root.querySelector('.share-popup-dialog'),
+    backdrop: root.querySelector('.sheet-backdrop[data-dismiss-shared-popup]'),
+    onDismiss: () => {
+      state.incomingSharedPlan = null;
+      savePendingSharedPlan(null);
+      ctx.render({skipTransition: true, overlayOnly: true});
+    }
+  });
+
   root.querySelector('[data-accept-shared-plan]')?.addEventListener('click', () => {
     const incoming = state.incomingSharedPlan;
     if (!incoming) return;
@@ -212,7 +223,6 @@ export function wireSharedPlanUI(ctx, root = document) {
   wireSheetSwipeDismiss({
     sheet: root.querySelector('.share-modal-sheet'),
     backdrop: root.querySelector('.sheet-backdrop[data-close-share-modal]'),
-    handleSelector: '.sheet-handle-bar',
     onDismiss: () => {
       stopQrScanner();
       state.shareModal.open = false;

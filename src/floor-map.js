@@ -8,10 +8,33 @@ const MIN_VIEW_WIDTH = 280;
 // "N件" group; tapping a group fans its pins out around it ("spider"), without zooming.
 const PIN_SCALE = 1.3;
 const CLUSTER_DISTANCE = 22;
-// The zoom/pan of each floor survives re-renders (e.g. opening and closing a work's detail sheet).
-const savedViews = new Map();
+// Shared camera viewBox across all floors so switching floors preserves the exact zoom level and visible area.
+const sharedView = {...BASE_VIEW};
 // Builds the fanned-out pins of a group of the last rendered map (index = data-cluster).
 let spiderBuilders = [];
+
+function calloutScaleForView(view) {
+  const zoom = BASE_VIEW.width / view.width;
+  return Math.round(Math.max(0.36, 1 / Math.pow(zoom, 0.72)) * 1000) / 1000;
+}
+
+export function getMapZoomPercent() {
+  return Math.round((BASE_VIEW.width / sharedView.width) * 100);
+}
+
+export function getMapCameraView() {
+  return {...sharedView};
+}
+
+export function setMapCameraView(nextView) {
+  if (!nextView || typeof nextView !== 'object') return;
+  Object.assign(sharedView, nextView);
+  clampView(sharedView);
+}
+
+export function resetMapCameraView() {
+  Object.assign(sharedView, BASE_VIEW);
+}
 const floorName = (floor, lang = getLang()) => getFloorName(floor, lang);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 
@@ -941,7 +964,10 @@ export function floorMapMarkup({
       <line x1="0" y1="0" x2="0" y2="7" stroke="#dfb22a" stroke-width="2.6"/>
     </pattern>`;
 
-  return `<svg id="floor-map" class="${isFacilityPickMode ? 'facility-pick-mode' : ''} ${plan.isCustomFloorPlan ? 'is-custom-floor-plan' : ''}" viewBox="0 0 960 600" data-map-floor="${escapeHtml(String(floor))}" role="img" aria-labelledby="map-title map-description"><title id="map-title">${escapeHtml(t('svg.title', {floor: floorLabel}, lang))}</title><desc id="map-description">${escapeHtml(t('svg.desc', null, lang))}</desc><defs>${svgDefs}</defs><rect class="map-background" width="960" height="600"/><g class="map-layer layer-wings" data-layer="wings">${footprint}</g><g class="map-layer layer-rooms" data-layer="rooms">${rooms}</g><g class="map-layer layer-corridors" data-layer="corridors">${corridors}</g><g class="map-layer layer-connections" data-layer="connections">${walls}</g><g class="map-layer layer-doors" data-layer="doors">${doors}</g><g class="map-layer layer-alerts" data-layer="alerts">${alerts}</g><g class="map-layer layer-route" data-layer="route" aria-label="${escapeHtml(t('svg.routeLayerAria', null, lang))}">${routeLayer.passedMarkup}</g><g class="map-layer layer-facilities" data-layer="facilities">${facilities}</g><g class="map-layer layer-artworks ${isFacilityPickMode ? 'is-subdued' : ''}" data-layer="artworks">${artworks}</g><g class="map-layer layer-labels" data-layer="labels">${wingLabels}${roomLabels}</g><g class="map-layer layer-route-active" data-layer="route-active">${routeLayer.activeMarkup}</g><g class="map-layer layer-route-callouts" data-layer="route-callouts">${routeLayer.calloutsMarkup}</g>${hud.markup}</svg>`;
+  clampView(sharedView);
+  const viewBoxAttr = `${sharedView.x} ${sharedView.y} ${sharedView.width} ${sharedView.height}`;
+  const calloutScale = calloutScaleForView(sharedView);
+  return `<svg id="floor-map" class="${isFacilityPickMode ? 'facility-pick-mode' : ''} ${plan.isCustomFloorPlan ? 'is-custom-floor-plan' : ''}" viewBox="${viewBoxAttr}" style="--callout-scale:${calloutScale}" data-map-floor="${escapeHtml(String(floor))}" role="img" aria-labelledby="map-title map-description"><title id="map-title">${escapeHtml(t('svg.title', {floor: floorLabel}, lang))}</title><desc id="map-description">${escapeHtml(t('svg.desc', null, lang))}</desc><defs>${svgDefs}</defs><rect class="map-background" width="960" height="600"/><g class="map-layer layer-wings" data-layer="wings">${footprint}</g><g class="map-layer layer-rooms" data-layer="rooms">${rooms}</g><g class="map-layer layer-corridors" data-layer="corridors">${corridors}</g><g class="map-layer layer-connections" data-layer="connections">${walls}</g><g class="map-layer layer-doors" data-layer="doors">${doors}</g><g class="map-layer layer-alerts" data-layer="alerts">${alerts}</g><g class="map-layer layer-route" data-layer="route" aria-label="${escapeHtml(t('svg.routeLayerAria', null, lang))}">${routeLayer.passedMarkup}</g><g class="map-layer layer-facilities" data-layer="facilities">${facilities}</g><g class="map-layer layer-artworks ${isFacilityPickMode ? 'is-subdued' : ''}" data-layer="artworks">${artworks}</g><g class="map-layer layer-labels" data-layer="labels">${wingLabels}${roomLabels}</g><g class="map-layer layer-route-active" data-layer="route-active">${routeLayer.activeMarkup}</g><g class="map-layer layer-route-callouts" data-layer="route-callouts">${routeLayer.calloutsMarkup}</g>${hud.markup}</svg>`;
 }
 
 function clampView(view) {
@@ -955,9 +981,8 @@ export function wireFloorMap({onWorkSelect}) {
   const svg = document.querySelector('#floor-map');
   const frame = svg?.closest('.map-frame');
   if (!svg || !frame) return;
-  const floorKey = svg.dataset.mapFloor ?? '';
-  // Restore this floor's zoom/pan so a re-render (e.g. after opening a work) does not jump back to 100%.
-  const view = {...(savedViews.get(floorKey) || BASE_VIEW)};
+  // Restore the shared camera view so floor switches and re-renders keep the exact zoom level and area.
+  const view = {...sharedView};
   const pointers = new Map();
   let lastDrag = null;
   let lastPinch = null;
@@ -978,10 +1003,9 @@ export function wireFloorMap({onWorkSelect}) {
     clampView(view);
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.width} ${view.height}`);
     const zoom = BASE_VIEW.width / view.width;
-    const calloutScale = Math.round(Math.max(0.36, 1 / Math.pow(zoom, 0.72)) * 1000) / 1000;
-    svg.style.setProperty('--callout-scale', String(calloutScale));
+    svg.style.setProperty('--callout-scale', String(calloutScaleForView(view)));
     if (status) status.textContent = `${Math.round(zoom * 100)}%`;
-    savedViews.set(floorKey, {...view});
+    Object.assign(sharedView, view);
   };
   const computeZoomTarget = (factor, clientX, clientY) => {
     const rect = svg.getBoundingClientRect();

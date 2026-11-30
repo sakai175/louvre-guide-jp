@@ -11,6 +11,7 @@ export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
   return `<div class="sheet-backdrop" data-close-bulk-save></div>
     <section class="bulk-save-sheet" role="dialog" aria-modal="true" aria-labelledby="bulk-save-title">
       <div class="bulk-save-head">
+        <span class="sheet-grabber" aria-hidden="true"></span>
         <h2 id="bulk-save-title">${esc(tr('plan.bulkSaveTitle'))}</h2>
         <button type="button" class="sheet-close-btn" data-close-bulk-save>${esc(tr('app.closeBtn'))}</button>
       </div>
@@ -277,7 +278,6 @@ export function wireBulkSaveSheet(ctx, root = document) {
   wireSheetSwipeDismiss({
     sheet: root.querySelector('.bulk-save-sheet'),
     backdrop: root.querySelector('.sheet-backdrop[data-close-bulk-save]'),
-    handleSelector: '.bulk-save-head',
     onDismiss: () => {
       state.bulkSaveOpen = false;
       state.bulkSaveSelectedIds = new Set();
