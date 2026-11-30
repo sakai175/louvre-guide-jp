@@ -409,23 +409,25 @@ export function activePlanMeta({planMode, routeId, minutes, routes, myPlanIds, s
     || routes.find(item => item.minutes === minutes)
     || routes[0];
   const route = rawRoute ? localizeRoute(rawRoute, lang) : null;
-  const editedIds = Array.isArray(routeEdits?.[route?.id]) && routeEdits[route.id].length ? routeEdits[route.id] : null;
-  const timedIds = editedIds || customTimedIds;
-  if (route?.kind !== 'theme' && Array.isArray(timedIds) && timedIds.length) {
+  const editedIds = Array.isArray(routeEdits?.[route?.id]) ? routeEdits[route.id] : null;
+  const timedIds = editedIds !== null ? editedIds : customTimedIds;
+  if (route?.kind !== 'theme' && Array.isArray(timedIds) && (editedIds !== null || timedIds.length)) {
     const targetMinutes = Number(customTimedMinutes || minutes || route?.minutes || 90);
     const bounds = timeCourseBounds(targetMinutes, 120);
     const pace = paceSummaryFor(targetMinutes, timedIds.length, bounds, lang);
-    const audioMinutes = Math.ceil((timedIds.length * duration) / 60);
-    const bufferMinutes = Math.max(6, Math.round(targetMinutes * 0.08));
-    const walkMinutes = Math.min(Math.round(targetMinutes * 0.34), Math.max(14, Math.round(timedIds.length * 2.4)));
+    const audioMinutes = timedIds.length ? Math.ceil((timedIds.length * duration) / 60) : 0;
+    const bufferMinutes = timedIds.length ? Math.max(6, Math.round(targetMinutes * 0.08)) : 0;
+    const walkMinutes = timedIds.length ? Math.min(Math.round(targetMinutes * 0.34), Math.max(14, Math.round(timedIds.length * 2.4))) : 0;
     const addedCount = editedIds ? Math.max(0, editedIds.length - (customTimedIds?.length || route?.ids?.length || 0)) : 0;
-    const visitMinutes = Math.max(timedIds.length * 2, targetMinutes - walkMinutes - audioMinutes - bufferMinutes) + addedCount * 8;
+    const visitMinutes = timedIds.length
+      ? Math.max(timedIds.length * 2, targetMinutes - walkMinutes - audioMinutes - bufferMinutes) + addedCount * 8
+      : 0;
     return {
       mode: 'preset',
       id: `preset-${targetMinutes}`,
       kind: 'time',
       label: t('routes.customTimed.label', {minutes: targetMinutes, count: timedIds.length}, lang),
-      subtitle: editedIds ? t('routes.edited.subtitle', null, lang) : t('routes.customTimed.subtitle', {pace: pace.label}, lang),
+      subtitle: editedIds !== null ? t('routes.edited.subtitle', null, lang) : t('routes.customTimed.subtitle', {pace: pace.label}, lang),
       minutes: targetMinutes,
       ids: timedIds,
       routableIds: routableWorkIds(navigationIndex, timedIds),
@@ -437,19 +439,19 @@ export function activePlanMeta({planMode, routeId, minutes, routes, myPlanIds, s
       isCustom: false
     };
   }
-  const ids = editedIds || route?.ids || [];
+  const ids = editedIds !== null ? editedIds : (route?.ids || []);
   const visitPerWork = route?.visit ?? 6;
   const visitMinutes = ids.length * visitPerWork;
   const extraWorks = Math.max(0, ids.length - (route?.ids?.length || 0));
-  const walkMinutes = (route?.walk ?? 0) + extraWorks * 3;
-  const audioMinutes = Math.ceil((ids.length * duration) / 60);
-  const bufferMinutes = (route?.buffer ?? 0) + extraWorks * 2;
+  const walkMinutes = ids.length ? (route?.walk ?? 0) + extraWorks * 3 : 0;
+  const audioMinutes = ids.length ? Math.ceil((ids.length * duration) / 60) : 0;
+  const bufferMinutes = ids.length ? (route?.buffer ?? 0) + extraWorks * 2 : 0;
   return {
     mode: 'preset',
     id: route?.id ?? `preset-${route?.minutes ?? 90}`,
     kind: route?.kind ?? 'time',
     label: route?.label ?? t('routes.fallback.label', {minutes: route?.minutes ?? 90}, lang),
-    subtitle: editedIds ? t('routes.edited.subtitle', null, lang) : (route?.subtitle ?? ''),
+    subtitle: editedIds !== null ? t('routes.edited.subtitle', null, lang) : (route?.subtitle ?? ''),
     minutes: route?.minutes ?? 90,
     ids,
     routableIds: routableWorkIds(navigationIndex, ids),

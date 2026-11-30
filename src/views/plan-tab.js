@@ -68,28 +68,55 @@ function planAddBatchBarMarkup(ctx, hasMini) {
   </aside>`;
 }
 
-function optionalWorksMarkup(ctx, plan) {
+function optionalWorksMarkup(ctx, plan, destId = null) {
   const {state, byId, navigationIndex} = ctx;
-  const tr = (key, params) => t(key, params, state.lang);
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
   const optionalIds = (state.optionalWorkIds[plan.id] || []).filter(id => byId[id] && !plan.ids.includes(id));
   if (!optionalIds.length) return '';
-  return `<section class="plan-optional-section" aria-label="${esc(tr('plan.optionalTitle'))}">
-    <div class="plan-optional-heading"><h2>${esc(tr('plan.optionalTitle'))}</h2><span>${optionalIds.length}</span></div>
+  return `<div class="plan-optional-divider" aria-hidden="true"><span>${esc(tr('plan.optionalDivider'))}</span></div>
+  <section class="plan-optional-section" aria-label="${esc(tr('plan.optionalTitle'))}">
+    <div class="plan-optional-heading">
+      <h2>${esc(tr('plan.optionalTitle'))}</h2>
+      <span class="plan-optional-count">${optionalIds.length}</span>
+    </div>
     <p>${esc(tr('plan.optionalNote'))}</p>
-    <ul class="plan-optional-list">${optionalIds.map(id => {
-      const work = localizeWork(byId[id], state.lang);
+    <ol class="plan-optional-list">${optionalIds.map((id, index) => {
+      const work = localizeWork(byId[id], lang);
       const mapped = navigationIndex.nodes.has(`work:${id}`);
-      return `<li class="plan-optional-item">
-        <div class="plan-optional-main" data-open-detail="${esc(id)}" role="button" tabindex="0">
-          ${thumbMarkup(ctx, work, 'thumb-sm')}
-          <div><strong>${esc(work.title)}</strong><small>${esc(workStatus(work, state.lang))}</small></div>
+      const isViewed = state.viewed.has(id);
+      const isDest = id === destId;
+      const isPlaying = state.playing === id;
+      return `<li class="plan-card is-optional ${isDest ? 'is-destination' : ''} ${isViewed ? 'is-viewed' : ''}">
+        <div class="plan-card-main" data-open-detail="${esc(id)}" role="button" tabindex="0">
+          <span class="plan-order is-optional ${isViewed ? 'is-done' : ''}">${isViewed ? '✓' : `+${index + 1}`}</span>
+          ${thumbMarkup(ctx, work, 'thumb-md')}
+          <div class="plan-card-copy">
+            <div class="plan-card-badges">
+              <span class="status-pill optional">${esc(tr('plan.optionalBadge'))}</span>
+              ${priorityBadgeMarkup(work, lang)}
+              ${isDest ? `<span class="status-pill dest">${esc(tr('plan.statusDest'))}</span>` : isViewed ? `<span class="status-pill done">${esc(tr('plan.statusDone'))}</span>` : ''}
+              ${!mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
+            </div>
+            <strong>${esc(work.title)}</strong>
+            <small>${esc(creatorMeta(work, lang))}</small>
+            <div class="plan-meta-chips">
+              <small class="plan-loc-line">${esc(workStatus(work, lang))}</small>
+            </div>
+          </div>
         </div>
-        <div class="plan-optional-actions">
+        <div class="plan-card-actions">
+          <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(id)}" aria-pressed="${isViewed}">
+            <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
+            <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
+          </button>
+          <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
+          ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
           ${mapped ? `<button type="button" class="action-chip" data-promote-optional="${esc(id)}">${esc(tr('plan.promoteOptional'))}</button>` : ''}
           <button type="button" class="action-chip" data-remove-optional="${esc(id)}">${esc(tr('plan.removeOptional'))}</button>
         </div>
       </li>`;
-    }).join('')}</ul>
+    }).join('')}</ol>
   </section>`;
 }
 
@@ -134,11 +161,14 @@ export function planTabView(ctx, hasMini) {
   const estRemainingMinutes = items.length > 0 && remainingCount > 0
     ? Math.max(5, Math.round((plan.estimatedMinutes * remainingCount) / items.length))
     : 0;
-  const nextRawWork = (destId && !state.viewed.has(destId) ? items.find(w => w.id === destId) : null)
+  const optionalIds = (state.optionalWorkIds[plan.id] || []).filter(id => ctx.byId[id] && !plan.ids.includes(id));
+  const optionalItems = optionalIds.map(id => ctx.byId[id]).filter(Boolean);
+  const nextRawWork = (destId && !state.viewed.has(destId) ? [...items, ...optionalItems].find(w => w.id === destId) : null)
     || items.find(w => !state.viewed.has(w.id))
+    || optionalItems.find(w => !state.viewed.has(w.id))
     || null;
   const nextWork = nextRawWork ? localizeWork(nextRawWork, lang) : null;
-  const isAllDone = items.length > 0 && viewedInPlan === items.length;
+  const isAllDone = items.length > 0 && viewedInPlan === items.length && optionalItems.every(w => state.viewed.has(w.id));
   const allSaved = items.length > 0 && items.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
   const saveBtnText = state.bulkDownload.active
     ? tr('plan.savingBulk', {done: state.bulkDownload.done, total: state.bulkDownload.total})
@@ -152,7 +182,7 @@ export function planTabView(ctx, hasMini) {
           <span class="eyebrow">${esc(plan.isShared ? tr('plan.eyebrowShared') : plan.isCustom ? tr('plan.eyebrowCustom') : plan.kind === 'theme' ? tr('plan.eyebrowTheme') : tr('plan.eyebrowRec'))}</span>
           <h1>${esc(plan.label)}</h1>
         </div>
-        <div class="plan-progress-badge">${esc(tr('plan.progressBadge', {viewed: viewedInPlan, total: items.length}))}${items.length ? ` (${pct}%)` : ''}</div>
+        <div class="plan-progress-badge">${esc(tr('plan.progressBadge', {viewed: viewedInPlan, total: items.length}))}${items.length ? ` (${pct}%)` : ''}${optionalIds.length ? `<span class="plan-optional-summary-pill">${esc(tr('plan.optionalSummaryPill', {count: optionalIds.length}))}</span>` : ''}</div>
       </div>
       ${items.length ? `<div class="plan-progress-panel">
         <div class="plan-progress-foot">
@@ -225,13 +255,13 @@ export function planTabView(ctx, hasMini) {
             ${plan.isCustom ? `
               <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveUpAria'))}">↑</button>
               <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="1" ${index === items.length - 1 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveDownAria'))}">↓</button>
-              <button type="button" class="icon-chip danger" data-remove-myplan="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">✕</button>
             ` : ''}
+            ${!plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
           </div>
         </li>`;
       }).join('')}
     </ol>`}
-    ${optionalWorksMarkup(ctx, plan)}
+    ${optionalWorksMarkup(ctx, plan, destId)}
   </main>`;
 }
 
@@ -391,6 +421,12 @@ export function wirePlanTab(ctx) {
     btn.onclick = event => {
       event.stopPropagation();
       planActions.handleMoveMyPlan(btn.dataset.moveMyplan, Number(btn.dataset.delta));
+    };
+  });
+  document.querySelectorAll('[data-remove-plan-work]').forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      planActions.removeWorkFromActivePlan(btn.dataset.removePlanWork);
     };
   });
   document.querySelectorAll('[data-remove-myplan]').forEach(btn => {

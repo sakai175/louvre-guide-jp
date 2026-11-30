@@ -54,6 +54,7 @@ assert.ok(routes.filter(r => r.kind === 'theme').length >= 3, 'at least 3 themed
 assert.match(main, /data-facility-filter="wc"/, 'toilet pickup sub-tab must exist');
 assert.match(main, /data-facility-filter="cafe"/, 'cafe pickup sub-tab must exist');
 assert.match(main, /data-prefer-elevator/, 'route priority toggle (shortest vs elevator) must exist');
+assert.match(main, /setPreferElevator\(!state\.preferElevator\)/, 'stairs/EV toggle must flip regardless of which side is tapped');
 assert.match(main, /data-toggle-autoplay/, 'continuous playback toggle must exist');
 assert.match(main, /data-set-large-text/, 'text size toggle must exist');
 assert.match(main, /data-clear-search/, 'search clear button must exist');
@@ -107,6 +108,11 @@ assert.match(css, /\.lang-pill\s*\{/, 'auth gate language switcher pills must be
 assert.match(main, /data-change-course/);
 assert.match(main, /data-replay-onboarding/, 'settings tab must offer replay trigger for onboarding tour');
 assert.match(main, /data-tour-overlay/, 'coach-mark onboarding overlay must exist');
+assert.match(main, /is-pop-bounce/, 'onboarding tour must trigger pop bounce entrance animation');
+assert.match(main, /selectors:\s*\['\.floor-tabs',\s*'\.map-subbar'/, 'onboarding step 2 must highlight both floor tabs and map subbar controls');
+assert.match(main, /PLAN_ONBOARDING_STEPS/, 'plan tab must define its 3-step onboarding tour');
+assert.match(main, /hasSeenPlanOnboarding/, 'plan tab onboarding state must be tracked separately');
+assert.match(css, /@keyframes\s+tour-pop-bounce/, 'onboarding tour pop bounce keyframes must be defined');
 assert.match(main, /progress-next-strip/, 'plan tab progress area must surface next-stop quick action strip');
 assert.match(sw, /serveAudioWithRange/, 'Service Worker must support HTTP 206 Range responses for offline audio seeking');
 assert.match(sw, /const AUDIO = 'louvre-audio-v3';/, 'AUDIO cache name must stay stable so saved user audio is not wiped');
@@ -117,10 +123,12 @@ assert.match(sw, /fetchWithTimeout/, 'Service Worker navigate requests must use 
 assert.match(sw, /status: 503/, 'Service Worker must handle offline uncached fetch failures cleanly');
 assert.match(main, /myplan-dock/, 'audio catalog must render floating My Plan summary dock when items are added');
 assert.match(main, /plan-add-batch-bar/, 'plan add screen must support batch multi-select confirm bar');
+assert.match(main, /function addWorksToActivePlan[\s\S]*?runWithRouteLoader\(/, 'adding artworks to active route must display the route loader while optimizing');
 assert.doesNotMatch(mapTabSection, /floor-jump-banner|data-jump-floor/, 'floor jump banner must not be shown on the Map tab per user preference');
 assert.match(mapTabSection, /has-destination/, 'floor tab must highlight the floor containing the next artwork');
 assert.match(mapTabSection, /class="floor-next-badge"/, 'floor tab must display a clear next-artwork badge on the destination floor');
 assert.match(css, /\.floor-tabs button\.has-destination/, 'destination floor tab highlight style must exist');
+assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{\s*\.floor-tabs button\s*\{[^}]*min-height:\s*66px/s, 'mobile floor tabs must be 1.5x taller (66px)');
 assert.match(css, /\.floor-next-badge/, 'destination floor badge style must exist');
 assert.match(main, /data-mini-prev/, 'Spotify-style player must provide ⏮ previous control');
 assert.match(main, /data-mini-play/, 'Spotify-style player must provide ▶/⏸ toggle');
@@ -166,7 +174,9 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
     remainingSegments: [],
     plannedSegments: []
   }), false);
-  assert.match(htmlFloor0Dest, /data-floor="0" data-destination-floor="true"[^>]*has-destination[^>]*>\s*<em class="floor-next-badge">次の作品<\/em>/, 'floor 0 destination must show has-destination and 次の作品 badge');
+  assert.match(htmlFloor0Dest, /data-floor="0" data-destination-floor="true"[^>]*has-destination[^>]*>\s*<em class="floor-next-badge">次の作品<span class="floor-next-room">345室<\/span><\/em>/, 'floor 0 destination must show has-destination and 次の作品 badge with room number');
+  const floorTabsHtml = htmlFloor0Dest.match(/<div class="floor-tabs[\s\S]*?<\/div>/)?.[0] || '';
+  assert.doesNotMatch(floorTabsHtml, /<small>/, 'floor tabs must not display artwork count labels');
   assert.doesNotMatch(htmlFloor0Dest, /data-floor="1" data-destination-floor="true"/, 'non-destination floor must not be marked as destination');
 
   const htmlComplete = mapTabView(baseCtx({

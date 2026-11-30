@@ -170,17 +170,27 @@ export function clusterSpiderMarkup(index) {
   return spiderBuilders[index]?.() ?? '';
 }
 
-function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet, labelBoxes = [], lang = getLang(), avoidBoxes = []) {
+function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet, labelBoxes = [], lang = getLang(), avoidBoxes = [], optionalWorkIds = null) {
   const routeOrder = new Map();
   if (Array.isArray(routeWorkIds)) {
     routeWorkIds.forEach((id, idx) => routeOrder.set(id, idx + 1));
   }
+  const optionalOrder = new Map();
+  if (Array.isArray(optionalWorkIds)) {
+    optionalWorkIds.forEach((id, idx) => {
+      if (!routeOrder.has(id)) optionalOrder.set(id, idx + 1);
+    });
+  }
   const routeSet = routeOrder.size ? new Set(routeWorkIds) : null;
+  const optionalSet = optionalOrder.size ? new Set(optionalOrder.keys()) : null;
+  const combinedRouteIds = (routeSet || optionalSet)
+    ? [...(Array.isArray(routeWorkIds) ? routeWorkIds : []), ...optionalOrder.keys()]
+    : routeWorkIds;
   const parts = [];
   const placedPinBoxes = [];
   const sortedEntries = [...worksByRoom.entries()].sort(([, a], [, b]) => {
-    const aDest = a.some(w => w.id === selectedId) ? 2 : (routeSet && a.some(w => routeSet.has(w.id)) ? 1 : 0);
-    const bDest = b.some(w => w.id === selectedId) ? 2 : (routeSet && b.some(w => routeSet.has(w.id)) ? 1 : 0);
+    const aDest = a.some(w => w.id === selectedId) ? 3 : (routeSet && a.some(w => routeSet.has(w.id)) ? 2 : (optionalSet && a.some(w => optionalSet.has(w.id)) ? 1 : 0));
+    const bDest = b.some(w => w.id === selectedId) ? 3 : (routeSet && b.some(w => routeSet.has(w.id)) ? 2 : (optionalSet && b.some(w => optionalSet.has(w.id)) ? 1 : 0));
     return bDest - aDest;
   });
 
@@ -188,19 +198,26 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
   for (const [roomNum, roomWorks] of sortedEntries) {
     const anchor = anchors[roomNum];
     if (!anchor || !roomWorks.length) continue;
-    const primary = pickPrimaryWork(roomWorks, selectedId, routeWorkIds);
+    const primary = pickPrimaryWork(roomWorks, selectedId, combinedRouteIds);
     const destination = primary.id === selectedId;
-    const onRoute = !routeSet || roomWorks.some(work => routeSet.has(work.id));
-    const routeWorksInRoom = routeSet ? roomWorks.filter(w => routeSet.has(w.id)) : roomWorks;
+    const onMainRoute = !routeSet || roomWorks.some(work => routeSet.has(work.id));
+    const onOptionalRoute = Boolean(optionalSet && roomWorks.some(work => optionalSet.has(work.id)));
+    const onRoute = onMainRoute || onOptionalRoute;
+    const isOptionalOnly = !onMainRoute && onOptionalRoute;
+    const routeWorksInRoom = (routeSet || optionalSet)
+      ? roomWorks.filter(w => (routeSet?.has(w.id) || optionalSet?.has(w.id)))
+      : roomWorks;
     const allViewed = viewedSet && routeWorksInRoom.length > 0 && routeWorksInRoom.every(w => viewedSet.has(w.id));
-    const orderNum = routeOrder.get(primary.id) || (routeWorksInRoom[0] ? routeOrder.get(routeWorksInRoom[0].id) : null);
+    const mainOrderNum = routeOrder.get(primary.id) || (routeWorksInRoom.find(w => routeOrder.has(w.id)) ? routeOrder.get(routeWorksInRoom.find(w => routeOrder.has(w.id)).id) : null);
+    const optOrderNum = optionalOrder.get(primary.id) || (routeWorksInRoom.find(w => optionalOrder.has(w.id)) ? optionalOrder.get(routeWorksInRoom.find(w => optionalOrder.has(w.id)).id) : null);
+    const orderLabel = mainOrderNum ? String(mainOrderNum) : (optOrderNum ? `+${optOrderNum}` : null);
     const kind = destination ? 'dest' : (onRoute && allViewed) ? 'viewed' : onRoute ? 'route' : 'catalog';
-    items.push({roomNum, roomWorks, anchor, primary, destination, onRoute, allViewed, orderNum, kind});
+    items.push({roomNum, roomWorks, anchor, primary, destination, onRoute, isOptionalOnly, allViewed, orderLabel, kind});
   }
 
   // One room's pin (same look and rules as before, drawn PIN_SCALE times larger).
   const pinOf = (item, x, y, yielding = false) => {
-    const {roomWorks, primary, destination, onRoute, allViewed, orderNum, kind} = item;
+    const {roomWorks, primary, destination, onRoute, isOptionalOnly, allViewed, orderLabel, kind} = item;
     const count = roomWorks.length;
     const idsAttr = roomWorks.map(work => work.id).join(',');
     const extraLabel = count > 1 ? t('svg.pinExtra', {count: count - 1}, lang) : '';
@@ -223,7 +240,7 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
         <circle class="artwork-hit" cx="0" cy="-10" r="18"/>
         <path class="artwork-pin pin-drop pin-dest" d="M0 0 C-7.5 -8.5 -11 -14.5 -11 -20.5 A11 11 0 1 1 11 -20.5 C11 -14.5 7.5 -8.5 0 0 Z"/>
         <circle class="artwork-pin-core" cx="0" cy="-20.5" r="5.5"/>
-        <text class="pin-glyph pin-glyph-dest" x="0" y="-17.5" text-anchor="middle">${orderNum ? orderNum : '★'}</text>
+        <text class="pin-glyph pin-glyph-dest" x="0" y="-17.5" text-anchor="middle">${orderLabel ? orderLabel : '★'}</text>
       `;
       badgeX = 11;
       badgeY = -29;
@@ -239,9 +256,9 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
     } else if (onRoute) {
       shapeMarkup = `
         <circle class="artwork-hit" cx="0" cy="-8" r="16"/>
-        <path class="artwork-pin pin-drop pin-route" d="M0 0 C-6.2 -7 -9.2 -12 -9.2 -17 A9.2 9.2 0 1 1 9.2 -17 C9.2 -12 6.2 -7 0 0 Z"/>
+        <path class="artwork-pin pin-drop ${isOptionalOnly ? 'pin-optional' : 'pin-route'}" d="M0 0 C-6.2 -7 -9.2 -12 -9.2 -17 A9.2 9.2 0 1 1 9.2 -17 C9.2 -12 6.2 -7 0 0 Z"/>
         <circle class="artwork-pin-core" cx="0" cy="-17" r="4.8"/>
-        <text class="pin-glyph" x="0" y="-14.4" text-anchor="middle">${orderNum ?? '●'}</text>
+        <text class="pin-glyph ${isOptionalOnly ? 'pin-glyph-optional' : ''}" x="0" y="-14.4" text-anchor="middle">${orderLabel ?? '●'}</text>
       `;
       badgeX = 9.5;
       badgeY = -24;
@@ -262,7 +279,7 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
     const stateClasses = [
       'artwork-marker',
       destination ? 'is-selected is-destination' : '',
-      onRoute ? 'is-route-work' : 'is-catalog-work',
+      onRoute ? (isOptionalOnly ? 'is-route-work is-optional-work' : 'is-route-work') : 'is-catalog-work',
       allViewed ? 'is-viewed' : '',
       yielding ? 'is-route-yielding' : ''
     ].filter(Boolean).join(' ');
@@ -725,6 +742,7 @@ export function floorMapMarkup({
   navigation,
   roomNotices = [],
   routeWorkIds = null,
+  optionalWorkIds = null,
   viewedIds = null,
   facilityFilter = 'none',
   lang = getLang()
@@ -887,7 +905,7 @@ export function floorMapMarkup({
   }
 
   const routeLayer = routeLayerMarkup(floor, navigation, roomLabelBoxes, lang);
-  const artworks = artworkMarkup(plan.roomAnchors || {}, worksByRoom, selectedId, routeWorkIds, viewedSet, roomLabelBoxes, lang, routeLayer.avoidBoxes);
+  const artworks = artworkMarkup(plan.roomAnchors || {}, worksByRoom, selectedId, routeWorkIds, viewedSet, roomLabelBoxes, lang, routeLayer.avoidBoxes, optionalWorkIds);
 
   const alerts = roomNotices.filter(notice => notice.floor === floor).map(notice => {
     const anchor = plan.roomAnchors?.[String(notice.room)];

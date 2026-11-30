@@ -294,8 +294,12 @@ function wireShell(root = document) {
     render();
   });
 
+  root.querySelectorAll('.route-mode-subtoggle').forEach(toggle => {
+    toggle.onclick = () => planActions.setPreferElevator(!state.preferElevator);
+  });
   root.querySelectorAll('[data-prefer-elevator]').forEach(btn => {
-    btn.onclick = () => planActions.setPreferElevator(btn.dataset.preferElevator === 'true');
+    if (btn.closest('.route-mode-subtoggle')) return;
+    btn.onclick = () => planActions.setPreferElevator(!state.preferElevator);
   });
 
   root.querySelectorAll('[data-tab]').forEach(btn => {
@@ -551,7 +555,19 @@ function renderContent() {
   }
 
   if (state.tab === 'map' && state.planMode !== 'shared' && !state.hasSeenOnboarding && !state.onboarding.active && !state.incomingSharedPlan && !state.shareModal?.open) {
-    state.onboarding = {active: true, step: 0};
+    state.onboarding = {active: true, tour: 'map', step: 0, bounceMode: 'enter'};
+  } else if (
+    state.tab === 'plan'
+    && state.planMode !== 'shared'
+    && !state.hasSeenPlanOnboarding
+    && !state.onboarding.active
+    && !state.planAddOpen
+    && !state.bulkSaveOpen
+    && !state.incomingSharedPlan
+    && !state.shareModal?.open
+    && ctx.planWorks().length > 0
+  ) {
+    state.onboarding = {active: true, tour: 'plan', step: 0, bounceMode: 'enter'};
   }
 
   const plan = ctx.currentPlan();

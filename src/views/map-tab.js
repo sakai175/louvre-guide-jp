@@ -107,18 +107,20 @@ export function mapTabView(ctx, hasMini) {
   const destinationFloor = !nav.complete && Number.isFinite(nav.destinationNode?.floor)
     ? nav.destinationNode.floor
     : null;
-  const floorWorkCounts = Object.fromEntries(FLOORS.map(f => {
-    const anchors = floorGeoData.floors[String(f)]?.roomAnchors || {};
-    return [f, works.filter(w => w.floor === f && w.locationPrecision === 'room' && Boolean(anchors[String(w.room)])).length];
-  }));
   const viewedInPlan = ctx.planWorks().filter(w => state.viewed.has(w.id)).length;
   const planTotal = plan.ids.length;
   const planPct = planTotal ? Math.round((viewedInPlan / planTotal) * 100) : 0;
   const destWork = destinationId && ctx.byId?.[destinationId] ? localizeWork(ctx.byId[destinationId], lang) : null;
+  const destRoom = destWork?.room != null && String(destWork.room).trim() !== ''
+    ? String(destWork.room).trim()
+    : (nav.destinationNode?.room != null && String(nav.destinationNode.room).trim() !== ''
+      ? String(nav.destinationNode.room).trim()
+      : null);
   const currentFloorGeo = floorGeoData.floors[String(state.floor)];
   const wcCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'wc').length;
   const cafeCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'cafe').length;
-  const emptyOrCompleteNote = !plan.routableIds.length
+  const optionalRoutable = ctx.optionalRoutableIds ? ctx.optionalRoutableIds(plan) : [];
+  const emptyOrCompleteNote = !(plan.routableIds.length || optionalRoutable.length)
     ? `<section class="route-guidance route-empty">
         <div><span class="guidance-label">${esc(tr('map.emptyTitle'))}</span><strong>${esc(tr('map.emptyStrong'))}</strong></div>
         <p>${esc(tr('map.emptyBody'))}</p>
@@ -141,6 +143,7 @@ export function mapTabView(ctx, hasMini) {
           navigation: nav,
           roomNotices: navigationGraph.roomNotices,
           routeWorkIds: plan.routableIds,
+          optionalWorkIds: optionalRoutable,
           viewedIds: state.viewed,
           facilityFilter: state.facilityFilter,
           lang
@@ -158,15 +161,13 @@ export function mapTabView(ctx, hasMini) {
       ${FLOORS.map(floor => {
         const hasRoute = nav.routeFloors?.includes(floor);
         const isDestinationFloor = destinationFloor === floor;
-        const count = floorWorkCounts[floor];
         const floorLabel = getFloorName(floor, lang);
         const ariaLabel = isDestinationFloor
-          ? tr('map.floorHasNextAria', {floor: floorLabel})
+          ? `${tr('map.floorHasNextAria', {floor: floorLabel})}${destRoom ? ` ${tr('location.room', {room: destRoom})}` : ''}`
           : floorLabel;
         return `<button type="button" data-floor="${floor}"${isDestinationFloor ? ' data-destination-floor="true"' : ''} class="${floor === state.floor ? 'active' : ''} ${hasRoute ? 'has-route' : ''} ${isDestinationFloor ? 'has-destination' : ''}" aria-pressed="${floor === state.floor}" aria-label="${esc(ariaLabel)}">
-          ${isDestinationFloor ? `<em class="floor-next-badge">${esc(tr('map.nextWorkBadge'))}</em>` : ''}
+          ${isDestinationFloor ? `<em class="floor-next-badge">${esc(tr('map.nextWorkBadge'))}${destRoom ? `<span class="floor-next-room">${esc(tr('location.room', {room: destRoom}))}</span>` : ''}</em>` : ''}
           <span>${esc(floorLabel)}</span>
-          ${count ? `<small>${esc(tr('map.floorWorksShort', {count}))}</small>` : ''}
           ${hasRoute && !isDestinationFloor ? '<i aria-hidden="true"></i>' : ''}
         </button>`;
       }).join('')}

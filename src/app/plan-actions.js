@@ -14,6 +14,35 @@ export function createPlanActions(ctx) {
       .filter(Boolean).slice(0, 3).map(src => new URL(src, ctx.appBase).href);
   };
 
+  function optionalAnchorNodeId(plan = ctx.currentPlan()) {
+    const mainRoutable = plan?.routableIds || [];
+    for (let i = mainRoutable.length - 1; i >= 0; i -= 1) {
+      const candidate = `work:${mainRoutable[i]}`;
+      if (ctx.navigationIndex.nodes.has(candidate)) return candidate;
+    }
+    return 'entrance:pyramid:fm2';
+  }
+
+  function optimizeOptionalList(plan, rawIds) {
+    const mainSet = new Set(plan?.ids || []);
+    const unique = [...new Set((rawIds || []).filter(id => id && ctx.byId[id] && !mainSet.has(id)))];
+    if (unique.length <= 1) return {ids: unique, changed: false};
+    const result = optimizeRemainingWorks(ctx.navigationIndex, unique, ctx.state.viewed, {
+      preferElevator: ctx.state.preferElevator,
+      startNodeId: optionalAnchorNodeId(plan)
+    });
+    return {ids: result.ids, changed: result.changed};
+  }
+
+  function reoptimizeActiveOptionalWorks(plan = ctx.currentPlan()) {
+    if (!plan || plan.isShared) return {ids: [], changed: false};
+    const current = ctx.state.optionalWorkIds[plan.id] || [];
+    if (!current.length) return {ids: [], changed: false};
+    const opt = optimizeOptionalList(plan, current);
+    ctx.state.optionalWorkIds[plan.id] = opt.ids;
+    return opt;
+  }
+
   function activeStartNodeId() {
     const cur = ctx.state.navigation?.currentNodeId;
     if (cur && ctx.navigationIndex.nodes.has(cur)) return cur;
@@ -107,11 +136,12 @@ export function createPlanActions(ctx) {
     const apply = () => {
       ctx.state.preferElevator = next;
       const optResult = autoOptimizeActiveRoute();
-      if (optResult.ids.length) {
+      const optionalOpt = reoptimizeActiveOptionalWorks();
+      if (optResult.ids.length || optionalOpt.ids.length) {
         rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
       }
       ctx.persistState();
-      const noticeKey = optResult.changed
+      const noticeKey = (optResult.changed || optionalOpt.changed)
         ? (ctx.state.preferElevator ? 'notice.evOnOptimized' : 'notice.evOffOptimized')
         : (ctx.state.preferElevator ? 'notice.evOn' : 'notice.evOff');
       ctx.setNotice(tr(noticeKey), false, 3400);
@@ -246,6 +276,7 @@ export function createPlanActions(ctx) {
     }, () => {
       const anchor = activeStartNodeId();
       const result = autoOptimizeMyPlan({startNodeId: anchor});
+      reoptimizeActiveOptionalWorks();
       const nextRoutable = ctx.routableIds();
       rebuildNavigationFromCurrent(nextRoutable, anchor);
       ctx.state.floor = floorForCurrentLocation(-2);
@@ -260,77 +291,149 @@ export function createPlanActions(ctx) {
     });
   }
 
-  function addWorksToActivePlan(workIds) {
+  function addWorksToActivePlan(workIds, {animate = true} = {}) {
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
     const list = (Array.isArray(workIds) ? workIds : [workIds])
       .filter((id, idx, arr) => id && arr.indexOf(id) === idx && ctx.byId[id] && ctx.navigationIndex.nodes.has(`work:${id}`) && !plan.ids.includes(id));
     if (!list.length) return false;
+    const apply = () => {
+      const latestPlan = ctx.currentPlan();
+      if (latestPlan.isShared) return;
+      const freshList = list.filter(id => !latestPlan.ids.includes(id));
+      if (!freshList.length) return;
+      const anchor = activeStartNodeId();
+      const result = optimizeRemainingWorks(ctx.navigationIndex, [...latestPlan.ids, ...freshList], ctx.state.viewed, {
+        preferElevator: ctx.state.preferElevator,
+        startNodeId: anchor
+      });
+      if (latestPlan.isCustom) ctx.state.myPlanIds = result.ids;
+      else ctx.state.routeEdits[ctx.state.routeId] = result.ids;
+      const addedSet = new Set(freshList);
+      ctx.state.optionalWorkIds[latestPlan.id] = (ctx.state.optionalWorkIds[latestPlan.id] || []).filter(id => !addedSet.has(id));
+      reoptimizeActiveOptionalWorks(ctx.currentPlan());
+      rebuildNavigationFromCurrent(ctx.routableIds(), anchor);
+      ctx.state.undo = null;
+      ctx.state.planAddOpen = false;
+      ctx.state.planAddMode = null;
+      ctx.state.planAddQuery = '';
+      ctx.state.planAddSelected = [];
+      ctx.persistState();
+      ctx.setNotice(
+        freshList.length === 1
+          ? tr('notice.routeWorkAdded')
+          : tr('notice.routeWorksBatchAdded', {count: freshList.length}),
+        false,
+        3400
+      );
+      ctx.render();
+    };
+    if (!animate || typeof document === 'undefined' || !document.body) {
+      apply();
+      return true;
+    }
+    runWithRouteLoader({
+      title: tr('loader.simpleTitle'),
+      durationMs: 2150,
+      previewImages: previewImagesFor([...list, ...plan.ids])
+    }, apply);
+    return true;
+  }
+
+  function addWorkToActivePlan(workId, options) {
+    return addWorksToActivePlan([workId], options);
+  }
+
+  function removeWorkFromActivePlan(workId) {
+    const plan = ctx.currentPlan();
+    if (plan.isShared) return false;
+    if (!plan.ids.includes(workId)) return false;
     const anchor = activeStartNodeId();
-    const result = optimizeRemainingWorks(ctx.navigationIndex, [...plan.ids, ...list], ctx.state.viewed, {
-      preferElevator: ctx.state.preferElevator,
-      startNodeId: anchor
-    });
-    if (plan.isCustom) ctx.state.myPlanIds = result.ids;
-    else ctx.state.routeEdits[ctx.state.routeId] = result.ids;
-    const addedSet = new Set(list);
-    ctx.state.optionalWorkIds[plan.id] = (ctx.state.optionalWorkIds[plan.id] || []).filter(id => !addedSet.has(id));
-    const routableIds = result.ids.filter(id => ctx.navigationIndex.nodes.has(`work:${id}`));
-    rebuildNavigationFromCurrent(routableIds, anchor);
+    if (plan.isCustom) {
+      ctx.state.myPlanIds = removeMyPlanItem(ctx.state.myPlanIds, workId);
+      autoOptimizeMyPlan();
+      reoptimizeActiveOptionalWorks();
+      syncMyPlanNavigation();
+    } else {
+      const remaining = plan.ids.filter(id => id !== workId);
+      const nextIds = remaining.length >= 2
+        ? optimizeRemainingWorks(ctx.navigationIndex, remaining, ctx.state.viewed, {
+            preferElevator: ctx.state.preferElevator,
+            startNodeId: anchor
+          }).ids
+        : remaining;
+      ctx.state.routeEdits[plan.id] = nextIds;
+      reoptimizeActiveOptionalWorks(ctx.currentPlan());
+      rebuildNavigationFromCurrent(ctx.routableIds(), anchor);
+    }
     ctx.state.undo = null;
-    ctx.state.planAddOpen = false;
-    ctx.state.planAddMode = null;
-    ctx.state.planAddQuery = '';
-    ctx.state.planAddSelected = [];
     ctx.persistState();
-    ctx.setNotice(
-      list.length === 1
-        ? tr('notice.routeWorkAdded')
-        : tr('notice.routeWorksBatchAdded', {count: list.length}),
-      false,
-      3400
-    );
+    const title = localizeWork(ctx.byId[workId], ctx.state.lang)?.title ?? tr('notice.workFallback');
+    ctx.setNotice(tr('notice.planWorkRemoved', {title}), false, 3200);
     ctx.render();
     return true;
   }
 
-  function addWorkToActivePlan(workId) {
-    return addWorksToActivePlan([workId]);
-  }
-
-  function addOptionalWorksToActivePlan(workIds) {
+  function addOptionalWorksToActivePlan(workIds, {animate = true} = {}) {
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
     const optionalIds = ctx.state.optionalWorkIds[plan.id] || [];
     const list = (Array.isArray(workIds) ? workIds : [workIds])
       .filter((id, idx, arr) => id && arr.indexOf(id) === idx && ctx.byId[id] && !plan.ids.includes(id) && !optionalIds.includes(id));
     if (!list.length) return false;
-    ctx.state.optionalWorkIds[plan.id] = [...optionalIds, ...list];
-    ctx.state.planAddOpen = false;
-    ctx.state.planAddMode = null;
-    ctx.state.planAddQuery = '';
-    ctx.state.planAddSelected = [];
-    ctx.persistState();
-    ctx.setNotice(
-      list.length === 1
-        ? tr('notice.optionalWorkAdded')
-        : tr('notice.optionalWorksBatchAdded', {count: list.length}),
-      false,
-      3400
-    );
-    ctx.render();
+    const apply = () => {
+      const latestPlan = ctx.currentPlan();
+      if (latestPlan.isShared) return;
+      const currentOptional = ctx.state.optionalWorkIds[latestPlan.id] || [];
+      const freshList = list.filter(id => !latestPlan.ids.includes(id) && !currentOptional.includes(id));
+      if (!freshList.length) return;
+      const opt = optimizeOptionalList(latestPlan, [...currentOptional, ...freshList]);
+      ctx.state.optionalWorkIds[latestPlan.id] = opt.ids;
+      if (freshList.some(id => ctx.navigationIndex.nodes.has(`work:${id}`))) {
+        rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
+      }
+      ctx.state.planAddOpen = false;
+      ctx.state.planAddMode = null;
+      ctx.state.planAddQuery = '';
+      ctx.state.planAddSelected = [];
+      ctx.persistState();
+      ctx.setNotice(
+        freshList.length === 1
+          ? tr('notice.optionalWorkAdded')
+          : tr('notice.optionalWorksBatchAdded', {count: freshList.length}),
+        false,
+        3400
+      );
+      ctx.render();
+    };
+    const hasMapped = list.some(id => ctx.navigationIndex.nodes.has(`work:${id}`));
+    const willOptimizeMultiple = optionalIds.filter(id => ctx.navigationIndex.nodes.has(`work:${id}`)).length
+      + list.filter(id => ctx.navigationIndex.nodes.has(`work:${id}`)).length >= 2;
+    if (!animate || !hasMapped || !willOptimizeMultiple || typeof document === 'undefined' || !document.body) {
+      apply();
+      return true;
+    }
+    runWithRouteLoader({
+      title: tr('loader.simpleTitle'),
+      durationMs: 2050,
+      previewImages: previewImagesFor([...list, ...optionalIds])
+    }, apply);
     return true;
   }
 
-  function addOptionalWorkToActivePlan(workId) {
-    return addOptionalWorksToActivePlan([workId]);
+  function addOptionalWorkToActivePlan(workId, options) {
+    return addOptionalWorksToActivePlan([workId], options);
   }
 
   function removeOptionalWorkFromActivePlan(workId) {
     const plan = ctx.currentPlan();
     const optionalIds = ctx.state.optionalWorkIds[plan.id] || [];
     if (!optionalIds.includes(workId)) return false;
-    ctx.state.optionalWorkIds[plan.id] = optionalIds.filter(id => id !== workId);
+    const remaining = optionalIds.filter(id => id !== workId);
+    ctx.state.optionalWorkIds[plan.id] = optimizeOptionalList(plan, remaining).ids;
+    if (ctx.navigationIndex.nodes.has(`work:${workId}`)) {
+      rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
+    }
     ctx.persistState();
     ctx.render();
     return true;
@@ -665,6 +768,7 @@ export function createPlanActions(ctx) {
     handleOptimizeMyPlan,
     addWorkToActivePlan,
     addWorksToActivePlan,
+    removeWorkFromActivePlan,
     addOptionalWorkToActivePlan,
     addOptionalWorksToActivePlan,
     removeOptionalWorkFromActivePlan,

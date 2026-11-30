@@ -160,7 +160,28 @@ assert.equal(actions.addOptionalWorkToActivePlan(optionalWork.id), false, 'dupli
 assert.deepEqual(ctx.currentPlan().ids, routeBeforeOptional, 'optional work must not change the guided route');
 assert.equal(ctx.currentPlan().estimatedMinutes, estimateBeforeOptional, 'optional work must not change the time estimate');
 assert.deepEqual(store.state.optionalWorkIds[theme.id], [optionalWork.id]);
-assert.match(planTabView({...ctx, artworkImages: {}, appBase: new URL('../', import.meta.url)}, false), /data-promote-optional/, 'optional work must appear below the route');
+assert.equal(ctx.routableIds().at(-1), optionalWork.id, 'optional mapped work must be appended at the very end of routableIds');
+const extraOptionalCandidates = works
+  .filter(w => index.nodes.has(`work:${w.id}`) && !ctx.currentPlan().ids.includes(w.id) && w.id !== optionalWork.id)
+  .slice(0, 3);
+assert.equal(actions.addOptionalWorksToActivePlan(extraOptionalCandidates.map(w => w.id)), true, 'multiple optional works can be added');
+const lastMainRoutable = ctx.currentPlan().routableIds.at(-1);
+const expectedOptionalOrder = optimizeWorkOrder(
+  index,
+  [optionalWork.id, ...extraOptionalCandidates.map(w => w.id)],
+  {preferElevator: store.state.preferElevator, startNodeId: `work:${lastMainRoutable}`}
+).ids;
+assert.deepEqual(store.state.optionalWorkIds[theme.id], expectedOptionalOrder, 'multiple optional works must be optimized among themselves starting from the end of the main plan');
+assert.deepEqual(ctx.routableIds().slice(-expectedOptionalOrder.length), expectedOptionalOrder, 'optimized optional works must follow the end of the main plan in routableIds');
+const planHtmlWithOptional = planTabView({...ctx, artworkImages: {}, appBase: new URL('../', import.meta.url)}, false);
+assert.match(planHtmlWithOptional, /data-promote-optional/, 'optional work must appear below the route');
+assert.match(planHtmlWithOptional, /plan-optional-divider/, 'optional section must be clearly visually separated from the main plan');
+assert.match(planHtmlWithOptional, /plan-card is-optional/, 'optional cards must have distinct styling from main plan cards');
+assert.match(planHtmlWithOptional, /status-pill optional/, 'optional cards must carry the optional status badge');
+for (const w of extraOptionalCandidates) {
+  assert.equal(actions.removeOptionalWorkFromActivePlan(w.id), true);
+}
+assert.deepEqual(store.state.optionalWorkIds[theme.id], [optionalWork.id]);
 store.state.routeId = 'preset-90';
 assert.ok(!planTabView({...ctx, artworkImages: {}, appBase: new URL('../', import.meta.url)}, false).includes('data-promote-optional'), 'optional works must stay with their course');
 store.state.routeId = theme.id;
@@ -188,6 +209,13 @@ assert.ok(!optionalPicker.includes(`data-add-optional-work="${unmappedWork.id}"`
 assert.match(optionalPicker, /data-add-optional-work=/);
 store.state.planAddOpen = false;
 assert.match(planTabView(ctx, false), /data-open-plan-add/, 'edited theme plans must keep an add-work control');
+assert.match(planTabView(ctx, false), /data-remove-plan-work=/, 'plan list cards must expose a remove button for editable plans');
+const countBeforeRemove = ctx.currentPlan().ids.length;
+assert.equal(actions.removeWorkFromActivePlan(extraWork.id), true, 'removing a work from an editable preset/theme plan must succeed');
+assert.equal(ctx.currentPlan().ids.length, countBeforeRemove - 1, 'removed work must be excluded from active plan');
+assert.ok(!ctx.currentPlan().ids.includes(extraWork.id), 'removed work id must no longer appear in plan');
+assert.equal(actions.removeWorkFromActivePlan(extraWork.id), false, 'removing an absent work must return false');
+assert.equal(actions.addWorkToActivePlan(extraWork.id), true, 're-adding removed work must work');
 const restoredStore = createAppStore({
   works, routes, byId: ctx.byId, worksByFloorRoom: new Map(), navigationIndex: index,
   persistedBoot: JSON.parse(saved.get(STORAGE_KEY)), skipSplashImmediate: true,
@@ -226,6 +254,8 @@ const routeEditsBeforeShared = JSON.stringify(store.state.routeEdits);
 assert.equal(actions.addWorksToActivePlan([extraWork.id]), false, 'batch add must be rejected while viewing shared plan');
 assert.equal(JSON.stringify(store.state.routeEdits), routeEditsBeforeShared, 'shared plan guard must not corrupt routeEdits');
 assert.ok(!planTabView(ctx, false).includes('data-open-plan-add'), 'shared plan view must hide add-work button');
+assert.ok(!planTabView(ctx, false).includes('data-remove-plan-work'), 'shared plan view must hide remove-work button');
+assert.equal(actions.removeWorkFromActivePlan('mona'), false, 'removing a work must be rejected while viewing shared plan');
 globalThis.window = {scrollTo() {}};
 actions.choosePresetCourse('preset-90', {goMap: true, animate: false});
 assert.equal(store.state.floor, -2, 'starting a preset course must open the map at entrance floor (-2)');

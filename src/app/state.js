@@ -64,6 +64,7 @@ export function createAppStore({
     hasChosenLang: Boolean(persistedBoot?.hasChosenLang),
     hasCompletedAuthGate: Boolean(persistedBoot?.hasCompletedAuthGate),
     hasSeenOnboarding: Boolean(persistedBoot?.hasSeenOnboarding),
+    hasSeenPlanOnboarding: Boolean(persistedBoot?.hasSeenPlanOnboarding),
     appPhase: skipSplashImmediate ? 'select_language' : 'splash',
     hasChosenCourse: Boolean(persistedBoot?.hasChosenCourse),
     tab: ['map', 'plan', 'audio', 'settings'].includes(persistedBoot?.tab) ? persistedBoot.tab : 'map',
@@ -120,7 +121,7 @@ export function createAppStore({
     undo: null,
     processedArrivalEvents: new Set(),
     support: {open: false, editing: false, room: '', candidates: [], selectedCandidateId: null, error: ''},
-    onboarding: {active: false, step: 0},
+    onboarding: {active: false, tour: 'map', step: 0},
     auth: {configured: false, user: null, status: 'idle', emailDraft: '', pending: false, lastSyncedAt: null, message: '', error: ''}
   };
 
@@ -145,7 +146,17 @@ export function createAppStore({
     lang: state.lang
   });
   const planWorks = () => currentPlan().ids.map(id => byId[id]).filter(Boolean);
-  const routableIds = () => currentPlan().routableIds;
+  const optionalIdsFor = (plan = currentPlan()) => {
+    if (!plan || plan.isShared) return [];
+    const mainSet = new Set(plan.ids);
+    return (state.optionalWorkIds[plan.id] || []).filter(id => byId[id] && !mainSet.has(id));
+  };
+  const optionalRoutableIds = (plan = currentPlan()) =>
+    optionalIdsFor(plan).filter(id => navigationIndex.nodes.has(`work:${id}`));
+  const routableIds = () => {
+    const plan = currentPlan();
+    return [...plan.routableIds, ...optionalRoutableIds(plan)];
+  };
   const currentEstimates = () => planStopEstimates(currentPlan(), navigationIndex, navOptions());
   const audioPath = (id, length, lang = state.lang) => new URL(audioRelativePath(id, length, lang), appBase).href;
 
@@ -173,7 +184,8 @@ export function createAppStore({
   }
 
   function restoreInitialNavigation() {
-    if (state.planMode === 'myplan' || state.planMode === 'shared' || state.customTimedIds?.length || state.routeEdits[state.routeId]?.length) {
+    const activePlan = currentPlan();
+    if (state.planMode === 'myplan' || state.planMode === 'shared' || state.customTimedIds?.length || Array.isArray(state.routeEdits[state.routeId]) || optionalRoutableIds(activePlan).length) {
       const ids = routableIds();
       if (validCustomNavigation(persistedBoot?.navigation, ids)) {
         state.navigation = persistedBoot.navigation;
@@ -212,7 +224,7 @@ export function createAppStore({
 
   function persistState({skipSync = false} = {}) {
     const plan = currentPlan();
-    const sessionProgress = !plan.isCustom && !plan.isShared && !state.routeEdits[state.routeId]?.length ? {
+    const sessionProgress = !plan.isCustom && !plan.isShared && !Array.isArray(state.routeEdits[state.routeId]) && !optionalRoutableIds(plan).length ? {
       version: 2,
       routeId: plan.id,
       minutes: plan.minutes,
@@ -228,6 +240,7 @@ export function createAppStore({
         hasChosenLang: state.hasChosenLang,
         hasCompletedAuthGate: state.hasCompletedAuthGate,
         hasSeenOnboarding: state.hasSeenOnboarding,
+        hasSeenPlanOnboarding: state.hasSeenPlanOnboarding,
         hasChosenCourse: state.hasChosenCourse,
         tab: state.tab,
         planMode: state.planMode,
@@ -275,6 +288,8 @@ export function createAppStore({
     navOptions,
     currentPlan,
     planWorks,
+    optionalIdsFor,
+    optionalRoutableIds,
     routableIds,
     currentEstimates,
     audioPath,

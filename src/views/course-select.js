@@ -156,8 +156,12 @@ export function wireCourseSelect(ctx) {
   document.querySelectorAll('[data-course-id]').forEach(btn => {
     btn.onclick = () => planActions.choosePresetCourse(btn.dataset.courseId, {goMap: true});
   });
+  document.querySelectorAll('.course-route-switch').forEach(toggle => {
+    toggle.onclick = () => planActions.setPreferElevator(!state.preferElevator);
+  });
   document.querySelectorAll('[data-prefer-elevator]').forEach(btn => {
-    btn.onclick = () => planActions.setPreferElevator(btn.dataset.preferElevator === 'true');
+    if (btn.closest('.course-route-switch')) return;
+    btn.onclick = () => planActions.setPreferElevator(!state.preferElevator);
   });
   document.querySelector('[data-choose-myplan]')?.addEventListener('click', () => planActions.chooseMyPlan({goMap: false}));
   document.querySelector('[data-choose-shared]')?.addEventListener('click', () => planActions.chooseSharedPlan({goMap: false}));
