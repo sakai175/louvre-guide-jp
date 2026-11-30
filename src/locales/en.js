@@ -450,7 +450,7 @@ export const en = Object.freeze({
   'settings.cacheTitle': 'Offline Audio Cache',
   'settings.cacheCount': 'Saved on device: {count} files',
   'settings.allSaved': 'All audio in current tour saved ✓',
-  'settings.bulkSaveBtn': 'Save {label} offline ({count} works)',
+  'settings.bulkSaveBtn': 'Choose from {label} ({count} works)',
   'settings.clearCacheBtn': 'Clear Saved Audio',
   'settings.routePrefSub': 'Choose elevator or stairs priority',
   'settings.speedTitlePrefix': 'Playback Speed (current: ',

@@ -450,7 +450,7 @@ export const ja = Object.freeze({
   'settings.cacheTitle': 'オフライン音声キャッシュ',
   'settings.cacheCount': '端末に保存済み：{count} ファイル',
   'settings.allSaved': '現在コースの音声はすべて保存済み ✓',
-  'settings.bulkSaveBtn': '現在の{label}を一括保存 ({count}作品)',
+  'settings.bulkSaveBtn': '{label}から選んで保存 ({count}作品)',
   'settings.clearCacheBtn': '保存済み音声を削除',
   'settings.routePrefSub': 'EVまたは階段を優先するルートに切り替えられます',
   'settings.speedTitlePrefix': '音声速度（現在 ',

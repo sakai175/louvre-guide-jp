@@ -11,7 +11,7 @@ import {parseSharedPlanInput, readPendingSharedPlan, savePendingSharedPlan} from
 import {authGateView, wireAuthGate} from './views/auth-gate.js';
 import {courseSelectView, languageSelectView, wireCourseSelect} from './views/course-select.js';
 import {mapTabView, wireMapTab} from './views/map-tab.js';
-import {planTabView, wirePlanTab} from './views/plan-tab.js';
+import {bulkSaveSheetMarkup, planTabView, wireBulkSaveSheet, wirePlanTab} from './views/plan-tab.js';
 import {audioTabView, visibleAudioWorks, wireAudioTab} from './views/audio-tab.js';
 import {settingsTabView, wireSettingsTab} from './views/settings-tab.js';
 import {closeWorkDetail, openWorkDetail, workDetailSheetMarkup, wireWorkDetailSheet} from './views/work-detail-sheet.js';
@@ -388,6 +388,15 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-set-lang]').forEach(btn => {
     btn.onclick = () => switchAppLanguage(btn.dataset.setLang);
   });
+
+  root.querySelectorAll('[data-bulk-download]').forEach(btn => {
+    btn.onclick = () => {
+      if (state.bulkDownload.active) return;
+      state.bulkSaveSelectedIds = new Set();
+      state.bulkSaveOpen = true;
+      render({overlayOnly: true});
+    };
+  });
 }
 
 function wireLangButtons() {
@@ -399,6 +408,7 @@ function wireLangButtons() {
 function wireMain() {
   wireShell();
   wireAudioSettingsModal(ctx);
+  wireBulkSaveSheet(ctx);
   wireMapTab(ctx);
   wirePlanTab(ctx);
   wireWorkDetailSheet(ctx);
@@ -417,6 +427,7 @@ function overlaysMarkup(hasMini) {
   return `
     ${workDetailSheetMarkup(ctx)}
     ${audioSettingsModalMarkup(ctx)}
+    ${bulkSaveSheetMarkup(ctx)}
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
     ${onboardingTourMarkup(ctx)}
@@ -427,6 +438,7 @@ function overlaysMarkup(hasMini) {
 function wireOverlayHost(host) {
   wireShell(host);
   wireAudioSettingsModal(ctx, host);
+  wireBulkSaveSheet(ctx, host);
   wireWorkDetailSheet(ctx);
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
@@ -460,7 +472,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     wireOverlayHost(overlayHost);
     ctx.audio.syncSeekBars();
     if (shouldAnimateLayer) {
-      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .share-modal-sheet, .share-popup-dialog');
+      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .share-modal-sheet, .share-popup-dialog');
       const backdrop = overlayHost.querySelector('.sheet-backdrop');
       sheet?.classList.add('guide-layer-enter');
       backdrop?.classList.add('guide-backdrop-enter');
@@ -630,7 +642,7 @@ window.addEventListener('keydown', event => {
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }
     else if (ctx.state.audioSettingsOpen) { ctx.state.audioSettingsOpen = false; render({overlayOnly: true}); }
-    else if (ctx.state.bulkSaveOpen) { ctx.state.bulkSaveOpen = false; ctx.state.bulkSaveSelectedIds = new Set(); render(); }
+    else if (ctx.state.bulkSaveOpen) { ctx.state.bulkSaveOpen = false; ctx.state.bulkSaveSelectedIds = new Set(); render({overlayOnly: true}); }
     else if (ctx.state.detailWorkId) closeWorkDetail(ctx);
   }
 });

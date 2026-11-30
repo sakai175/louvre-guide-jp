@@ -450,7 +450,7 @@ export const fr = Object.freeze({
   'settings.cacheTitle': 'Cache audio hors ligne',
   'settings.cacheCount': 'Enregistrés sur l’appareil : {count} fichiers',
   'settings.allSaved': 'Tous les audios du parcours actuel sont enregistrés ✓',
-  'settings.bulkSaveBtn': 'Enregistrer {label} hors ligne ({count} œuvres)',
+  'settings.bulkSaveBtn': 'Choisir dans {label} ({count} œuvres)',
   'settings.clearCacheBtn': 'Supprimer les audios enregistrés',
   'settings.routePrefSub': 'Choisir la priorité aux ascenseurs ou aux escaliers',
   'settings.speedTitlePrefix': 'Vitesse de lecture (actuelle : ',

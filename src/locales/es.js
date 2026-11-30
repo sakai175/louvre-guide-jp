@@ -450,7 +450,7 @@ export const es = Object.freeze({
   'settings.cacheTitle': 'Caché de audio sin conexión',
   'settings.cacheCount': 'Guardados en el dispositivo: {count} archivos',
   'settings.allSaved': 'Todo el audio del recorrido actual guardado ✓',
-  'settings.bulkSaveBtn': 'Guardar {label} sin conexión ({count} obras)',
+  'settings.bulkSaveBtn': 'Elegir de {label} ({count} obras)',
   'settings.clearCacheBtn': 'Borrar audio guardado',
   'settings.routePrefSub': 'Elige prioridad de ascensor o escaleras',
   'settings.speedTitlePrefix': 'Velocidad de reproducción (actual: ',

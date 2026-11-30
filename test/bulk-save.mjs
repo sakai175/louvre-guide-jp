@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {createAudioController} from '../src/app/audio-controller.js';
+import {bulkSaveSheetMarkup} from '../src/views/plan-tab.js';
+import {settingsTabView} from '../src/views/settings-tab.js';
 
 globalThis.Audio = class { preload = ''; playbackRate = 1; };
 globalThis.window = {caches: {}};
@@ -35,5 +38,45 @@ assert.equal(fetched.length, 1, 'an empty selection must never save the whole pl
 
 await audio.downloadCurrentPlanAudio(['mona', 'victory']);
 assert.deepEqual(fetched.slice(1), ['/audio/ja/mona-60.mp3', '/audio/ja/victory-60.mp3']);
+
+// Verify bulk save selection sheet renders from the shared overlay host so Settings tab can open it too
+const sheetCtx = {
+  state: {
+    lang: 'ja',
+    tab: 'settings',
+    bulkSaveOpen: true,
+    bulkSaveSelectedIds: new Set(['mona']),
+    downloaded: new Set(['venus-60']),
+    bulkDownload: {active: false, done: 0, total: 0},
+    preferElevator: false,
+    playbackRate: 1,
+    autoPlayNext: false,
+    largeText: false,
+    duration: 60,
+    offline: false,
+    auth: {configured: false, user: null, status: 'idle', emailDraft: '', pending: false, message: '', error: ''}
+  },
+  artworkImages: {},
+  sources: {checkedAt: '2026-11-21', officialMap: 'https://www.louvre.fr/', availability: 'https://www.louvre.fr/'},
+  imageCredits: [],
+  currentPlan: () => ({id: 'preset-90', label: '90分コース'}),
+  planWorks: () => [
+    {id: 'mona', title: 'モナ・リザ', wing: 'Denon', audioLengths: [60]},
+    {id: 'venus', title: 'ミロのヴィーナス', wing: 'Sully', audioLengths: [60]}
+  ],
+  preferredLengthFor: () => 60
+};
+const sheetHtml = bulkSaveSheetMarkup(sheetCtx);
+assert.match(sheetHtml, /class="bulk-save-sheet"/, 'bulk save sheet must render when open');
+assert.match(sheetHtml, /data-bulk-save-work="mona"[^>]*checked/, 'selected artwork should be checked');
+assert.match(sheetHtml, /data-bulk-save-work="venus"[^>]*disabled/, 'already saved artwork should be disabled');
+
+const settingsHtml = settingsTabView(sheetCtx, false);
+assert.match(settingsHtml, /data-bulk-download/, 'settings tab must provide the bulk save trigger');
+assert.match(settingsHtml, /選んで保存/, 'settings bulk save wording should describe choosing artworks to save');
+
+const mainSrc = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const overlaySection = mainSrc.slice(mainSrc.indexOf('function overlaysMarkup('), mainSrc.indexOf('function wireOverlayHost('));
+assert.match(overlaySection, /bulkSaveSheetMarkup\(ctx\)/, 'bulkSaveSheetMarkup must live in shared overlaysMarkup so Settings tab renders it');
 
 console.log('selected bulk audio save: passed');

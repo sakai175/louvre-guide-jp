@@ -3,7 +3,7 @@ import {catalogWorks} from '../catalog.js';
 import {localizeWork, t} from '../i18n.js';
 import {creatorMeta, esc, formatAudioLengthLabel, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
-function bulkSaveSheetMarkup(ctx, items) {
+export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
   if (!ctx.state.bulkSaveOpen) return '';
   const lang = ctx.state.lang;
   const tr = (key, params) => t(key, params, lang);
@@ -231,43 +231,40 @@ export function planTabView(ctx, hasMini) {
       }).join('')}
     </ol>`}
     ${optionalWorksMarkup(ctx, plan)}
-  </main>${bulkSaveSheetMarkup(ctx, items)}`;
+  </main>`;
 }
 
-export function wirePlanTab(ctx) {
-  const {byId, planActions, audio, state} = ctx;
-
-  document.querySelector('[data-bulk-download]')?.addEventListener('click', () => {
-    if (state.bulkDownload.active) return;
-    state.bulkSaveSelectedIds = new Set();
-    state.bulkSaveOpen = true;
-    ctx.render();
-  });
-  document.querySelectorAll('[data-close-bulk-save]').forEach(el => {
+export function wireBulkSaveSheet(ctx, root = document) {
+  const {audio, state} = ctx;
+  root.querySelectorAll('[data-close-bulk-save]').forEach(el => {
     el.addEventListener('click', () => {
       state.bulkSaveOpen = false;
       state.bulkSaveSelectedIds = new Set();
-      ctx.render();
+      ctx.render({overlayOnly: true});
     });
   });
-  document.querySelectorAll('[data-bulk-save-work]').forEach(input => {
+  root.querySelectorAll('[data-bulk-save-work]').forEach(input => {
     input.addEventListener('change', () => {
       if (input.checked) state.bulkSaveSelectedIds.add(input.dataset.bulkSaveWork);
       else state.bulkSaveSelectedIds.delete(input.dataset.bulkSaveWork);
-      const confirm = document.querySelector('[data-confirm-bulk-save]');
+      const confirm = root.querySelector('[data-confirm-bulk-save]');
       if (confirm) {
         confirm.disabled = state.bulkSaveSelectedIds.size === 0;
         confirm.textContent = t('plan.bulkSaveAction', {count: state.bulkSaveSelectedIds.size}, state.lang);
       }
     });
   });
-  document.querySelector('[data-confirm-bulk-save]')?.addEventListener('click', () => {
+  root.querySelector('[data-confirm-bulk-save]')?.addEventListener('click', () => {
     const ids = [...state.bulkSaveSelectedIds];
     if (!ids.length) return;
     state.bulkSaveOpen = false;
     state.bulkSaveSelectedIds = new Set();
     void audio.downloadCurrentPlanAudio(ids);
   });
+}
+
+export function wirePlanTab(ctx) {
+  const {byId, planActions, audio, state} = ctx;
 
   document.querySelector('[data-open-plan-add]')?.addEventListener('click', () => {
     if (ctx.currentPlan().isShared) return;

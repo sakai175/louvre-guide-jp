@@ -450,7 +450,7 @@ export const zh = Object.freeze({
   'settings.cacheTitle': '离线语音缓存',
   'settings.cacheCount': '设备已保存：{count} 个文件',
   'settings.allSaved': '当前路线语音已全部离线保存 ✓',
-  'settings.bulkSaveBtn': '离线保存{label}（{count}件作品）',
+  'settings.bulkSaveBtn': '从{label}选择保存（{count}件作品）',
   'settings.clearCacheBtn': '清除已保存语音',
   'settings.routePrefSub': '可选择电梯或楼梯优先路线',
   'settings.speedTitlePrefix': '播放语速（当前：',

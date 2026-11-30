@@ -450,7 +450,7 @@ export const ko = Object.freeze({
   'settings.cacheTitle': '오프라인 오디오 캐시',
   'settings.cacheCount': '기기에 저장됨: {count}개 파일',
   'settings.allSaved': '현재 코스의 모든 오디오가 저장됨 ✓',
-  'settings.bulkSaveBtn': '{label} 오프라인 저장 ({count}점)',
+  'settings.bulkSaveBtn': '{label}에서 선택 저장 ({count}점)',
   'settings.clearCacheBtn': '저장된 오디오 삭제',
   'settings.routePrefSub': '엘리베이터 또는 계단 우선 경로를 선택할 수 있습니다',
   'settings.speedTitlePrefix': '재생 속도 (현재: ',
