@@ -4,10 +4,7 @@ import {esc} from '../app/ui-helpers.js';
 export const ONBOARDING_STEPS = Object.freeze([
   {id: 'map', selector: '.map-frame', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body', pad: 6},
   {id: 'floors', selector: '.floor-tabs', titleKey: 'tour.step2Title', bodyKey: 'tour.step2Body', pad: 6},
-  {id: 'subbar', selector: '.map-subbar', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body', pad: 6},
-  {id: 'plan', selector: '[data-tab="plan"]', titleKey: 'tour.step4Title', bodyKey: 'tour.step4Body', pad: 4},
-  {id: 'audio', selector: '[data-tab="audio"]', titleKey: 'tour.step5Title', bodyKey: 'tour.step5Body', pad: 4},
-  {id: 'settings', selector: '[data-tab="settings"]', titleKey: 'tour.step6Title', bodyKey: 'tour.step6Body', pad: 4}
+  {id: 'plan', selector: '[data-tab="plan"]', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body', pad: 4}
 ]);
 
 let repositionCleanup = null;
