@@ -54,12 +54,67 @@ assert.equal(merged.lang, 'en', 'newer cloud settings should win');
 assert.equal(merged.preferElevator, true);
 assert.equal(merged.playbackRate, 1.25);
 
-// Newer local timestamp preserves local settings while still union-merging plan & viewed
+// Newer local timestamp preserves local settings while still union-merging plan & viewed on first login (no lastSyncedAt)
 const localNewer = {...local, updatedAt: Date.parse('2026-12-01T00:00:00Z')};
 const mergedLocalWins = mergeLocalAndCloudState(localNewer, cloud).merged;
 assert.equal(mergedLocalWins.lang, 'ja', 'newer local settings must be preserved');
 assert.equal(mergedLocalWins.preferElevator, false);
 assert.deepEqual(mergedLocalWins.myPlanIds, ['mona', 'venus', 'victory']);
+
+// 2b. Subsequent sync (lastSyncedAt present): local deletions, unchecks, and progress resets must NOT resurrect
+const localAfterDelete = {
+  ...local,
+  myPlanIds: ['mona'],
+  viewed: new Set(),
+  routeEdits: {'preset-90': ['mona', 'venus']},
+  optionalWorkIds: {'preset-90': ['scribe']},
+  planMode: 'myplan',
+  routeId: 'preset-120',
+  minutes: 120,
+  lastSyncedAt: '2026-11-24T10:00:00Z',
+  updatedAt: Date.parse('2026-11-25T12:00:00Z')
+};
+const cloudOlder = {
+  profile: {...cloud.profile, updated_at: '2026-11-24T10:00:00Z'},
+  plan: {
+    work_ids: ['mona', 'venus', 'victory'],
+    route_edits: {'preset-90': ['mona', 'venus', 'victory']},
+    optional_work_ids: {'preset-90': ['scribe', 'marly']},
+    plan_mode: 'preset',
+    route_id: 'preset-90',
+    minutes: 90,
+    updated_at: '2026-11-24T10:00:00Z'
+  },
+  progress: {viewed_ids: ['mona', 'victory'], updated_at: '2026-11-24T10:00:00Z'}
+};
+const afterDeleteMerged = mergeLocalAndCloudState(localAfterDelete, cloudOlder).merged;
+assert.deepEqual(afterDeleteMerged.myPlanIds, ['mona'], 'deleted myPlan items must not resurrect on subsequent sync');
+assert.deepEqual(afterDeleteMerged.viewed, [], 'reset/unchecked viewed items must not resurrect on subsequent sync');
+assert.deepEqual(afterDeleteMerged.routeEdits, {'preset-90': ['mona', 'venus']}, 'newer local routeEdits must win');
+assert.deepEqual(afterDeleteMerged.optionalWorkIds, {'preset-90': ['scribe']}, 'newer local optionalWorkIds must win');
+
+// Newer cloud state wins on subsequent sync (including planMode, routeId, minutes, routeEdits, optionalWorkIds)
+const cloudNewer = {
+  profile: {...cloud.profile, updated_at: '2026-11-26T10:00:00Z'},
+  plan: {
+    work_ids: ['victory'],
+    route_edits: {'preset-120': ['victory']},
+    optional_work_ids: {myplan: ['marly']},
+    plan_mode: 'preset',
+    route_id: 'preset-120',
+    minutes: 120,
+    updated_at: '2026-11-26T10:00:00Z'
+  },
+  progress: {viewed_ids: ['victory'], updated_at: '2026-11-26T10:00:00Z'}
+};
+const cloudWinsMerged = mergeLocalAndCloudState(localAfterDelete, cloudNewer).merged;
+assert.deepEqual(cloudWinsMerged.myPlanIds, ['victory'], 'newer cloud plan must replace older local plan');
+assert.deepEqual(cloudWinsMerged.viewed, ['victory'], 'newer cloud viewed must replace older local viewed');
+assert.deepEqual(cloudWinsMerged.routeEdits, {'preset-120': ['victory']});
+assert.deepEqual(cloudWinsMerged.optionalWorkIds, {myplan: ['marly']});
+assert.equal(cloudWinsMerged.planMode, 'preset');
+assert.equal(cloudWinsMerged.routeId, 'preset-120');
+assert.equal(cloudWinsMerged.minutes, 120);
 
 // 3. OAuth / Magic Link hash parsing
 const parsed = parseAuthHash('#access_token=tok123&refresh_token=ref456&expires_in=3600&token_type=bearer');
@@ -116,17 +171,45 @@ const pushed = await client.pushCloudData(session, {
   ...local,
   viewed: ['mona', 'victory'],
   myPlanIds: ['mona', 'venus', 'victory'],
+  routeEdits: {'preset-90': ['mona', 'venus']},
+  optionalWorkIds: {'preset-90': ['scribe']},
   selected: 'venus',
   floor: 0
 });
 assert.equal(pushed, true);
 assert.ok(calls.some(c => c.url.includes('/rest/v1/user_plans?on_conflict=owner_id,slot')), 'plans upsert must target unique (owner_id, slot)');
+const planPush = calls.find(c => c.url.includes('/rest/v1/user_plans?on_conflict=owner_id,slot'));
+assert.deepEqual(planPush.body.route_edits, {'preset-90': ['mona', 'venus']});
+assert.deepEqual(planPush.body.optional_work_ids, {'preset-90': ['scribe']});
 
-// 5. SQL schema contract check (RLS + future share_token)
+// 4b. Unmigrated schema (PGRST204) fallback retries without new columns so sync does not break
+let pgrstFallbackRetried = false;
+const pgrstClient = createCloudSyncClient({
+  url: 'https://demo.supabase.co',
+  anonKey: 'sb_publishable_demo',
+  fetchImpl: async (url, init = {}) => {
+    const body = init.body ? JSON.parse(init.body) : {};
+    if (String(url).includes('/rest/v1/user_plans') && 'route_edits' in body) {
+      return {ok: false, status: 400, clone: () => ({json: async () => ({code: 'PGRST204'})})};
+    }
+    if (String(url).includes('/rest/v1/user_plans') && !('route_edits' in body)) {
+      pgrstFallbackRetried = true;
+    }
+    return {ok: true, json: async () => ({})};
+  },
+  storage: createMemoryStorage()
+});
+assert.equal(await pgrstClient.pushCloudData(session, {...local, routeEdits: {'preset-90': ['mona']}}), true);
+assert.equal(pgrstFallbackRetried, true, 'pushCloudData must retry without new columns on PGRST204');
+
+// 5. SQL schema contract check (RLS + idempotent migrations + server timestamp trigger + future share_token)
 const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
 assert.match(schema, /enable row level security/i, 'RLS must be enabled on all user tables');
 assert.match(schema, /share_token text unique/, 'user_plans must prepare share_token for future companion sharing');
 assert.match(schema, /unique \(owner_id, slot\)/, 'user_plans must define unique (owner_id, slot) for upsert');
+assert.match(schema, /add column if not exists route_edits jsonb/i, 'schema must include idempotent route_edits migration');
+assert.match(schema, /add column if not exists optional_work_ids jsonb/i, 'schema must include idempotent optional_work_ids migration');
+assert.match(schema, /set_server_updated_at/, 'schema must enforce server-side updated_at trigger');
 
 // 6. Initial auth gate contract (Google + Email Magic Link + Guest option)
 const mainSrc = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');

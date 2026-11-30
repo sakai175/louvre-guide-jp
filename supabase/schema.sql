@@ -25,11 +25,19 @@ create table if not exists public.user_plans (
   minutes integer not null default 90,
   custom_timed_ids text[],
   custom_timed_minutes integer,
+  route_edits jsonb not null default '{}'::jsonb,
+  optional_work_ids jsonb not null default '{}'::jsonb,
   share_token text unique,
   is_public boolean not null default false,
   updated_at timestamptz not null default now(),
   unique (owner_id, slot)
 );
+
+-- 既存環境への安全なマイグレーション（何度実行しても安全）
+alter table public.user_plans
+  add column if not exists route_edits jsonb not null default '{}'::jsonb;
+alter table public.user_plans
+  add column if not exists optional_work_ids jsonb not null default '{}'::jsonb;
 
 -- 3. 鑑賞進捗（鑑賞済み作品ID・現在選択中の作品）
 create table if not exists public.user_progress (
@@ -73,3 +81,29 @@ create policy "users manage own progress"
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- 端末間の時計ずれで同期の勝ち負けが逆転しないよう、サーバー時刻で updated_at を統一
+create or replace function public.set_server_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_user_profiles_updated_at on public.user_profiles;
+create trigger trg_user_profiles_updated_at
+  before insert or update on public.user_profiles
+  for each row execute function public.set_server_updated_at();
+
+drop trigger if exists trg_user_plans_updated_at on public.user_plans;
+create trigger trg_user_plans_updated_at
+  before insert or update on public.user_plans
+  for each row execute function public.set_server_updated_at();
+
+drop trigger if exists trg_user_progress_updated_at on public.user_progress;
+create trigger trg_user_progress_updated_at
+  before insert or update on public.user_progress
+  for each row execute function public.set_server_updated_at();

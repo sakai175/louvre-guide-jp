@@ -1,28 +1,85 @@
 import {SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured} from '../supabase-config.js';
+import {navigationStateFromRoute} from '../navigation.js';
 
 export const AUTH_STORAGE_KEY = 'louvre-auth-session-v1';
 export const SYNC_META_KEY = 'louvre-sync-meta-v1';
 
+function normalizeIdMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out = {};
+  for (const [key, list] of Object.entries(value)) {
+    if (Array.isArray(list)) {
+      const clean = [...new Set(list.filter(item => typeof item === 'string' && item))];
+      if (clean.length) out[key] = clean;
+    }
+  }
+  return out;
+}
+
+function unionIdMaps(localMap, cloudMap) {
+  const a = normalizeIdMap(localMap);
+  const b = normalizeIdMap(cloudMap);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const out = {};
+  for (const key of keys) {
+    const combined = [...new Set([...(a[key] || []), ...(b[key] || [])])];
+    if (combined.length) out[key] = combined;
+  }
+  return out;
+}
+
+function stableIdMapKey(map) {
+  const clean = normalizeIdMap(map);
+  return Object.keys(clean).sort().map(k => `${k}:${clean[k].join(',')}`).join(';');
+}
+
 /**
- * ゲスト中のローカルデータとクラウドデータを安全にマージする純粋関数。
- * - myPlanIds / viewed はどちらのデータも失われないよう和集合マージ（順序維持）
- * - 設定項目は updatedAt が新しい方を優先
+ * ローカルデータとクラウドデータを安全にマージする純粋関数。
+ * - 初回ログイン（lastSyncedAt なし）: ゲスト中の記録を失わないよう和集合マージ
+ * - 2回目以降の同期（lastSyncedAt あり）: 更新時刻（updatedAt / updated_at）が新しい方を採用し、
+ *   作品削除・鑑賞済み解除・進捗リセットが次回同期で復活しないようにする
  */
 export function mergeLocalAndCloudState(localState, cloudData) {
   if (!cloudData) return {merged: localState, changed: false};
+  const isFirstSync = !localState.lastSyncedAt;
+
   const localPlan = Array.isArray(localState.myPlanIds) ? localState.myPlanIds : [];
   const cloudPlan = Array.isArray(cloudData.plan?.work_ids) ? cloudData.plan.work_ids : [];
-  const mergedPlan = [...new Set([...localPlan, ...cloudPlan])];
 
   const localViewed = localState.viewed instanceof Set
     ? [...localState.viewed]
     : (Array.isArray(localState.viewed) ? localState.viewed : []);
   const cloudViewed = Array.isArray(cloudData.progress?.viewed_ids) ? cloudData.progress.viewed_ids : [];
-  const mergedViewed = [...new Set([...localViewed, ...cloudViewed])];
+
+  const localRouteEdits = normalizeIdMap(localState.routeEdits);
+  const cloudRouteEdits = normalizeIdMap(cloudData.plan?.route_edits);
+  const localOptional = normalizeIdMap(localState.optionalWorkIds);
+  const cloudOptional = normalizeIdMap(cloudData.plan?.optional_work_ids);
 
   const localUpdatedAt = Number(localState.updatedAt || 0);
   const cloudProfileTs = cloudData.profile?.updated_at ? Date.parse(cloudData.profile.updated_at) : 0;
+  const cloudPlanTs = cloudData.plan?.updated_at ? Date.parse(cloudData.plan.updated_at) : cloudProfileTs;
+  const cloudProgressTs = cloudData.progress?.updated_at ? Date.parse(cloudData.progress.updated_at) : cloudProfileTs;
+
   const preferCloudSettings = cloudProfileTs > localUpdatedAt;
+  const preferCloudPlan = Boolean(cloudData.plan) && cloudPlanTs > localUpdatedAt;
+  const preferCloudProgress = Boolean(cloudData.progress) && cloudProgressTs > localUpdatedAt;
+
+  const mergedPlan = isFirstSync
+    ? [...new Set([...localPlan, ...cloudPlan])]
+    : (preferCloudPlan ? [...new Set(cloudPlan)] : [...new Set(localPlan)]);
+
+  const mergedViewed = isFirstSync
+    ? [...new Set([...localViewed, ...cloudViewed])]
+    : (preferCloudProgress ? [...new Set(cloudViewed)] : [...new Set(localViewed)]);
+
+  const mergedRouteEdits = isFirstSync
+    ? unionIdMaps(localRouteEdits, cloudRouteEdits)
+    : (preferCloudPlan ? cloudRouteEdits : localRouteEdits);
+
+  const mergedOptional = isFirstSync
+    ? unionIdMaps(localOptional, cloudOptional)
+    : (preferCloudPlan ? cloudOptional : localOptional);
 
   const merged = {
     lang: preferCloudSettings && cloudData.profile?.lang ? cloudData.profile.lang : localState.lang,
@@ -41,18 +98,36 @@ export function mergeLocalAndCloudState(localState, cloudData) {
     playbackRate: preferCloudSettings && Number.isFinite(cloudData.profile?.playback_rate)
       ? cloudData.profile.playback_rate
       : localState.playbackRate,
+    planMode: preferCloudPlan && cloudData.plan?.plan_mode ? cloudData.plan.plan_mode : localState.planMode,
+    routeId: preferCloudPlan && cloudData.plan?.route_id ? cloudData.plan.route_id : localState.routeId,
+    minutes: preferCloudPlan && Number.isFinite(cloudData.plan?.minutes) ? cloudData.plan.minutes : localState.minutes,
+    customTimedIds: preferCloudPlan && cloudData.plan && 'custom_timed_ids' in cloudData.plan
+      ? (Array.isArray(cloudData.plan.custom_timed_ids) ? [...cloudData.plan.custom_timed_ids] : null)
+      : (localState.customTimedIds ?? null),
+    customTimedMinutes: preferCloudPlan && cloudData.plan && 'custom_timed_minutes' in cloudData.plan
+      ? (cloudData.plan.custom_timed_minutes ?? null)
+      : (localState.customTimedMinutes ?? null),
     myPlanIds: mergedPlan,
-    viewed: mergedViewed
+    viewed: mergedViewed,
+    routeEdits: mergedRouteEdits,
+    optionalWorkIds: mergedOptional
   };
 
   const changed = mergedPlan.join('|') !== localPlan.join('|')
-    || mergedViewed.sort().join('|') !== [...localViewed].sort().join('|')
+    || [...mergedViewed].sort().join('|') !== [...localViewed].sort().join('|')
+    || stableIdMapKey(mergedRouteEdits) !== stableIdMapKey(localRouteEdits)
+    || stableIdMapKey(mergedOptional) !== stableIdMapKey(localOptional)
     || merged.lang !== localState.lang
     || merged.preferElevator !== localState.preferElevator
     || merged.autoPlayNext !== localState.autoPlayNext
     || merged.largeText !== localState.largeText
     || merged.duration !== localState.duration
-    || merged.playbackRate !== localState.playbackRate;
+    || merged.playbackRate !== localState.playbackRate
+    || merged.planMode !== localState.planMode
+    || merged.routeId !== localState.routeId
+    || merged.minutes !== localState.minutes
+    || (merged.customTimedIds || []).join('|') !== (localState.customTimedIds || []).join('|')
+    || merged.customTimedMinutes !== (localState.customTimedMinutes ?? null);
 
   return {merged, changed};
 }
@@ -266,10 +341,12 @@ export function createCloudSyncClient({
       minutes: Number(snapshot.minutes) || 90,
       custom_timed_ids: Array.isArray(snapshot.customTimedIds) ? snapshot.customTimedIds : null,
       custom_timed_minutes: snapshot.customTimedMinutes ?? null,
+      route_edits: normalizeIdMap(snapshot.routeEdits),
+      optional_work_ids: normalizeIdMap(snapshot.optionalWorkIds),
       updated_at: nowIso
     };
 
-    const [p1, p2, p3] = await Promise.all([
+    let [p1, p2, p3] = await Promise.all([
       fetchImpl(`${baseUrl}/rest/v1/user_profiles?on_conflict=user_id`, {
         method: 'POST',
         headers: upsertHeaders,
@@ -286,6 +363,19 @@ export function createCloudSyncClient({
         body: JSON.stringify(planBody)
       })
     ]);
+    // Tolerate unmigrated Supabase schemas (PostgREST PGRST204: unknown column) without blocking sync.
+    if (!p3.ok && p3.status === 400) {
+      let errCode = '';
+      try { errCode = (await p3.clone().json())?.code || ''; } catch { /* ignore */ }
+      if (errCode === 'PGRST204') {
+        const {route_edits: _re, optional_work_ids: _ow, ...legacyPlanBody} = planBody;
+        p3 = await fetchImpl(`${baseUrl}/rest/v1/user_plans?on_conflict=owner_id,slot`, {
+          method: 'POST',
+          headers: upsertHeaders,
+          body: JSON.stringify(legacyPlanBody)
+        });
+      }
+    }
     if (!p1.ok || !p2.ok || !p3.ok) throw new Error('cloud-push-failed');
     writeSyncMeta({pending: false, lastSyncedAt: nowIso, updatedAt: Date.now()});
     return true;
@@ -316,6 +406,7 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
   let pushTimer = null;
 
   function buildSnapshot() {
+    const syncMeta = client.readSyncMeta();
     return {
       lang: state.lang,
       preferElevator: state.preferElevator,
@@ -325,6 +416,8 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
       playbackRate: state.playbackRate,
       myPlanIds: [...state.myPlanIds],
       viewed: [...state.viewed],
+      routeEdits: normalizeIdMap(state.routeEdits),
+      optionalWorkIds: normalizeIdMap(state.optionalWorkIds),
       selected: state.selected,
       floor: state.floor,
       planMode: state.planMode,
@@ -332,7 +425,8 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
       minutes: state.minutes,
       customTimedIds: state.customTimedIds,
       customTimedMinutes: state.customTimedMinutes,
-      updatedAt: client.readSyncMeta().updatedAt || 0
+      lastSyncedAt: syncMeta.lastSyncedAt || null,
+      updatedAt: syncMeta.updatedAt || 0
     };
   }
 
@@ -347,8 +441,54 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
     state.largeText = Boolean(merged.largeText);
     state.duration = merged.duration;
     state.playbackRate = merged.playbackRate;
+    if (merged.planMode === 'preset' || merged.planMode === 'myplan') {
+      if (state.planMode !== 'shared') state.planMode = merged.planMode;
+    }
+    if (merged.routeId && ctx.routes?.some(r => r.id === merged.routeId)) {
+      state.routeId = merged.routeId;
+    }
+    if (Number.isFinite(merged.minutes)) {
+      state.minutes = merged.minutes;
+    }
+    if ('customTimedIds' in merged) {
+      const validCustom = Array.isArray(merged.customTimedIds)
+        ? merged.customTimedIds.filter(id => ctx.byId[id] && ctx.navigationIndex?.nodes?.has(`work:${id}`))
+        : null;
+      state.customTimedIds = validCustom?.length ? validCustom : null;
+      state.customTimedMinutes = validCustom?.length ? (Number(merged.customTimedMinutes) || state.minutes) : null;
+    }
     state.myPlanIds = merged.myPlanIds.filter(id => ctx.byId[id]);
     state.viewed = new Set(merged.viewed.filter(id => ctx.byId[id]));
+    if (merged.routeEdits) {
+      state.routeEdits = Object.fromEntries(
+        Object.entries(normalizeIdMap(merged.routeEdits))
+          .filter(([routeId]) => !ctx.routes || ctx.routes.some(r => r.id === routeId))
+          .map(([routeId, ids]) => [routeId, ids.filter(id => ctx.byId[id] && (!ctx.navigationIndex || ctx.navigationIndex.nodes.has(`work:${id}`)))])
+          .filter(([, ids]) => ids.length)
+      );
+    }
+    if (merged.optionalWorkIds) {
+      state.optionalWorkIds = Object.fromEntries(
+        Object.entries(normalizeIdMap(merged.optionalWorkIds))
+          .filter(([planId]) => planId === 'myplan' || !ctx.routes || ctx.routes.some(r => r.id === planId))
+          .map(([planId, ids]) => [planId, ids.filter(id => ctx.byId[id])])
+          .filter(([, ids]) => ids.length)
+      );
+    }
+    // Keep navigation consistent if the active route works changed on another device
+    if (ctx.navigationIndex && typeof ctx.routableIds === 'function') {
+      const rIds = ctx.routableIds();
+      const nav = state.navigation;
+      const stale = !nav
+        || !Array.isArray(nav.routeWorkIds)
+        || nav.routeWorkIds.join('|') !== rIds.join('|')
+        || (!nav.routeComplete && !ctx.navigationIndex.nodes.has(nav.destinationNodeId));
+      if (stale) {
+        state.navigation = navigationStateFromRoute(ctx.navigationIndex, rIds);
+        const firstId = ctx.currentPlan?.()?.ids?.[0] ?? null;
+        if (!state.selected || !ctx.byId[state.selected]) state.selected = firstId;
+      }
+    }
     ctx.persistState({skipSync: true});
   }
 
