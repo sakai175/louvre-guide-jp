@@ -2,51 +2,24 @@ import {shortestPath} from './navigation.js';
 import {priorityTierFor} from './catalog.js';
 import {getLang, localizeRoute, t} from './i18n.js';
 
-/**
- * 【将来の課金機能（フリーミアムモデル）に向けた制限仕様メモ】
- * - 無料（未課金）ユーザー（planTier === 'free'）：
- *     1. 滞在時間は「45分コース」のみ選択可能（90 / 120 / 150 / 180分コースはロック）。
- *     2. 巡る作品数の調整幅は、基準値（4作品）から前後1作品（3〜5作品）までに制限。
- * - 有料（課金済み）ユーザー（planTier === 'paid'）：
- *     1. 用意されているすべての滞在時間（45 / 90 / 120 / 150 / 180分コース）を選択可能。
- *     2. 巡る作品数の調整幅も、従来通り「楽」から「大変」まで自由に動かせるよう制限を解除。
- *
- * ※ 課金機能未実装の暫定対応として、現在は全ユーザーに初期値 DEFAULT_PLAN_TIER = 'free' を適用している。
- *    将来的に課金状態と連動させる際は、state.planTier を 'paid' | 'free' へ切り替えるだけで解除できる。
- */
-export const FREE_PLAN_MINUTES = 45;
-export const FREE_PLAN_COUNT_DELTA = 1;
-export const DEFAULT_PLAN_TIER = 'free';
-
 const TIME_COURSE_BOUNDS = Object.freeze({
-  45: {min: 3, recommended: 4, max: 6},
+  45: {min: 3, recommended: 4, max: 5},
   90: {min: 3, recommended: 8, max: 14},
   120: {min: 3, recommended: 12, max: 20},
   150: {min: 3, recommended: 15, max: 26},
   180: {min: 3, recommended: 18, max: 32}
 });
 
-export function isTimeCourseAllowed(minutes, {planTier = DEFAULT_PLAN_TIER} = {}) {
-  if (planTier === 'paid') return true;
-  return Number(minutes) === FREE_PLAN_MINUTES;
-}
-
-export function timeCourseBounds(minutes, maxRoutable = 100, {planTier = 'paid'} = {}) {
-  const requested = Number(minutes) || FREE_PLAN_MINUTES;
-  const m = planTier === 'free' ? FREE_PLAN_MINUTES : requested;
+export function timeCourseBounds(minutes, maxRoutable = 100) {
+  const m = Number(minutes) || 90;
   const preset = TIME_COURSE_BOUNDS[m];
-  const baseMin = preset ? preset.min : 3;
-  const rawRec = preset ? preset.recommended : Math.max(baseMin, Math.round(m / 10));
+  const min = preset ? preset.min : 3;
+  const rawRec = preset ? preset.recommended : Math.max(min, Math.round(m / 10));
   const rawMax = preset ? preset.max : Math.max(rawRec + 4, Math.round(m / 5.8));
-  const cap = Math.max(baseMin, Number(maxRoutable) || rawMax);
-  const fullMax = Math.min(rawMax, cap);
-  const recommended = Math.min(rawRec, fullMax);
-  if (planTier === 'free') {
-    const min = Math.max(baseMin, recommended - FREE_PLAN_COUNT_DELTA);
-    const max = Math.min(fullMax, recommended + FREE_PLAN_COUNT_DELTA);
-    return {minutes: m, min, recommended, max, restricted: true};
-  }
-  return {minutes: m, min: baseMin, recommended, max: fullMax, restricted: false};
+  const cap = Math.max(min, Number(maxRoutable) || rawMax);
+  const max = Math.min(rawMax, cap);
+  const recommended = Math.min(rawRec, max);
+  return {minutes: m, min, recommended, max};
 }
 
 export function countPaceZones(bounds) {

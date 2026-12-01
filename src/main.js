@@ -1,7 +1,8 @@
 import {APP_NAME} from './app-config.js';
 import {detectBrowserLang, ensureWorkLocale, getLangMeta, normalizeLang, setLang, t} from './i18n.js';
-import {indexNavigationGraph} from './navigation.js';
+import {indexNavigationGraph, navigationStateFromRoute} from './navigation.js';
 import {timeCourseBounds} from './my-plan.js';
+import {BILLING_STORAGE_KEY, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
 import {createAppStore, readPersistedState, SESSION_PROGRESS_KEY, STORAGE_KEY} from './app/state.js';
 import {bottomTabsMarkup, createNoticeController, esc, noticeMarkup} from './app/ui-helpers.js';
 import {createAudioController} from './app/audio-controller.js';
@@ -10,6 +11,7 @@ import {createAuthSyncController} from './app/cloud-sync.js';
 import {parseSharedPlanInput, readPendingSharedPlan, savePendingSharedPlan} from './app/plan-share.js';
 import {authGateView, wireAuthGate} from './views/auth-gate.js';
 import {courseSelectView, languageSelectView, wireCourseSelect} from './views/course-select.js';
+import {paywallModalMarkup, paywallView, uatBarMarkup, wirePaywallModal, wirePaywallView, wireUatBar} from './views/paywall.js';
 import {mapTabView, wireMapTab} from './views/map-tab.js';
 import {bulkSaveSheetMarkup, planTabView, wireBulkSaveSheet, wirePlanTab} from './views/plan-tab.js';
 import {audioTabView, catalogAddSheetMarkup, visibleAudioWorks, wireAudioTab, wireCatalogAddSheet} from './views/audio-tab.js';
@@ -48,6 +50,7 @@ async function forceRefreshApp({resetState = false, onOffline = null} = {}) {
   }
   if (resetState) {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(BILLING_STORAGE_KEY); } catch { /* ignore */ }
     try { sessionStorage.removeItem(SESSION_PROGRESS_KEY); } catch { /* ignore */ }
     savePendingSharedPlan(null);
   }
@@ -202,6 +205,7 @@ for (const work of works) {
 }
 
 const navigationIndex = indexNavigationGraph(navigationGraph);
+const billing = createBillingService();
 
 const store = createAppStore({
   works,
@@ -211,10 +215,109 @@ const store = createAppStore({
   navigationIndex,
   persistedBoot,
   skipSplashImmediate,
-  appBase
+  appBase,
+  isPaidUser: billing.isPaidUser()
+});
+
+// 無料版の45分コースに組み込まれている作品（3〜5作品）の音声ガイドをすべて許可する
+billing.setFreePlanWorkIdsProvider(() => {
+  const {state} = store;
+  if (state.planMode !== 'preset') return [];
+  const plan = store.currentPlan();
+  if (!plan || plan.kind === 'theme') return [];
+  if (Number(plan.minutes || state.minutes) !== FREE_DEFAULT_MINUTES) return [];
+  return Array.isArray(plan.ids) ? plan.ids.slice(0, FREE_COUNT_BOUNDS.max) : [];
 });
 
 const notices = createNoticeController(store.state);
+let pendingPaywallAction = null;
+
+function openPaywallModal({reason = 'general', workId = null, onUnlocked = null} = {}) {
+  pendingPaywallAction = typeof onUnlocked === 'function' ? onUnlocked : null;
+  store.state.paywallModal = {open: true, reason, workId};
+  render({overlayOnly: store.state.appPhase === 'main'});
+}
+
+function closePaywallModal({skipTransition = false} = {}) {
+  if (!store.state.paywallModal?.open) return;
+  pendingPaywallAction = null;
+  store.state.paywallModal = {open: false, reason: 'general', workId: null};
+  render({skipTransition, overlayOnly: store.state.appPhase === 'main'});
+}
+
+async function completeUatPurchase({fromPhase = null} = {}) {
+  const result = await billing.purchaseOneTimePass({mode: 'uat'});
+  if (!result?.ok) return false;
+  store.state.isPaidUser = true;
+  store.state.hasSeenPaywall = true;
+  store.state.paywallModal = {open: false, reason: 'general', workId: null};
+  const nextAction = pendingPaywallAction;
+  pendingPaywallAction = null;
+  store.persistState();
+  notices.setNotice(t('paywall.unlockedNotice', null, store.state.lang), false, 4200);
+  if (fromPhase === 'paywall') {
+    store.state.courseEntry = 'language';
+    store.state.appPhase = resolvePostPaywallPhase();
+    render();
+    window.scrollTo({top: 0});
+    return true;
+  }
+  render();
+  if (typeof nextAction === 'function') {
+    nextAction();
+  }
+  return true;
+}
+
+function resetUatBilling() {
+  pendingPaywallAction = null;
+  billing.resetToFree();
+  const {state} = store;
+  state.isPaidUser = false;
+  state.hasSeenPaywall = false;
+  state.paywallModal = {open: false, reason: 'general', workId: null};
+  state.planAddOpen = false;
+  state.planAddMode = null;
+  state.planAddSelected = [];
+  state.catalogAddWorkId = null;
+  state.draftMinutes = FREE_DEFAULT_MINUTES;
+  state.draftCount = FREE_COUNT_BOUNDS.recommended;
+
+  // 有料限定コース（90〜180分・テーマ・マイプラン・編集済みルート）が有効な場合は45分コースへ安全に復帰する
+  const activePlan = store.currentPlan();
+  const needsCourseReset = state.planMode === 'myplan'
+    || (state.planMode === 'preset' && (
+      activePlan.kind === 'theme'
+      || !billing.canUseDuration(activePlan.minutes || state.minutes)
+      || Array.isArray(state.routeEdits?.[state.routeId])
+      || (state.optionalWorkIds?.[activePlan.id]?.length > 0)
+      || activePlan.ids.length > FREE_COUNT_BOUNDS.max
+    ));
+  if (needsCourseReset) {
+    state.planMode = 'preset';
+    state.routeId = `preset-${FREE_DEFAULT_MINUTES}`;
+    state.minutes = FREE_DEFAULT_MINUTES;
+    state.customTimedIds = null;
+    state.customTimedMinutes = null;
+    delete state.routeEdits[state.routeId];
+    delete state.optionalWorkIds[state.routeId];
+    const ids = store.routableIds();
+    state.navigation = navigationStateFromRoute(navigationIndex, ids);
+    state.selected = ids[0] ?? works[0]?.id ?? null;
+    const entrance = navigationIndex.nodes.get('entrance:pyramid:fm2');
+    state.floor = Number.isFinite(entrance?.floor) ? entrance.floor : -2;
+  }
+
+  // 45分コース対象外の有料音声を再生中だった場合は安全に停止する
+  const activeAudioId = state.player?.workId || state.playing;
+  if (activeAudioId && !billing.canPlayAudio(activeAudioId)) {
+    ctx.audio?.closeMiniPlayer?.();
+  }
+
+  store.persistState();
+  notices.setNotice(t('uat.resetNotice', null, state.lang), false, 3600);
+  render();
+}
 
 const ctx = {
   app,
@@ -230,6 +333,12 @@ const ctx = {
   byId,
   worksByFloorRoom,
   navigationIndex,
+  billing,
+  openPaywallModal,
+  closePaywallModal,
+  completeUatPurchase,
+  resetUatBilling,
+  resolvePostPaywallPhase,
   ...store,
   ...notices,
   t: (key, params) => t(key, params, store.state.lang),
@@ -299,7 +408,7 @@ if (hadInvalidSharedParam) {
   ctx.setNotice(t('share.importInvalidError', null, store.state.lang), false, 4200);
 }
 
-function resolvePostLanguagePhase() {
+function resolvePostPaywallPhase() {
   const {state} = ctx;
   if (state.auth.user && !state.hasCompletedAuthGate) {
     state.hasCompletedAuthGate = true;
@@ -311,13 +420,25 @@ function resolvePostLanguagePhase() {
   return state.hasChosenCourse ? 'main' : 'select_time';
 }
 
+function resolvePostLanguagePhase() {
+  const {state} = ctx;
+  if (!billing.isPaidUser() && !state.hasSeenPaywall) {
+    return 'paywall';
+  }
+  return resolvePostPaywallPhase();
+}
+
 function wireShell(root = document) {
   const {state, maxRoutableCount, planActions} = ctx;
 
   root.querySelector('[data-change-course]')?.addEventListener('click', () => {
     const plan = ctx.currentPlan();
     if (!plan.isCustom && plan.kind === 'time') {
-      const bounds = timeCourseBounds(plan.minutes || state.minutes, maxRoutableCount);
+      const targetMin = billing.canUseDuration(plan.minutes || state.minutes)
+        ? (plan.minutes || state.minutes)
+        : FREE_DEFAULT_MINUTES;
+      const baseBounds = timeCourseBounds(targetMin, maxRoutableCount);
+      const bounds = billing.resolveDurationBounds(targetMin, baseBounds);
       state.draftMinutes = bounds.minutes;
       state.draftCount = Math.max(bounds.min, Math.min(bounds.max, plan.ids.length || bounds.recommended));
     }
@@ -325,6 +446,7 @@ function wireShell(root = document) {
     state.audioSettingsOpen = false;
     state.planAddOpen = false;
     state.bulkSaveOpen = false;
+    state.paywallModal = {open: false, reason: 'general', workId: null};
     state.courseEntry = 'main';
     state.appPhase = 'select_time';
     window.scrollTo(0, 0);
@@ -342,7 +464,7 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
       const nextTab = btn.dataset.tab;
-      const hadOverlay = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.shareModal?.open);
+      const hadOverlay = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open);
       if (state.tab === nextTab && !hadOverlay && !(nextTab === 'plan' && state.planAddOpen)) {
         window.scrollTo({top: 0, behavior: 'smooth'});
         return;
@@ -353,6 +475,8 @@ function wireShell(root = document) {
       state.detailWorkId = null;
       state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
+      state.paywallModal = {open: false, reason: 'general', workId: null};
+      pendingPaywallAction = null;
       ctx.persistState();
       window.scrollTo(0, 0);
       render();
@@ -452,6 +576,8 @@ function wireMain() {
   wireAudioSettingsModal(ctx);
   wireBulkSaveSheet(ctx);
   wireCatalogAddSheet(ctx);
+  wirePaywallModal(ctx);
+  wireUatBar(ctx);
   wireMapTab(ctx);
   wirePlanTab(ctx);
   wireWorkDetailSheet(ctx);
@@ -476,7 +602,7 @@ function currentPageMeta(state) {
     return {
       key: `main:${state.tab}:${subDepth}`,
       group: 'main',
-      order: 3,
+      order: 4,
       tab: state.tab,
       tabOrder,
       subDepth
@@ -484,11 +610,13 @@ function currentPageMeta(state) {
   }
   const phaseOrder = state.appPhase === 'select_language'
     ? 0
-    : state.appPhase === 'auth_gate'
+    : state.appPhase === 'paywall'
       ? 1
-      : state.appPhase === 'select_time'
-        ? (state.courseEntry === 'main' ? 4 : 2)
-        : 0;
+      : state.appPhase === 'auth_gate'
+        ? 2
+        : state.appPhase === 'select_time'
+          ? (state.courseEntry === 'main' ? 5 : 3)
+          : 0;
   return {
     key: `phase:${state.appPhase}`,
     group: 'phase',
@@ -522,6 +650,7 @@ function overlaysMarkup(hasMini) {
     ${audioSettingsModalMarkup(ctx)}
     ${bulkSaveSheetMarkup(ctx)}
     ${catalogAddSheetMarkup(ctx)}
+    ${paywallModalMarkup(ctx)}
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
     ${onboardingTourMarkup(ctx)}
@@ -534,6 +663,7 @@ function wireOverlayHost(host) {
   wireAudioSettingsModal(ctx, host);
   wireBulkSaveSheet(ctx, host);
   wireCatalogAddSheet(ctx, host);
+  wirePaywallModal(ctx, host);
   wireWorkDetailSheet(ctx);
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
@@ -544,9 +674,9 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
   const pageMeta = currentPageMeta(state);
-  const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.shareModal?.open,
+  const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
-  const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.shareModal?.open || state.incomingSharedPlan);
+  const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
   const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
@@ -567,7 +697,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     wireOverlayHost(overlayHost);
     ctx.audio.syncSeekBars();
     if (shouldAnimateLayer) {
-      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .share-modal-sheet, .share-popup-dialog');
+      const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .paywall-modal-sheet, .share-modal-sheet, .share-popup-dialog');
       const backdrop = overlayHost.querySelector('.sheet-backdrop');
       applyTransientClass(sheet, 'guide-layer-enter');
       applyTransientClass(backdrop, 'guide-backdrop-enter');
@@ -582,7 +712,8 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     }
     if (kind === 'layer') {
       if (shouldAnimateLayer) {
-        applyTransientClass(app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .share-modal-sheet, .share-popup-dialog'), 'guide-layer-enter');
+        const sheet = app.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .paywall-modal-sheet, .share-modal-sheet, .share-popup-dialog');
+        applyTransientClass(sheet, 'guide-layer-enter');
         applyTransientClass(app.querySelector('.sheet-backdrop'), 'guide-backdrop-enter');
       }
     } else if (navClass) {
@@ -598,7 +729,7 @@ function renderContent() {
   if (state.appPhase === 'splash') return;
   if (state.appPhase !== 'main') cleanupOnboardingPositioning();
   if (state.appPhase === 'select_language') {
-    app.innerHTML = languageSelectView(ctx) + noticeMarkup(ctx, false);
+    app.innerHTML = languageSelectView(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     document.querySelectorAll('[data-set-lang]').forEach(btn => {
       btn.onclick = async () => {
         const next = btn.dataset.setLang;
@@ -631,19 +762,30 @@ function renderContent() {
       render();
       window.scrollTo({top: 0});
     });
+    wireUatBar(ctx);
+    return;
+  }
+  if (state.appPhase === 'paywall') {
+    app.innerHTML = paywallView(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
+    wirePaywallView(ctx);
+    wireLangButtons();
+    wireUatBar(ctx);
     return;
   }
   if (state.appPhase === 'auth_gate') {
-    app.innerHTML = authGateView(ctx) + noticeMarkup(ctx, false);
+    app.innerHTML = authGateView(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     wireAuthGate(ctx);
     wireLangButtons();
+    wireUatBar(ctx);
     return;
   }
   if (state.appPhase === 'select_time') {
-    app.innerHTML = courseSelectView(ctx) + incomingSharedPopupMarkup(ctx) + noticeMarkup(ctx, false);
+    app.innerHTML = courseSelectView(ctx) + paywallModalMarkup(ctx) + incomingSharedPopupMarkup(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     wireCourseSelect(ctx);
+    wirePaywallModal(ctx);
     wireSharedPlanUI(ctx);
     wireLangButtons();
+    wireUatBar(ctx);
     return;
   }
 
@@ -688,6 +830,7 @@ function renderContent() {
     ${body}
     ${miniPlayerMarkup(ctx)}
     ${bottomTabsMarkup(ctx)}
+    ${uatBarMarkup(ctx, {hasBottomNav: true, hasMini})}
     <div id="guide-overlay-host">${overlaysMarkup(hasMini)}</div>
   `;
   wireMain();
@@ -745,7 +888,8 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Escape') {
-    if (ctx.state.incomingSharedPlan) { ctx.state.incomingSharedPlan = null; savePendingSharedPlan(null); render({overlayOnly: true}); }
+    if (ctx.state.paywallModal?.open) { closePaywallModal(); }
+    else if (ctx.state.incomingSharedPlan) { ctx.state.incomingSharedPlan = null; savePendingSharedPlan(null); render({overlayOnly: true}); }
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }
     else if (ctx.state.audioSettingsOpen) { ctx.state.audioSettingsOpen = false; render({overlayOnly: true}); }

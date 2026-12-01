@@ -2,7 +2,7 @@ import {destinationWorkId} from '../route-progress.js';
 import {catalogWorks} from '../catalog.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {creatorMeta, esc, formatAudioLengthLabel, lockIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
   if (!ctx.state.bulkSaveOpen) return '';
@@ -75,6 +75,8 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
   const tr = (key, params) => t(key, params, lang);
   const optionalIds = (state.optionalWorkIds[plan.id] || []).filter(id => byId[id] && !plan.ids.includes(id));
   if (!optionalIds.length) return '';
+  const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
+  const canPlay = id => !ctx.billing || ctx.billing.canPlayAudio(id);
   return `<div class="plan-optional-divider" aria-hidden="true"><span>${esc(tr('plan.optionalDivider'))}</span></div>
   <section class="plan-optional-section" aria-label="${esc(tr('plan.optionalTitle'))}">
     <div class="plan-optional-heading">
@@ -88,6 +90,7 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
       const isViewed = state.viewed.has(id);
       const isDest = id === destId;
       const isPlaying = state.playing === id;
+      const audioAllowed = canPlay(id);
       return `<li class="plan-card is-optional ${isDest ? 'is-destination' : ''} ${isViewed ? 'is-viewed' : ''}">
         <div class="plan-card-main" data-open-detail="${esc(id)}" role="button" tabindex="0">
           <span class="plan-order is-optional ${isViewed ? 'is-done' : ''}">${isViewed ? '✓' : `+${index + 1}`}</span>
@@ -111,12 +114,12 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
               <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
               <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
             </button>
-            <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
+            <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(id)}">${audioAllowed ? '' : lockIconSvg()}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>
             ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
           </div>
           <div class="plan-card-action-row">
-            ${mapped ? `<button type="button" class="action-chip" data-promote-optional="${esc(id)}">${esc(tr('plan.promoteOptional'))}</button>` : ''}
-            <button type="button" class="action-chip" data-remove-optional="${esc(id)}">${esc(tr('plan.removeOptional'))}</button>
+            ${mapped ? `<button type="button" class="action-chip ${canCustomize ? '' : 'is-locked-feature'}" data-promote-optional="${esc(id)}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.promoteOptional'))}</span></button>` : ''}
+            <button type="button" class="action-chip ${canCustomize ? '' : 'is-locked-feature'}" data-remove-optional="${esc(id)}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeOptional'))}</span></button>
           </div>
         </div>
       </li>`;
@@ -174,6 +177,8 @@ export function planTabView(ctx, hasMini) {
   const nextWork = nextRawWork ? localizeWork(nextRawWork, lang) : null;
   const isAllDone = items.length > 0 && viewedInPlan === items.length && optionalItems.every(w => state.viewed.has(w.id));
   const allSaved = items.length > 0 && items.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
+  const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
+  const canPlay = id => !ctx.billing || ctx.billing.canPlayAudio(id);
   const saveBtnText = state.bulkDownload.active
     ? tr('plan.savingBulk', {done: state.bulkDownload.done, total: state.bulkDownload.total})
     : allSaved
@@ -209,8 +214,8 @@ export function planTabView(ctx, hasMini) {
       </div>` : ''}
 
       <div class="plan-summary-actions">
-        ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="optimize-plan-btn" data-optimize-myplan>${esc(tr('plan.optimizeBtn'))}</button>` : ''}
-        ${!plan.isShared ? `<button type="button" class="secondary compact-btn" data-open-plan-add>${esc(tr('plan.addWorkBtn'))}</button>` : ''}
+        ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="optimize-plan-btn ${canCustomize ? '' : 'is-locked-feature'}" data-optimize-myplan>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.optimizeBtn'))}</span></button>` : ''}
+        ${!plan.isShared ? `<button type="button" class="secondary compact-btn ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></button>` : ''}
         <button type="button" class="secondary compact-btn" data-open-share-modal="${items.length ? 'export' : 'import'}">${esc(tr('share.shareBtn'))}</button>
         ${plan.isShared ? `<button type="button" class="secondary compact-btn" data-copy-active-shared>${esc(tr('share.copyToMyPlanBtn'))}</button>` : ''}
         ${items.length ? `<button type="button" class="secondary compact-btn" data-bulk-download ${state.bulkDownload.active || allSaved ? 'disabled' : ''}>${esc(saveBtnText)}</button>` : ''}
@@ -220,13 +225,14 @@ export function planTabView(ctx, hasMini) {
     ${!items.length ? `<section class="empty-plan-box">
       <h2>${esc(tr('plan.emptyTitle'))}</h2>
       <p>${tr('plan.emptyBody', {total: works.length})}</p>
-      <button type="button" class="primary" data-open-plan-add>${esc(tr('plan.addWorkBtn'))}</button>
+      <button type="button" class="primary ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></button>
     </section>` : `<ol class="plan-list">
       ${items.map((rawWork, index) => {
         const work = localizeWork(rawWork, lang);
         const isViewed = state.viewed.has(work.id);
         const isDest = work.id === destId;
         const isPlaying = state.playing === work.id;
+        const audioAllowed = canPlay(work.id);
         const hasMap = navigationIndex.nodes.has(`work:${work.id}`);
         const est = estimates[work.id];
         return `<li class="plan-card ${isDest ? 'is-destination' : ''} ${isViewed ? 'is-viewed' : ''}">
@@ -253,14 +259,14 @@ export function planTabView(ctx, hasMini) {
                 <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
                 <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
               </button>
-              <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''}" data-quick-play="${esc(work.id)}">${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</button>
+              <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(work.id)}">${audioAllowed ? '' : lockIconSvg()}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>
               ${hasMap ? `<button type="button" class="action-chip" data-show-map="${esc(work.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
-              ${!plan.isCustom && !plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
+              ${!plan.isCustom && !plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
             </div>
             ${plan.isCustom ? `<div class="plan-card-action-row">
-              <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveUpAria'))}">↑</button>
-              <button type="button" class="icon-chip" data-move-myplan="${esc(work.id)}" data-delta="1" ${index === items.length - 1 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveDownAria'))}">↓</button>
-              ${!plan.isShared ? `<button type="button" class="action-chip danger" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${esc(tr('plan.removeBtn'))}</button>` : ''}
+              <button type="button" class="icon-chip ${canCustomize ? '' : 'is-locked-feature'}" data-move-myplan="${esc(work.id)}" data-delta="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveUpAria'))}">↑</button>
+              <button type="button" class="icon-chip ${canCustomize ? '' : 'is-locked-feature'}" data-move-myplan="${esc(work.id)}" data-delta="1" ${index === items.length - 1 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveDownAria'))}">↓</button>
+              ${!plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
             </div>` : ''}
           </div>
         </li>`;
@@ -311,15 +317,24 @@ export function wireBulkSaveSheet(ctx, root = document) {
 export function wirePlanTab(ctx) {
   const {byId, planActions, audio, state} = ctx;
 
-  document.querySelector('[data-open-plan-add]')?.addEventListener('click', () => {
-    if (ctx.currentPlan().isShared) return;
-    state.bulkSaveOpen = false;
-    state.planAddOpen = true;
-    state.planAddMode = null;
-    state.planAddQuery = '';
-    state.planAddSelected = [];
-    ctx.render();
-    window.scrollTo({top: 0});
+  document.querySelectorAll('[data-open-plan-add]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (ctx.currentPlan().isShared) return;
+      const openAdd = () => {
+        state.bulkSaveOpen = false;
+        state.planAddOpen = true;
+        state.planAddMode = null;
+        state.planAddQuery = '';
+        state.planAddSelected = [];
+        ctx.render();
+        window.scrollTo({top: 0});
+      };
+      if (ctx.billing && !ctx.billing.canCustomizePlan()) {
+        ctx.openPaywallModal?.({reason: 'customize', onUnlocked: openAdd});
+        return;
+      }
+      openAdd();
+    });
   });
   document.querySelector('[data-plan-add-back]')?.addEventListener('click', () => {
     if (state.planAddMode) state.planAddMode = null;

@@ -381,6 +381,16 @@ export function createAudioController(ctx) {
   async function toggleAudio(id, length, {skipAutoAdvance = false, startAt = null, startRatio = null, restart = false} = {}) {
     const work = ctx.byId[id];
     if (!work) return;
+    if (ctx.billing && !ctx.billing.canPlayAudio(id)) {
+      ctx.openPaywallModal?.({
+        reason: 'audio',
+        workId: id,
+        onUnlocked: () => {
+          void toggleAudio(id, length, {skipAutoAdvance, startAt, startRatio, restart});
+        }
+      });
+      return;
+    }
     const validLengths = audioLengthsFor(work);
     const resolvedLength = validLengths.includes(length) ? length : validLengths[0];
     const targetAudioLang = resolveAudioLang(ctx.state.lang);
@@ -460,7 +470,7 @@ export function createAudioController(ctx) {
       ctx.state.playing = null;
       if (ctx.state.autoPlayNext) {
         const mini = miniPlayerContext();
-        if (mini?.nextId) {
+        if (mini?.nextId && (!ctx.billing || ctx.billing.canPlayAudio(mini.nextId))) {
           stepMiniPlayer(1, {forcePlay: true});
           return;
         }
@@ -547,6 +557,16 @@ export function createAudioController(ctx) {
   }
 
   async function saveAudioButton(button, id, length) {
+    if (ctx.billing && !ctx.billing.canPlayAudio(id)) {
+      ctx.openPaywallModal?.({
+        reason: 'audio',
+        workId: id,
+        onUnlocked: () => {
+          void saveAudioButton(button, id, length);
+        }
+      });
+      return;
+    }
     button.disabled = true;
     button.textContent = tr('audio.saving');
     try {
@@ -564,6 +584,17 @@ export function createAudioController(ctx) {
     const selected = Array.isArray(selectedIds) ? new Set(selectedIds) : null;
     const targets = ctx.planWorks().filter(work => !selected || selected.has(work.id));
     if (!targets.length) return;
+    const lockedWork = ctx.billing ? targets.find(work => !ctx.billing.canPlayAudio(work.id)) : null;
+    if (lockedWork) {
+      ctx.openPaywallModal?.({
+        reason: 'audio',
+        workId: lockedWork.id,
+        onUnlocked: () => {
+          void downloadCurrentPlanAudio(selectedIds);
+        }
+      });
+      return;
+    }
     ctx.state.bulkDownload = {active: true, done: 0, total: targets.length};
     ctx.render();
     let success = 0;

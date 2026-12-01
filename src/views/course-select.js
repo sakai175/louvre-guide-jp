@@ -1,6 +1,7 @@
-import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, countPaceZones, isTimeCourseAllowed, timeCourseBounds} from '../my-plan.js';
+import {countPaceZones, timeCourseBounds} from '../my-plan.js';
+import {FREE_DEFAULT_MINUTES} from '../app/billing.js';
 import {SUPPORTED_LANGS, localizeRoute, t} from '../i18n.js';
-import {esc} from '../app/ui-helpers.js';
+import {esc, lockIconSvg, proLockPillMarkup} from '../app/ui-helpers.js';
 
 export function languageSelectView(ctx) {
   const lang = ctx.state.lang;
@@ -27,11 +28,14 @@ export function courseSelectView(ctx) {
     ? `<button class="text-back-btn" type="button" data-cancel-course>${esc(tr('course.backBtn'))}</button>`
     : `<button class="text-back-btn" type="button" data-back-language>← ${esc(tr('app.splashLangLabel'))}</button>`;
   const isThemeActive = state.hasChosenCourse && state.planMode === 'preset' && themeRoutes.some(r => r.id === state.routeId);
-  // 無料ユーザー（暫定の初期状態）は45分コース・作品数±1のみ許可。有料化後は state.planTier = 'paid' で全コース・全幅を解放する。
-  const planTier = state.planTier || DEFAULT_PLAN_TIER;
-  const isPaid = planTier === 'paid';
-  const selectedMinutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
-  const bounds = timeCourseBounds(selectedMinutes, maxRoutableCount, {planTier});
+  const billing = ctx.billing;
+  const isPaid = billing ? billing.isPaidUser() : Boolean(state.isPaidUser);
+  const canUseDuration = minutes => (billing ? billing.canUseDuration(minutes) : (isPaid || Number(minutes) === FREE_DEFAULT_MINUTES));
+  const canUseTheme = billing ? billing.canUseThemeCourse() : isPaid;
+  const canCreateMyPlan = billing ? billing.canCreateCustomPlan() : isPaid;
+  const selectedMinutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
+  const baseBounds = timeCourseBounds(selectedMinutes, maxRoutableCount);
+  const bounds = billing ? billing.resolveDurationBounds(selectedMinutes, baseBounds) : baseBounds;
   const selectedCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(state.draftCount || bounds.recommended)));
   const paceZones = countPaceZones(bounds);
   const zoneEndPct = key => {
@@ -49,11 +53,11 @@ export function courseSelectView(ctx) {
       <div class="step-head"><span class="step-num">STEP 1</span><strong>${esc(tr('course.step1Title'))}</strong></div>
       <div class="time-pick-grid">
         ${timeRoutes.map(item => {
-          const allowed = isTimeCourseAllowed(item.minutes, {planTier});
+          const allowed = canUseDuration(item.minutes);
           const isPicked = allowed && selectedMinutes === item.minutes;
-          return `<button class="time-pick-card ${isPicked ? 'active' : ''} ${allowed ? '' : 'is-locked'}" type="button" data-pick-minutes="${item.minutes}" aria-pressed="${isPicked}" ${allowed ? '' : 'disabled'}>
+          return `<button class="time-pick-card ${isPicked ? 'active' : ''} ${allowed ? '' : 'is-locked-dark'}" type="button" data-pick-minutes="${item.minutes}" data-locked-duration="${allowed ? '0' : '1'}" aria-pressed="${isPicked}">
             <strong>${item.minutes}<small>${esc(tr('course.minUnit'))}</small></strong>
-            ${allowed ? '' : `<span class="time-lock-badge">${esc(tr('course.paidOnlyBadge'))}</span>`}
+            ${allowed ? '' : `<span class="time-lock-badge pro-lock-pill is-dark is-compact" aria-label="${esc(tr('course.paidOnlyBadge'))}">${lockIconSvg()}<span>${esc(tr('course.paidOnlyBadge'))}</span></span>`}
           </button>`;
         }).join('')}
       </div>
@@ -86,27 +90,34 @@ export function courseSelectView(ctx) {
       </div>
     </section>
 
-    ${themeRoutes.length ? `<details class="theme-courses-disclosure" ${isThemeActive ? 'open' : ''}>
+    ${themeRoutes.length ? `<details class="theme-courses-disclosure" data-locked-disclosure="${canUseTheme ? '0' : '1'}" ${isThemeActive ? 'open' : ''}>
       <summary>
-        <span>${esc(tr('course.themeSummary', {count: themeRoutes.length}))}</span>
-        <small>${esc(tr('course.themeSub'))}</small>
+        <div class="theme-summary-copy">
+          <span class="theme-summary-title">${esc(tr('course.themeSummary', {count: themeRoutes.length}))}</span>
+          <small>${esc(tr('course.themeSub'))}</small>
+        </div>
+        ${canUseTheme ? '' : proLockPillMarkup(tr('course.paidOnlyBadge'), {tone: 'dark', compact: true})}
       </summary>
       <div class="theme-course-list">
         ${themeRoutes.map(item => {
           const isCurrent = state.hasChosenCourse && state.planMode === 'preset' && state.routeId === item.id;
-          return `<button class="theme-course-card ${isCurrent ? 'active' : ''}" type="button" data-course-id="${esc(item.id)}">
+          return `<button class="theme-course-card ${isCurrent ? 'active' : ''} ${canUseTheme ? '' : 'is-locked-feature'}" type="button" data-course-id="${esc(item.id)}">
             <div>
               <strong>${esc(item.label)}</strong>
               <small>${esc(item.subtitle)}</small>
             </div>
-            <span class="course-badge">${esc(tr('course.approxMin', {minutes: item.minutes}))}</span>
+            ${canUseTheme
+              ? `<span class="course-badge">${esc(tr('course.approxMin', {minutes: item.minutes}))}</span>`
+              : proLockPillMarkup(tr('course.paidOnlyBadge'), {tone: 'dark', compact: true})}
           </button>`;
         }).join('')}
       </div>
     </details>` : ''}
-    <button class="theme-course-card course-custom-card ${state.hasChosenCourse && state.planMode === 'myplan' ? 'active' : ''}" type="button" data-choose-myplan>
+    <button class="theme-course-card course-custom-card ${state.hasChosenCourse && state.planMode === 'myplan' ? 'active' : ''} ${canCreateMyPlan ? '' : 'is-locked-feature'}" type="button" data-choose-myplan>
       <strong>${esc(tr('routes.myplan.label'))}</strong>
-      ${state.myPlanIds.length ? `<small>${esc(tr('course.worksCount', {count: state.myPlanIds.length}))}</small>` : ''}
+      ${canCreateMyPlan
+        ? (state.myPlanIds.length ? `<small>${esc(tr('course.worksCount', {count: state.myPlanIds.length}))}</small>` : '')
+        : proLockPillMarkup(tr('course.paidOnlyBadge'), {tone: 'dark', compact: true})}
       <span class="arrow" aria-hidden="true">›</span>
     </button>
     ${state.sharedPlan?.ids?.length ? `<button class="theme-course-card course-custom-card ${state.planMode === 'shared' ? 'active' : ''}" type="button" data-choose-shared>
@@ -118,12 +129,15 @@ export function courseSelectView(ctx) {
 }
 
 export function wireCourseSelect(ctx) {
-  const {state, maxRoutableCount, planActions} = ctx;
-  const activePlanTier = () => state.planTier || DEFAULT_PLAN_TIER;
+  const {state, maxRoutableCount, planActions, billing} = ctx;
+  const canUseDuration = minutes => (billing ? billing.canUseDuration(minutes) : (Boolean(state.isPaidUser) || Number(minutes) === FREE_DEFAULT_MINUTES));
+  const resolveBounds = minutes => {
+    const base = timeCourseBounds(minutes, maxRoutableCount);
+    return billing ? billing.resolveDurationBounds(minutes, base) : base;
+  };
   const syncCountUI = rawValue => {
-    const planTier = activePlanTier();
-    const minutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
-    const bounds = timeCourseBounds(minutes, maxRoutableCount, {planTier});
+    const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
+    const bounds = resolveBounds(minutes);
     const parsed = Math.round(Number(rawValue));
     if (!Number.isFinite(parsed)) return;
     const clamped = Math.max(bounds.min, Math.min(bounds.max, parsed));
@@ -138,10 +152,20 @@ export function wireCourseSelect(ctx) {
 
   document.querySelectorAll('[data-pick-minutes]').forEach(btn => {
     btn.onclick = () => {
-      const planTier = activePlanTier();
       const m = Number(btn.dataset.pickMinutes);
-      if (!isTimeCourseAllowed(m, {planTier})) return;
-      const bounds = timeCourseBounds(m, maxRoutableCount, {planTier});
+      if (!canUseDuration(m)) {
+        ctx.openPaywallModal?.({
+          reason: 'duration',
+          onUnlocked: () => {
+            const bounds = timeCourseBounds(m, maxRoutableCount);
+            state.draftMinutes = bounds.minutes;
+            state.draftCount = bounds.recommended;
+            ctx.render();
+          }
+        });
+        return;
+      }
+      const bounds = resolveBounds(m);
       state.draftMinutes = bounds.minutes;
       state.draftCount = bounds.recommended;
       ctx.render();
@@ -162,8 +186,7 @@ export function wireCourseSelect(ctx) {
     event.target.value = String(state.draftCount);
   });
   document.querySelector('[data-start-timed-route]')?.addEventListener('click', () => {
-    const planTier = activePlanTier();
-    const minutes = isTimeCourseAllowed(state.draftMinutes, {planTier}) ? state.draftMinutes : FREE_PLAN_MINUTES;
+    const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
     planActions.chooseTimedCourse(minutes, state.draftCount, {goMap: true});
   });
   document.querySelectorAll('[data-course-id]').forEach(btn => {

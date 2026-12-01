@@ -1,7 +1,7 @@
 import {audioLengthsFor} from '../catalog.js';
 import {hasNativeAudio, localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, formatClock, priorityBadgeMarkup, thumbMarkup} from '../app/ui-helpers.js';
+import {creatorMeta, esc, formatAudioLengthLabel, formatClock, lockIconSvg, priorityBadgeMarkup, thumbMarkup} from '../app/ui-helpers.js';
 
 export function openWorkDetail(ctx, workId, roomWorkIds = null) {
   const work = ctx.byId[workId];
@@ -37,6 +37,8 @@ export function workDetailSheetMarkup(ctx) {
   const myPlanOrder = inMyPlan ? state.myPlanIds.indexOf(work.id) + 1 : 0;
   const isViewed = state.viewed.has(work.id);
   const isPlaying = state.playing === work.id;
+  const canPlay = !ctx.billing || ctx.billing.canPlayAudio(work.id);
+  const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const isLoaded = state.audio === player
     && state.player.workId === work.id
     && player.dataset?.audioLength === String(length);
@@ -88,7 +90,7 @@ export function workDetailSheetMarkup(ctx) {
       </div>
 
       <div class="detail-quick-actions">
-        <button type="button" class="action-pill action-pill-myplan ${inMyPlan ? 'active' : ''}" data-toggle-myplan="${esc(work.id)}" aria-pressed="${inMyPlan}">${esc(inMyPlan ? tr('detail.inMyPlanOrder', {order: myPlanOrder}) : tr('detail.addMyPlan'))}</button>
+        <button type="button" class="action-pill action-pill-myplan ${inMyPlan ? 'active' : ''} ${canCustomize ? '' : 'is-locked-feature'}" data-toggle-myplan="${esc(work.id)}" aria-pressed="${inMyPlan}">${canCustomize ? '' : lockIconSvg()}<span>${esc(inMyPlan ? tr('detail.inMyPlanOrder', {order: myPlanOrder}) : tr('detail.addMyPlan'))}</span></button>
         <button type="button" class="action-pill action-pill-done ${isViewed ? 'done' : ''}" data-toggle-viewed="${esc(work.id)}" aria-pressed="${isViewed}">${esc(isViewed ? tr('detail.viewed') : tr('detail.markViewed'))}</button>
         ${hasMap ? `<button type="button" class="action-pill" data-show-map="${esc(work.id)}">${esc(tr('detail.showOnMap'))}</button>` : ''}
       </div>
@@ -110,7 +112,7 @@ export function workDetailSheetMarkup(ctx) {
         </div>
         <div class="sheet-player-controls ${planIdx >= 0 ? 'has-plan-nav' : ''}">
           ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx - 1}" ${planIdx <= 0 ? 'disabled' : ''}>${esc(tr('detail.prevWork'))}</button>` : ''}
-          <button type="button" class="primary sheet-play-main" data-detail-play="${esc(work.id)}">${esc(playBtnLabel)}</button>
+          <button type="button" class="primary sheet-play-main ${canPlay ? '' : 'is-audio-locked'}" data-detail-play="${esc(work.id)}">${canPlay ? '' : lockIconSvg()}<span>${esc(playBtnLabel)}</span></button>
           ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx + 1}" ${planIdx >= plan.ids.length - 1 ? 'disabled' : ''}>${esc(tr('detail.nextWork'))}</button>` : ''}
         </div>
         ${state.audioError ? `<p class="audio-error" role="alert">${esc(state.audioError)}</p>` : ''}

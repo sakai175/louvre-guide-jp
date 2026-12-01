@@ -1,8 +1,9 @@
 import {navigationStateForSelection, navigationStateFromRoute} from '../navigation.js';
 import {advanceOnRouteAudio, destinationWorkId} from '../route-progress.js';
 import {correctLocation, findRoomCandidates} from '../location-support.js';
-import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, buildTimedRouteWorks, isTimeCourseAllowed, moveMyPlanItem, optimizeFloorGroupedWorks, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, removeMyPlanItem, timeCourseBounds, toggleMyPlan} from '../my-plan.js';
+import {buildTimedRouteWorks, moveMyPlanItem, optimizeFloorGroupedWorks, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, removeMyPlanItem, timeCourseBounds, toggleMyPlan} from '../my-plan.js';
 import {localizeRoute, localizeWork, t} from '../i18n.js';
+import {FREE_DEFAULT_MINUTES} from './billing.js';
 import {savePendingSharedPlan} from './plan-share.js';
 import {runWithRouteLoader} from './route-loader.js';
 
@@ -163,6 +164,22 @@ export function createPlanActions(ctx) {
       ? ctx.routes.find(item => item.id === routeIdOrMinutes)
       : ctx.routes.find(item => item.kind !== 'theme' && item.minutes === routeIdOrMinutes);
     const chosen = localizeRoute(target || ctx.routes[0], ctx.state.lang);
+    if (ctx.billing) {
+      if (chosen.kind === 'theme' && !ctx.billing.canUseThemeCourse()) {
+        ctx.openPaywallModal?.({
+          reason: 'theme',
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate})
+        });
+        return;
+      }
+      if (chosen.kind !== 'theme' && !ctx.billing.canUseDuration(chosen.minutes)) {
+        ctx.openPaywallModal?.({
+          reason: 'duration',
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate})
+        });
+        return;
+      }
+    }
     const apply = () => {
       ctx.clearProgressNotice();
       ctx.state.planMode = 'preset';
@@ -193,10 +210,10 @@ export function createPlanActions(ctx) {
   }
 
   function chooseTimedCourse(minutes, count, {goMap = true, animate = true} = {}) {
-    // 無料プラン（planTier === 'free'）では45分コース・基準値前後1作品（3〜5作品）に制限する
-    const planTier = ctx.state.planTier || DEFAULT_PLAN_TIER;
-    const effectiveMinutes = isTimeCourseAllowed(minutes, {planTier}) ? minutes : FREE_PLAN_MINUTES;
-    const bounds = timeCourseBounds(effectiveMinutes, ctx.maxRoutableCount, {planTier});
+    const billing = ctx.billing;
+    const effectiveMinutes = !billing || billing.canUseDuration(minutes) ? minutes : FREE_DEFAULT_MINUTES;
+    const baseBounds = timeCourseBounds(effectiveMinutes, ctx.maxRoutableCount);
+    const bounds = billing ? billing.resolveDurationBounds(effectiveMinutes, baseBounds) : baseBounds;
     const safeCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
     const built = buildTimedRouteWorks(ctx.works, ctx.navigationIndex, {
       minutes: bounds.minutes,
@@ -237,6 +254,13 @@ export function createPlanActions(ctx) {
   }
 
   function chooseMyPlan({goMap = false, animate = true} = {}) {
+    if (ctx.billing && !ctx.billing.canCreateCustomPlan()) {
+      ctx.openPaywallModal?.({
+        reason: 'myplan',
+        onUnlocked: () => chooseMyPlan({goMap, animate})
+      });
+      return;
+    }
     const alreadyMyPlan = ctx.state.planMode === 'myplan' && ctx.state.hasChosenCourse;
     const apply = () => {
       ctx.clearProgressNotice();
@@ -264,7 +288,14 @@ export function createPlanActions(ctx) {
     }, apply);
   }
 
+  function requireCustomizeEntitlement(onUnlocked) {
+    if (!ctx.billing || ctx.billing.canCustomizePlan()) return true;
+    ctx.openPaywallModal?.({reason: 'customize', onUnlocked});
+    return false;
+  }
+
   function handleOptimizeMyPlan() {
+    if (!requireCustomizeEntitlement(() => handleOptimizeMyPlan())) return;
     if (ctx.state.planMode !== 'myplan') return;
     const routableCount = ctx.routableIds().length;
     if (routableCount < 2) {
@@ -295,6 +326,7 @@ export function createPlanActions(ctx) {
   }
 
   function addWorksToActivePlan(workIds, {animate = true} = {}) {
+    if (!requireCustomizeEntitlement(() => addWorksToActivePlan(workIds, {animate}))) return false;
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
     const list = (Array.isArray(workIds) ? workIds : [workIds])
@@ -348,6 +380,7 @@ export function createPlanActions(ctx) {
   }
 
   function removeWorkFromActivePlan(workId) {
+    if (!requireCustomizeEntitlement(() => removeWorkFromActivePlan(workId))) return false;
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
     if (!plan.ids.includes(workId)) return false;
@@ -378,6 +411,7 @@ export function createPlanActions(ctx) {
   }
 
   function addOptionalWorksToActivePlan(workIds, {animate = true} = {}) {
+    if (!requireCustomizeEntitlement(() => addOptionalWorksToActivePlan(workIds, {animate}))) return false;
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
     const optionalIds = ctx.state.optionalWorkIds[plan.id] || [];
@@ -429,6 +463,7 @@ export function createPlanActions(ctx) {
   }
 
   function removeOptionalWorkFromActivePlan(workId) {
+    if (!requireCustomizeEntitlement(() => removeOptionalWorkFromActivePlan(workId))) return false;
     const plan = ctx.currentPlan();
     const optionalIds = ctx.state.optionalWorkIds[plan.id] || [];
     if (!optionalIds.includes(workId)) return false;
@@ -475,6 +510,7 @@ export function createPlanActions(ctx) {
   }
 
   function handleToggleMyPlan(workId) {
+    if (!requireCustomizeEntitlement(() => handleToggleMyPlan(workId))) return;
     const result = toggleMyPlan(ctx.state.myPlanIds, workId);
     ctx.state.myPlanIds = result.ids;
     if (result.added) {
@@ -501,6 +537,7 @@ export function createPlanActions(ctx) {
   }
 
   function handleMoveMyPlan(workId, delta) {
+    if (!requireCustomizeEntitlement(() => handleMoveMyPlan(workId, delta))) return;
     ctx.state.myPlanIds = moveMyPlanItem(ctx.state.myPlanIds, workId, delta);
     syncMyPlanNavigation({preserveCurrentDest: true});
     ctx.persistState();
@@ -508,6 +545,7 @@ export function createPlanActions(ctx) {
   }
 
   function handleRemoveMyPlan(workId) {
+    if (!requireCustomizeEntitlement(() => handleRemoveMyPlan(workId))) return;
     ctx.state.myPlanIds = removeMyPlanItem(ctx.state.myPlanIds, workId);
     autoOptimizeMyPlan();
     syncMyPlanNavigation();

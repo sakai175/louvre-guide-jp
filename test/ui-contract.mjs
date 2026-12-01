@@ -171,6 +171,17 @@ assert.doesNotMatch(baseCss + css + indexHtml, /fonts\.googleapis\.com|fonts\.gs
 assert.match(baseCss, /--font-sans:/, 'base CSS must define system sans-serif font stack variable');
 assert.match(baseCss, /--font-serif:/, 'base CSS must define system serif font stack variable');
 assert.match(main, /data-bulk-download/, 'offline bulk course download must be provided');
+assert.match(main, /createBillingService/, 'billing logic must be centralized in BillingService');
+assert.match(main, /data-uat-purchase/, 'UAT purchase trigger must exist on paywall');
+assert.match(main, /data-uat-reset/, 'persistent UAT reset button must exist');
+assert.match(css, /\.time-pick-card\.is-locked-dark/, 'locked duration buttons must have black-inverted styling');
+assert.match(css, /\.pro-lock-pill/, 'refined gallery Pro lock pill styles must exist');
+assert.match(main, /class="paywall-compare-table"/, 'paywall modal must display Free vs Paid comparison table');
+assert.match(css, /\.paywall-modal-cancel-btn\s*\{[^}]*border-radius:\s*14px/s, 'paywall modal close button must match rounded corner radius');
+assert.match(main, /function lockIconSvg/, 'locked controls must provide clean monochrome SVG lock icon helper');
+assert.match(main, /ui-lock-icon/, 'locked controls must use ui-lock-icon monochrome SVG class');
+assert.doesNotMatch(main, /🔒/, 'OS standard lock emoji must be completely removed from UI source');
+assert.match(css, /\.uat-debug-bar/, 'persistent UAT bar styles must exist');
 assert.match(main, /mediaSession/, 'Media Session API integration must be wired');
 assert.match(sw, /floor-map-geo\.js/, 'Service Worker must cache floor-map-geo.js for offline map support');
 for (const assetPath of splitPaths) {

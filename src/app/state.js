@@ -2,7 +2,8 @@ import {DEFAULT_DURATIONS} from '../app-config.js';
 import {buildNavigationView, navigationStateFromRoute} from '../navigation.js';
 import {validStoredProgress} from '../route-progress.js';
 import {audioLengthsFor} from '../catalog.js';
-import {DEFAULT_PLAN_TIER, FREE_PLAN_MINUTES, activePlanMeta, isTimeCourseAllowed, planStopEstimates, timeCourseBounds} from '../my-plan.js';
+import {activePlanMeta, planStopEstimates, timeCourseBounds} from '../my-plan.js';
+import {FREE_DEFAULT_MINUTES} from './billing.js';
 import {audioRelativePath, detectBrowserLang, normalizeLang, setLang} from '../i18n.js';
 
 export const STORAGE_KEY = 'louvre-guide-state-v3';
@@ -31,19 +32,16 @@ export function createAppStore({
   navigationIndex,
   persistedBoot,
   skipSplashImmediate,
-  appBase
+  appBase,
+  isPaidUser = false
 }) {
   const initialLang = setLang(persistedBoot?.lang ? normalizeLang(persistedBoot.lang) : detectBrowserLang());
   const maxRoutableCount = works.filter(w => w.locationPrecision === 'room' && navigationIndex.nodes.has(`work:${w.id}`)).length;
-  // 将来の課金機能実装前は暫定で全ユーザーへ無料プラン制限（DEFAULT_PLAN_TIER = 'free'）を適用する
-  const initialPlanTier = DEFAULT_PLAN_TIER;
   const persistedMinutes = routes.some(r => r.kind !== 'theme' && r.minutes === persistedBoot?.minutes)
     ? persistedBoot.minutes
-    : FREE_PLAN_MINUTES;
-  const initialMinutes = isTimeCourseAllowed(persistedMinutes, {planTier: initialPlanTier})
-    ? persistedMinutes
-    : FREE_PLAN_MINUTES;
-  const initialBounds = timeCourseBounds(initialMinutes, maxRoutableCount, {planTier: initialPlanTier});
+    : (isPaidUser ? 90 : FREE_DEFAULT_MINUTES);
+  const initialMinutes = isPaidUser ? persistedMinutes : FREE_DEFAULT_MINUTES;
+  const initialBounds = timeCourseBounds(initialMinutes, maxRoutableCount);
   const initialCustomTimedIds = Array.isArray(persistedBoot?.customTimedIds)
     ? persistedBoot.customTimedIds.filter(id => byId[id] && navigationIndex.nodes.has(`work:${id}`))
     : null;
@@ -69,6 +67,7 @@ export function createAppStore({
   const state = {
     lang: initialLang,
     hasChosenLang: Boolean(persistedBoot?.hasChosenLang),
+    hasSeenPaywall: Boolean(persistedBoot?.hasSeenPaywall),
     hasCompletedAuthGate: Boolean(persistedBoot?.hasCompletedAuthGate),
     hasSeenOnboarding: Boolean(persistedBoot?.hasSeenOnboarding),
     hasSeenPlanOnboarding: Boolean(persistedBoot?.hasSeenPlanOnboarding),
@@ -76,7 +75,8 @@ export function createAppStore({
     hasChosenCourse: Boolean(persistedBoot?.hasChosenCourse),
     tab: ['map', 'plan', 'audio', 'settings'].includes(persistedBoot?.tab) ? persistedBoot.tab : 'map',
     planMode: initialPlanMode,
-    planTier: initialPlanTier,
+    isPaidUser: Boolean(isPaidUser),
+    paywallModal: {open: false, reason: 'general', workId: null},
     routeId: routes.some(r => r.id === persistedBoot?.routeId)
       ? persistedBoot.routeId
       : (routes.find(r => r.kind !== 'theme' && r.minutes === initialMinutes)?.id ?? routes[0]?.id ?? 'preset-45'),
@@ -248,6 +248,7 @@ export function createAppStore({
         version: 3,
         lang: state.lang,
         hasChosenLang: state.hasChosenLang,
+        hasSeenPaywall: state.hasSeenPaywall,
         hasCompletedAuthGate: state.hasCompletedAuthGate,
         hasSeenOnboarding: state.hasSeenOnboarding,
         hasSeenPlanOnboarding: state.hasSeenPlanOnboarding,

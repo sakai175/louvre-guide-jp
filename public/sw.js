@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v112';
+const SHELL = 'louvre-shell-v115';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -27,6 +27,7 @@ const SHELL_ASSETS = [
   './src/my-plan.js',
   './src/main.js',
   './src/app/state.js',
+  './src/app/billing.js',
   './src/app/cloud-sync.js',
   './src/app/plan-share.js',
   './src/app/ui-helpers.js',
@@ -35,6 +36,7 @@ const SHELL_ASSETS = [
   './src/app/audio-controller.js',
   './src/app/plan-actions.js',
   './src/views/auth-gate.js',
+  './src/views/paywall.js',
   './src/views/course-select.js',
   './src/views/map-tab.js',
   './src/views/plan-tab.js',
