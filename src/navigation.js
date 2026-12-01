@@ -242,15 +242,15 @@ export function buildNavigationView(graphOrIndex, input, options = {}) {
     const floors = new Set([currentNode.floor]);
     passedSegments.forEach(segment => floors.add(segment.floor));
     passedTransitions.forEach(transition => { floors.add(transition.from.floor); floors.add(transition.to.floor); });
-    return {available:true, complete:true, currentNode, destinationNode:null, locationMethod:input?.lastConfirmedMethod, passedPath, passedSegments, passedTransitions, remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[...floors], nextAction:t('nav.routeComplete', null, lang), totalCost:0};
+    return {available:true, complete:true, currentNode, destinationNode:null, locationMethod:input?.lastConfirmedMethod, passedPath, passedSegments, passedTransitions, remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[...floors], activeRouteFloors:[], nextAction:t('nav.routeComplete', null, lang), totalCost:0};
   }
   if (!currentNode || !destinationNode) {
-    return {available:false, reason:t('nav.noNodes', null, lang), passedSegments:[], remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[]};
+    return {available:false, reason:t('nav.noNodes', null, lang), passedSegments:[], remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[], activeRouteFloors:[]};
   }
 
   const remainingPath = shortestPath(index, currentNodeId, destinationNodeId, options);
   if (!remainingPath) {
-    return {available:false, reason:t('nav.noPath', null, lang), currentNode, destinationNode, locationMethod:input?.lastConfirmedMethod, passedSegments, passedTransitions, remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[currentNode.floor]};
+    return {available:false, reason:t('nav.noPath', null, lang), currentNode, destinationNode, locationMethod:input?.lastConfirmedMethod, passedSegments, passedTransitions, remainingSegments:[], plannedSegments:[], transitions:[], plannedTransitions:[], routeFloors:[currentNode.floor], activeRouteFloors:[]};
   }
 
   const remainingSegments = floorSegments(index, remainingPath);
@@ -258,11 +258,12 @@ export function buildNavigationView(graphOrIndex, input, options = {}) {
   const futurePaths = plannedPaths(index, input?.routeWorkIds, destinationNode, options);
   const plannedSegments = futurePaths.flatMap(path => floorSegments(index, path));
   const plannedTransitions = futurePaths.flatMap(path => transitionSteps(index, path, lang));
-  const floors = new Set([currentNode.floor, destinationNode.floor]);
+  const activeFloors = new Set([currentNode.floor, destinationNode.floor]);
+  remainingSegments.forEach(segment => activeFloors.add(segment.floor));
+  transitions.forEach(transition => { activeFloors.add(transition.from.floor); activeFloors.add(transition.to.floor); });
+  const floors = new Set(activeFloors);
   passedSegments.forEach(segment => floors.add(segment.floor));
   passedTransitions.forEach(transition => { floors.add(transition.from.floor); floors.add(transition.to.floor); });
-  remainingSegments.forEach(segment => floors.add(segment.floor));
-  transitions.forEach(transition => { floors.add(transition.from.floor); floors.add(transition.to.floor); });
   plannedSegments.forEach(segment => floors.add(segment.floor));
   plannedTransitions.forEach(transition => { floors.add(transition.from.floor); floors.add(transition.to.floor); });
   return {
@@ -279,6 +280,7 @@ export function buildNavigationView(graphOrIndex, input, options = {}) {
     transitions,
     plannedTransitions,
     routeFloors:[...floors],
+    activeRouteFloors:[...activeFloors],
     nextAction:nextAction(index, remainingPath, destinationNode, lang),
     totalCost:remainingPath.totalCost
   };

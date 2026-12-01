@@ -64,10 +64,15 @@ export function audioRowsMarkup(ctx, items) {
       </div>
       <div class="audio-row-controls">
         ${lengthSelect}
-        <button type="button" class="myplan-toggle-btn ${inActivePlan ? 'active' : ''} ${canCustomize ? '' : 'is-locked-feature'}" data-catalog-add-work="${esc(work.id)}" aria-label="${esc(tr('plan.addWorkBtn'))}" aria-pressed="${inActivePlan}">
-          <span class="btn-icon-slot" aria-hidden="true">${canCustomize ? (inActivePlan ? '★' : '＋') : lockIconSvg()}</span>
-          <span>${esc(inActivePlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}</span>
-        </button>
+        ${!canCustomize && inActivePlan
+          ? `<span class="myplan-status-badge" role="status" aria-label="${esc(tr('catalog.inMyPlanShort'))}">
+              <span class="btn-icon-slot" aria-hidden="true">✓</span>
+              <span>${esc(tr('catalog.inMyPlanShort'))}</span>
+            </span>`
+          : `<button type="button" class="myplan-toggle-btn ${inActivePlan ? 'active' : ''} ${canCustomize ? '' : 'is-locked-feature'}" data-catalog-add-work="${esc(work.id)}" aria-label="${esc(inActivePlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}" aria-pressed="${inActivePlan}">
+              <span class="btn-icon-slot" aria-hidden="true">${canCustomize ? (inActivePlan ? '★' : '＋') : lockIconSvg()}</span>
+              <span>${esc(inActivePlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}</span>
+            </button>`}
         <button type="button" class="play-btn ${isPlaying ? 'active' : ''} ${canPlay ? '' : 'is-audio-locked'}" data-audio-play="${esc(work.id)}" aria-label="${esc(!canPlay ? tr('paywall.lockedAudioAria') : isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${!canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.playAria'))}</span>` : isPlaying ? '⏸' : '▶'}</button>
         <button type="button" class="save-btn ${canPlay || saved ? '' : 'is-audio-locked'}" data-audio-download="${esc(work.id)}" ${saved ? 'disabled' : ''}>${saved ? '✓' : !canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.saveBtn'))}</span>` : esc(tr('catalog.saveBtn'))}</button>
       </div>
@@ -280,14 +285,14 @@ export function catalogAddSheetMarkup(ctx) {
       <button type="button" class="plan-add-choice" data-catalog-add-mode="route" ${!mapped || inRoute ? 'disabled' : ''}>
         <div class="catalog-add-choice-head">
           <strong>${esc(tr('plan.addRouteChoice'))}</strong>
-          ${inRoute ? `<span class="status-pill done">${esc(tr('catalog.inMyPlanShort'))}</span>` : !mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
+          ${inRoute ? `<span class="status-pill done">${esc(tr('catalog.addedPill'))}</span>` : !mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
         </div>
         <span>${esc(tr('plan.addRouteDescription'))}</span>
       </button>
       <button type="button" class="plan-add-choice" data-catalog-add-mode="optional" ${inRoute || inOptional ? 'disabled' : ''}>
         <div class="catalog-add-choice-head">
           <strong>${esc(tr('plan.addOptionalChoice'))}</strong>
-          ${inOptional ? `<span class="status-pill optional">${esc(tr('catalog.inMyPlanShort'))}</span>` : ''}
+          ${inOptional ? `<span class="status-pill optional">${esc(tr('catalog.addedPill'))}</span>` : ''}
         </div>
         <span>${esc(tr('plan.addOptionalDescription'))}</span>
       </button>

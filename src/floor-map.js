@@ -71,13 +71,182 @@ function overlapArea(a, b) {
   return ox * oy;
 }
 
-function markerBoxAt(x, y, kind) {
+function markerBoxAt(x, y, kind, dir = 'up') {
   const k = PIN_SCALE;
-  if (kind === 'dest') return {x0: x - 11.5 * k, y0: y - 31.5 * k, x1: x + 11.5 * k, y1: y + 1 * k};
+  if (kind === 'dest') {
+    if (dir === 'down') return {x0: x - 11.5 * k, y0: y - 1 * k, x1: x + 11.5 * k, y1: y + 31.5 * k};
+    if (dir === 'right') return {x0: x - 1 * k, y0: y - 11.5 * k, x1: x + 31.5 * k, y1: y + 11.5 * k};
+    if (dir === 'left') return {x0: x - 31.5 * k, y0: y - 11.5 * k, x1: x + 1 * k, y1: y + 11.5 * k};
+    return {x0: x - 11.5 * k, y0: y - 31.5 * k, x1: x + 11.5 * k, y1: y + 1 * k};
+  }
   if (kind === 'route') return {x0: x - 9.5 * k, y0: y - 26.5 * k, x1: x + 9.5 * k, y1: y + 1 * k};
   if (kind === 'viewed') return {x0: x - 9.8 * k, y0: y - 16 * k, x1: x + 9.8 * k, y1: y + 4 * k};
   if (kind === 'cluster') return {x0: x - 16.5, y0: y - 12, x1: x + 16.5, y1: y + 12};
   return {x0: x - 5.2 * k, y0: y - 5.2 * k, x1: x + 5.2 * k, y1: y + 5.2 * k};
+}
+
+function parseRoomPolygon(room) {
+  if (!room) return null;
+  if (typeof room.points === 'string' && room.points.trim()) {
+    const pts = room.points.trim().split(/\s+/).map(pair => {
+      const [px, py] = pair.split(',').map(Number);
+      return Number.isFinite(px) && Number.isFinite(py) ? [px, py] : null;
+    }).filter(Boolean);
+    if (pts.length >= 3) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [px, py] of pts) {
+        if (px < x0) x0 = px;
+        if (px > x1) x1 = px;
+        if (py < y0) y0 = py;
+        if (py > y1) y1 = py;
+      }
+      return {pts, bounds: {x0, y0, x1, y1}};
+    }
+  }
+  if (typeof room.path === 'string' && room.path.trim()) {
+    const nums = room.path.match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+    const pts = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+    if (pts.length >= 3) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [px, py] of pts) {
+        if (px < x0) x0 = px;
+        if (px > x1) x1 = px;
+        if (py < y0) y0 = py;
+        if (py > y1) y1 = py;
+      }
+      return {pts: null, bounds: {x0, y0, x1, y1}};
+    }
+  }
+  return null;
+}
+
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function isInsideRoom(x, y, roomGeo, pad = 2) {
+  if (!roomGeo) return false;
+  const {bounds, pts} = roomGeo;
+  if (x < bounds.x0 + pad || x > bounds.x1 - pad || y < bounds.y0 + pad || y > bounds.y1 - pad) return false;
+  return pts ? pointInPolygon(x, y, pts) : true;
+}
+
+function resolveDestinationPinPos(ax, ay, room, labelBoxes, placedPinBoxes) {
+  const roomGeo = parseRoomPolygon(room);
+  const dirs = ['up', 'down', 'right', 'left'];
+
+  // 1) First try placing the pin tip DIRECTLY inside the target room polygon with all 4 pin orientations.
+  const inRoomAnchors = [[ax, ay]];
+  if (roomGeo) {
+    const {x0, y0, x1, y1} = roomGeo.bounds;
+    const inset = 2.2;
+    const clampX = v => Math.round(Math.min(Math.max(v, x0 + inset), x1 - inset) * 10) / 10;
+    const clampY = v => Math.round(Math.min(Math.max(v, y0 + inset), y1 - inset) * 10) / 10;
+    const probePoints = [
+      [ax, clampY(ay - 9)],
+      [ax, clampY(ay + 8.5)],
+      [ax, clampY(y0 + 2.5)],
+      [ax, clampY(y1 - 2.5)],
+      [clampX(ax + 12.5), ay],
+      [clampX(ax - 12.5), ay],
+      [clampX(x1 - 2.5), ay],
+      [clampX(x0 + 2.5), ay],
+      [clampX(ax + 10), clampY(ay - 8)],
+      [clampX(ax - 10), clampY(ay - 8)],
+      [clampX(ax + 10), clampY(ay + 8)],
+      [clampX(ax - 10), clampY(ay + 8)]
+    ];
+    for (const [px, py] of probePoints) {
+      if (isInsideRoom(px, py, roomGeo, 1.5)) inRoomAnchors.push([px, py]);
+    }
+  } else {
+    inRoomAnchors.push([ax, ay - 9], [ax, ay + 8.5], [ax + 9, ay], [ax - 9, ay]);
+  }
+
+  // Pick the cleanest in-room origin for a leader line (inside the target room, avoiding the room number text).
+  const bestLeaderOrigin = (tx, ty) => {
+    let bestPt = [ax, ay];
+    let bestScore = Infinity;
+    for (const [px, py] of inRoomAnchors) {
+      const dotBox = {x0: px - 3.5, y0: py - 3.5, x1: px + 3.5, y1: py + 3.5};
+      let pen = 0;
+      for (const lb of labelBoxes) {
+        if (boxesOverlap(dotBox, lb, 0.5)) pen += 500 + overlapArea(dotBox, lb) * 20;
+      }
+      const dist = Math.hypot(tx - px, ty - py);
+      const sc = pen + dist;
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestPt = [px, py];
+      }
+    }
+    return bestPt;
+  };
+
+  const evalCandidate = (cx, cy, dir, hasLeader) => {
+    const box = markerBoxAt(cx, cy, 'dest', dir);
+    let labelPen = 0;
+    for (const lb of labelBoxes) {
+      if (boxesOverlap(box, lb, 1.5)) labelPen += 1000 + overlapArea(box, lb) * 50;
+    }
+    let pinPen = 0;
+    for (const pb of placedPinBoxes) {
+      if (boxesOverlap(box, pb, 0.5)) pinPen += 120 + overlapArea(box, pb) * 8;
+    }
+    const edgePen = (box.x0 < 12 || box.x1 > BASE_VIEW.width - 12 || box.y0 < 12 || box.y1 > BASE_VIEW.height - 12) ? 600 : 0;
+    const dirOrderPen = dir === 'up' ? 0 : dir === 'down' ? 1.5 : 3;
+    const distPen = Math.hypot(cx - ax, cy - ay) * 0.7;
+    const leaderPen = hasLeader ? 40 : 0;
+    const [fromX, fromY] = hasLeader ? bestLeaderOrigin(cx, cy) : [cx, cy];
+    return {
+      x: cx,
+      y: cy,
+      dir,
+      box,
+      labelPen,
+      pinPen,
+      score: labelPen + pinPen + edgePen + dirOrderPen + distPen + leaderPen,
+      leader: hasLeader ? {fromX, fromY} : null
+    };
+  };
+
+  let bestDirect = null;
+  for (const [px, py] of inRoomAnchors) {
+    for (const dir of dirs) {
+      const cand = evalCandidate(px, py, dir, false);
+      if (!bestDirect || cand.score < bestDirect.score) bestDirect = cand;
+    }
+  }
+  if (bestDirect && bestDirect.labelPen === 0 && bestDirect.score < 500) {
+    return bestDirect;
+  }
+
+  // 2) Dense fallback: keep the exact red target anchor inside the room and connect a short leader line to a clear pin spot.
+  const outerOffsets = [
+    [0, -14], [0, 14], [18, 0], [-18, 0],
+    [16, -12], [-16, -12], [16, 12], [-16, 12],
+    [0, -22], [0, 22], [26, 0], [-26, 0],
+    [24, -14], [-24, -14], [24, 14], [-24, 14],
+    [0, -30], [0, 30], [34, 0], [-34, 0]
+  ];
+  let bestLeader = bestDirect;
+  for (const [dx, dy] of outerOffsets) {
+    const cx = Math.round((ax + dx * PIN_SCALE) * 10) / 10;
+    const cy = Math.round((ay + dy * PIN_SCALE) * 10) / 10;
+    for (const dir of dirs) {
+      const cand = evalCandidate(cx, cy, dir, true);
+      if (!bestLeader || cand.score < bestLeader.score) bestLeader = cand;
+    }
+  }
+  return bestLeader || {x: ax, y: ay, dir: 'up', box: markerBoxAt(ax, ay, 'dest', 'up'), leader: null};
 }
 
 function resolveNonOverlappingPinPos(ax, ay, kind, labelBoxes, placedPinBoxes) {
@@ -193,7 +362,7 @@ export function clusterSpiderMarkup(index) {
   return spiderBuilders[index]?.() ?? '';
 }
 
-function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet, labelBoxes = [], lang = getLang(), avoidBoxes = [], optionalWorkIds = null) {
+function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet, labelBoxes = [], lang = getLang(), avoidBoxes = [], optionalWorkIds = null, roomsByNumber = null) {
   const routeOrder = new Map();
   if (Array.isArray(routeWorkIds)) {
     routeWorkIds.forEach((id, idx) => routeOrder.set(id, idx + 1));
@@ -239,7 +408,7 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
   }
 
   // One room's pin (same look and rules as before, drawn PIN_SCALE times larger).
-  const pinOf = (item, x, y, yielding = false) => {
+  const pinOf = (item, x, y, yielding = false, {dir = 'up', leader = null} = {}) => {
     const {roomWorks, primary, destination, onRoute, isOptionalOnly, allViewed, orderLabel, kind} = item;
     const count = roomWorks.length;
     const idsAttr = roomWorks.map(work => work.id).join(',');
@@ -258,15 +427,34 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
     let badgeY = -20;
 
     if (destination) {
+      const geom = dir === 'down'
+        ? {
+            path: 'M0 0 C-7.5 8.5 -11 14.5 -11 20.5 A11 11 0 1 0 11 20.5 C11 14.5 7.5 8.5 0 0 Z',
+            cx: 0, cy: 20.5, tx: 0, ty: 23.5, hx: 0, hy: 14, bx: 11, by: 29
+          }
+        : dir === 'right'
+          ? {
+              path: 'M0 0 C8.5 -7.5 14.5 -11 20.5 -11 A11 11 0 1 1 20.5 11 C14.5 11 8.5 7.5 0 0 Z',
+              cx: 20.5, cy: 0, tx: 20.5, ty: 3, hx: 14, hy: 0, bx: 29, by: -11
+            }
+          : dir === 'left'
+            ? {
+                path: 'M0 0 C-8.5 -7.5 -14.5 -11 -20.5 -11 A11 11 0 1 0 -20.5 11 C-14.5 11 -8.5 7.5 0 0 Z',
+                cx: -20.5, cy: 0, tx: -20.5, ty: 3, hx: -14, hy: 0, bx: -29, by: -11
+              }
+            : {
+                path: 'M0 0 C-7.5 -8.5 -11 -14.5 -11 -20.5 A11 11 0 1 1 11 -20.5 C11 -14.5 7.5 -8.5 0 0 Z',
+                cx: 0, cy: -20.5, tx: 0, ty: -17.5, hx: 0, hy: -10, bx: 11, by: -29
+              };
       shapeMarkup = `
-        <circle class="destination-pulse" cx="0" cy="0" r="14"/>
-        <circle class="artwork-hit" cx="0" cy="-10" r="18"/>
-        <path class="artwork-pin pin-drop pin-dest" d="M0 0 C-7.5 -8.5 -11 -14.5 -11 -20.5 A11 11 0 1 1 11 -20.5 C11 -14.5 7.5 -8.5 0 0 Z"/>
-        <circle class="artwork-pin-core" cx="0" cy="-20.5" r="5.5"/>
-        <text class="pin-glyph pin-glyph-dest" x="0" y="-17.5" text-anchor="middle">${orderLabel ? orderLabel : '★'}</text>
+        ${leader ? '' : '<circle class="destination-pulse" cx="0" cy="0" r="10.5"/><circle class="dest-anchor-dot" cx="0" cy="0" r="2.6"/>'}
+        <circle class="artwork-hit" cx="${geom.hx}" cy="${geom.hy}" r="18"/>
+        <path class="artwork-pin pin-drop pin-dest" d="${geom.path}"/>
+        <circle class="artwork-pin-core" cx="${geom.cx}" cy="${geom.cy}" r="5.5"/>
+        <text class="pin-glyph pin-glyph-dest" x="${geom.tx}" y="${geom.ty}" text-anchor="middle">${orderLabel ? orderLabel : '★'}</text>
       `;
-      badgeX = 11;
-      badgeY = -29;
+      badgeX = geom.bx;
+      badgeY = geom.by;
     } else if (onRoute && allViewed) {
       shapeMarkup = `
         <circle class="artwork-hit" cx="0" cy="-6" r="16"/>
@@ -307,7 +495,14 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
       yielding ? 'is-route-yielding' : ''
     ].filter(Boolean).join(' ');
 
-    return `<g class="${stateClasses}" transform="translate(${x} ${y}) scale(${PIN_SCALE})" data-pin-kind="${kind}" data-pin-pos="${x},${y}" data-map-work="${escapeHtml(primary.id)}" data-room-works="${escapeHtml(idsAttr)}" tabindex="0" role="button" aria-label="${escapeHtml(ariaLabel)}">${shapeMarkup}${countBadge}</g>`;
+    const anchorX = leader ? leader.fromX : x;
+    const anchorY = leader ? leader.fromY : y;
+    const leaderMarkup = destination && leader
+      ? `<g class="dest-leader" aria-hidden="true"><line class="dest-leader-casing" x1="${anchorX}" y1="${anchorY}" x2="${x}" y2="${y}"/><line class="dest-leader-line" x1="${anchorX}" y1="${anchorY}" x2="${x}" y2="${y}"/><circle class="destination-pulse" cx="${anchorX}" cy="${anchorY}" r="11"/><circle class="dest-anchor-dot" cx="${anchorX}" cy="${anchorY}" r="3.4"/></g>`
+      : '';
+    const dirAttr = destination ? ` data-pin-dir="${dir}" data-pin-anchor="${anchorX},${anchorY}"` : '';
+
+    return `${leaderMarkup}<g class="${stateClasses}" transform="translate(${x} ${y}) scale(${PIN_SCALE})" data-pin-kind="${kind}" data-pin-pos="${x},${y}"${dirAttr} data-map-work="${escapeHtml(primary.id)}" data-room-works="${escapeHtml(idsAttr)}" tabindex="0" role="button" aria-label="${escapeHtml(ariaLabel)}">${shapeMarkup}${countBadge}</g>`;
   };
 
   const overlapsRoute = box => avoidBoxes.some(ab => boxesOverlap(box, ab, 1.5));
@@ -326,13 +521,17 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
       continue;
     }
     const item = group.items[0];
-    const pos = labelBoxes.length
-      ? resolveNonOverlappingPinPos(item.anchor.x, item.anchor.y, item.kind, labelBoxes, placedPinBoxes)
-      : {x: item.anchor.x, y: item.anchor.y, box: markerBoxAt(item.anchor.x, item.anchor.y, item.kind)};
+    const pos = item.destination
+      ? (labelBoxes.length
+          ? resolveDestinationPinPos(item.anchor.x, item.anchor.y, roomsByNumber?.get(item.roomNum) ?? null, labelBoxes, placedPinBoxes)
+          : {x: item.anchor.x, y: item.anchor.y, dir: 'up', leader: null, box: markerBoxAt(item.anchor.x, item.anchor.y, 'dest', 'up')})
+      : (labelBoxes.length
+          ? resolveNonOverlappingPinPos(item.anchor.x, item.anchor.y, item.kind, labelBoxes, placedPinBoxes)
+          : {x: item.anchor.x, y: item.anchor.y, box: markerBoxAt(item.anchor.x, item.anchor.y, item.kind)});
     placedPinBoxes.push(pos.box);
     const zOrder = item.destination ? 3 : item.onRoute ? 2 : 1;
     const yielding = !item.destination && overlapsRoute(pos.box);
-    placedMarkers.push({zOrder, markup: pinOf(item, pos.x, pos.y, yielding)});
+    placedMarkers.push({zOrder, markup: pinOf(item, pos.x, pos.y, yielding, {dir: pos.dir || 'up', leader: pos.leader || null})});
   }
   placedMarkers.sort((a, b) => a.zOrder - b.zOrder);
   for (const m of placedMarkers) parts.push(m.markup);
@@ -1057,8 +1256,12 @@ export function floorMapMarkup({
       .join('');
   }
 
+  const roomsByNumber = new Map();
+  for (const room of plan.rooms || []) {
+    if (room?.number) roomsByNumber.set(String(room.number), room);
+  }
   const routeLayer = routeLayerMarkup(floor, navigation, roomLabelBoxes, lang);
-  const artworks = artworkMarkup(plan.roomAnchors || {}, worksByRoom, selectedId, routeWorkIds, viewedSet, roomLabelBoxes, lang, routeLayer.avoidBoxes, optionalWorkIds);
+  const artworks = artworkMarkup(plan.roomAnchors || {}, worksByRoom, selectedId, routeWorkIds, viewedSet, roomLabelBoxes, lang, routeLayer.avoidBoxes, optionalWorkIds, roomsByNumber);
 
   const alerts = roomNotices.filter(notice => notice.floor === floor).map(notice => {
     const anchor = plan.roomAnchors?.[String(notice.room)];

@@ -117,6 +117,19 @@ export function mapTabView(ctx, hasMini) {
       ? String(nav.destinationNode.room).trim()
       : null);
   const currentFloorGeo = floorGeoData.floors[String(state.floor)];
+  const activeRouteFloors = (() => {
+    if (nav.complete || !nav.available) return [];
+    if (Array.isArray(nav.activeRouteFloors)) return nav.activeRouteFloors;
+    const set = new Set();
+    if (Number.isFinite(nav.currentNode?.floor)) set.add(nav.currentNode.floor);
+    if (Number.isFinite(nav.destinationNode?.floor)) set.add(nav.destinationNode.floor);
+    (nav.remainingSegments || []).forEach(seg => { if (Number.isFinite(seg?.floor)) set.add(seg.floor); });
+    (nav.transitions || []).forEach(trItem => {
+      if (Number.isFinite(trItem?.from?.floor)) set.add(trItem.from.floor);
+      if (Number.isFinite(trItem?.to?.floor)) set.add(trItem.to.floor);
+    });
+    return [...set];
+  })();
   const wcCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'wc').length;
   const cafeCount = (currentFloorGeo?.facilities || []).filter(item => item.type === 'cafe').length;
   const optionalRoutable = ctx.optionalRoutableIds ? ctx.optionalRoutableIds(plan) : [];
@@ -186,8 +199,8 @@ export function mapTabView(ctx, hasMini) {
 
     <div class="floor-tabs map-floor-tabs-below" role="tablist" aria-label="${esc(tr('map.floorTabsAria'))}">
       ${FLOORS.map(floor => {
-        const hasRoute = nav.routeFloors?.includes(floor);
         const isDestinationFloor = destinationFloor === floor;
+        const hasRoute = !isDestinationFloor && activeRouteFloors.includes(floor);
         const floorLabel = getFloorName(floor, lang);
         const ariaLabel = isDestinationFloor
           ? `${tr('map.floorHasNextAria', {floor: floorLabel})}${destRoom ? ` ${tr('location.room', {room: destRoom})}` : ''}`
@@ -195,7 +208,6 @@ export function mapTabView(ctx, hasMini) {
         return `<button type="button" data-floor="${floor}"${isDestinationFloor ? ' data-destination-floor="true"' : ''} class="${floor === state.floor ? 'active' : ''} ${hasRoute ? 'has-route' : ''} ${isDestinationFloor ? 'has-destination' : ''}" aria-pressed="${floor === state.floor}" aria-label="${esc(ariaLabel)}">
           ${isDestinationFloor ? `<em class="floor-next-badge">${esc(tr('map.nextWorkBadge'))}${destRoom ? `<span class="floor-next-room">${esc(tr('location.room', {room: destRoom}))}</span>` : ''}</em>` : ''}
           <span>${esc(floorLabel)}</span>
-          ${hasRoute && !isDestinationFloor ? '<i aria-hidden="true"></i>' : ''}
         </button>`;
       }).join('')}
     </div>

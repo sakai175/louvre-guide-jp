@@ -10,6 +10,40 @@ const navigationGraph = JSON.parse(await readFile(new URL('../src/navigation-gra
 const navigationIndex = indexNavigationGraph(navigationGraph);
 const layers = ['wings', 'rooms', 'corridors', 'connections', 'doors', 'facilities', 'artworks', 'labels', 'alerts', 'route'];
 
+function extractPins(svg) {
+  return [...svg.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.-]+),([0-9.-]+)"(?: data-pin-dir="([^"]+)")?(?: data-pin-anchor="([0-9.-]+),([0-9.-]+)")?/g)]
+    .map(m => {
+      const k = m[1];
+      const x = Number(m[2]);
+      const y = Number(m[3]);
+      const dir = m[4] || 'up';
+      const ax = m[5] != null ? Number(m[5]) : x;
+      const ay = m[6] != null ? Number(m[6]) : y;
+      if (k === 'dest') {
+        if (dir === 'down') return {k, dir, x, y, ax, ay, x0: x - 14.3, y0: y, x1: x + 14.3, y1: y + 40.3};
+        if (dir === 'right') return {k, dir, x, y, ax, ay, x0: x, y0: y - 14.3, x1: x + 40.3, y1: y + 14.3};
+        if (dir === 'left') return {k, dir, x, y, ax, ay, x0: x - 40.3, y0: y - 14.3, x1: x, y1: y + 14.3};
+        return {k, dir, x, y, ax, ay, x0: x - 14.3, y0: y - 40.3, x1: x + 14.3, y1: y};
+      }
+      if (k === 'route') return {k, dir, x, y, ax, ay, x0: x - 11.7, y0: y - 33.8, x1: x + 11.7, y1: y};
+      if (k === 'viewed') return {k, dir, x, y, ax, ay, x0: x - 12.35, y0: y - 20.15, x1: x + 12.35, y1: y + 4.55};
+      if (k === 'cluster') return {k, dir, x, y, ax, ay, x0: x - 16, y0: y - 11.5, x1: x + 16, y1: y + 11.5};
+      return {k, dir, x, y, ax, ay, x0: x - 6.5, y0: y - 6.5, x1: x + 6.5, y1: y + 6.5};
+    });
+}
+
+function roomBounds(room) {
+  const pts = room.points.trim().split(/\s+/).map(p => p.split(',').map(Number));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [rx, ry] of pts) {
+    if (rx < x0) x0 = rx;
+    if (rx > x1) x1 = rx;
+    if (ry < y0) y0 = ry;
+    if (ry > y1) y1 = ry;
+  }
+  return {x0, y0, x1, y1};
+}
+
 assert.ok(floorGeoData.footprintPolys.length > 50, 'shared palace footprint polygons must be built from GeoJSON');
 
 for (const floor of [2, 1, 0, -1, -2]) {
@@ -55,15 +89,7 @@ for (const floor of [2, 1, 0, -1, -2]) {
     const routedM1 = floorMapMarkup({floor: -1, floorLabel: '−1階', works, selectedId: 'marly', routeWorkIds: ['marly'], viewedIds: []});
     const labelsM1 = [...routedM1.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
       .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
-    const pinsM1 = [...routedM1.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.]+),([0-9.]+)"/g)]
-      .map(m => {
-        const k = m[1], x = Number(m[2]), y = Number(m[3]);
-        if (k === 'dest') return {k, x0: x - 14.3, y0: y - 40.3, x1: x + 14.3, y1: y};
-        if (k === 'route') return {k, x0: x - 11.7, y0: y - 33.8, x1: x + 11.7, y1: y};
-        if (k === 'viewed') return {k, x0: x - 12.35, y0: y - 20.15, x1: x + 12.35, y1: y + 4.55};
-        if (k === 'cluster') return {k, x0: x - 16, y0: y - 11.5, x1: x + 16, y1: y + 11.5};
-        return {k, x0: x - 6.5, y0: y - 6.5, x1: x + 6.5, y1: y + 6.5};
-      });
+    const pinsM1 = extractPins(routedM1);
     assert.ok(pinsM1.length > 0, 'floor -1 must render artwork pins');
     for (const p of pinsM1) {
       for (const l of labelsM1) {
@@ -93,15 +119,14 @@ for (const floor of [2, 1, 0, -1, -2]) {
     const routed0F = floorMapMarkup({floor: 0, floorLabel: '0階', works, selectedId: 'venus', routeWorkIds: ['venus', 'dying'], viewedIds: ['dying']});
     const labels0 = [...routed0F.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
       .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
-    const pins0 = [...routed0F.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.]+),([0-9.]+)"/g)]
-      .map(m => {
-        const k = m[1], x = Number(m[2]), y = Number(m[3]);
-        if (k === 'dest') return {k, x0: x - 14.3, y0: y - 40.3, x1: x + 14.3, y1: y};
-        if (k === 'route') return {k, x0: x - 11.7, y0: y - 33.8, x1: x + 11.7, y1: y};
-        if (k === 'viewed') return {k, x0: x - 12.35, y0: y - 20.15, x1: x + 12.35, y1: y + 4.55};
-        if (k === 'cluster') return {k, x0: x - 16, y0: y - 11.5, x1: x + 16, y1: y + 11.5};
-        return {k, x0: x - 6.5, y0: y - 6.5, x1: x + 6.5, y1: y + 6.5};
-      });
+    const pins0 = extractPins(routed0F);
+    const venusPin = pins0.find(p => p.k === 'dest');
+    const room345 = roomBounds(plan.rooms.find(r => String(r.number) === '345'));
+    assert.ok(venusPin, 'floor 0 must render destination pin for venus');
+    assert.ok(
+      venusPin.ax >= room345.x0 && venusPin.ax <= room345.x1 && venusPin.ay >= room345.y0 && venusPin.ay <= room345.y1,
+      `venus destination anchor (${venusPin.ax},${venusPin.ay}) must stay inside Room 345 (${room345.x0}..${room345.x1}, ${room345.y0}..${room345.y1})`
+    );
     assert.ok(pins0.length > 0, 'floor 0 must render artwork pins');
     for (const p of pins0) {
       for (const l of labels0) {
@@ -134,15 +159,7 @@ for (const floor of [2, 1, 0, -1, -2]) {
     const routed1F = floorMapMarkup({floor: 1, floorLabel: '1階', works, selectedId: 'mona', routeWorkIds: ['victory', 'mona', 'liberty', 'scribe'], viewedIds: ['victory']});
     const labels1 = [...routed1F.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
       .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
-    const pins1 = [...routed1F.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.]+),([0-9.]+)"/g)]
-      .map(m => {
-        const k = m[1], x = Number(m[2]), y = Number(m[3]);
-        if (k === 'dest') return {k, x0: x - 14.3, y0: y - 40.3, x1: x + 14.3, y1: y};
-        if (k === 'route') return {k, x0: x - 11.7, y0: y - 33.8, x1: x + 11.7, y1: y};
-        if (k === 'viewed') return {k, x0: x - 12.35, y0: y - 20.15, x1: x + 12.35, y1: y + 4.55};
-        if (k === 'cluster') return {k, x0: x - 16, y0: y - 11.5, x1: x + 16, y1: y + 11.5};
-        return {k, x0: x - 6.5, y0: y - 6.5, x1: x + 6.5, y1: y + 6.5};
-      });
+    const pins1 = extractPins(routed1F);
     assert.ok(pins1.length > 0, 'floor 1 must render artwork pins');
     for (const p of pins1) {
       for (const l of labels1) {
@@ -168,15 +185,7 @@ for (const floor of [2, 1, 0, -1, -2]) {
     const routed2F = floorMapMarkup({floor: 2, floorLabel: '2階', works, selectedId: 'lacemaker', routeWorkIds: ['lacemaker', 'money', 'cheat', 'bather'], viewedIds: ['money']});
     const labels = [...routed2F.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
       .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
-    const pins = [...routed2F.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.]+),([0-9.]+)"/g)]
-      .map(m => {
-        const k = m[1], x = Number(m[2]), y = Number(m[3]);
-        if (k === 'dest') return {k, x0: x - 14.3, y0: y - 40.3, x1: x + 14.3, y1: y};
-        if (k === 'route') return {k, x0: x - 11.7, y0: y - 33.8, x1: x + 11.7, y1: y};
-        if (k === 'viewed') return {k, x0: x - 12.35, y0: y - 20.15, x1: x + 12.35, y1: y + 4.55};
-        if (k === 'cluster') return {k, x0: x - 16, y0: y - 11.5, x1: x + 16, y1: y + 11.5};
-        return {k, x0: x - 6.5, y0: y - 6.5, x1: x + 6.5, y1: y + 6.5};
-      });
+    const pins = extractPins(routed2F);
     assert.ok(pins.length > 0, 'floor 2 must render artwork pins');
     for (const p of pins) {
       for (const l of labels) {
@@ -207,6 +216,33 @@ assert.match(firstFloor, /class="artwork-pin\b/, 'artwork markers must render');
 assert.match(firstFloor, /class="artwork-pin-core/, 'artwork markers need a high-contrast center');
 assert.match(firstFloor, /pin-dest/, 'destination pin should use teardrop destination style');
 assert.match(firstFloor, /room-node is-selected/, 'selected artwork room should use a non-colour outline state');
+
+// Every room-mapped work's destination anchor must stay strictly inside its target room and never overlap room numbers
+const checkedRooms = new Set();
+for (const work of works) {
+  const roomNum = work.room ? String(work.room) : '';
+  if (!roomNum || typeof work.floor !== 'number') continue;
+  const key = `${work.floor}:${roomNum}`;
+  if (checkedRooms.has(key)) continue;
+  const plan = floorGeoData.floors[String(work.floor)];
+  const room = plan?.rooms?.find(r => String(r.number) === roomNum);
+  if (!room) continue;
+  checkedRooms.add(key);
+  const svg = floorMapMarkup({floor: work.floor, floorLabel: `${work.floor}階`, works, selectedId: work.id, routeWorkIds: [work.id], viewedIds: []});
+  const destPin = extractPins(svg).find(p => p.k === 'dest');
+  assert.ok(destPin, `destination pin must render for ${work.id} (room ${roomNum})`);
+  const rb = roomBounds(room);
+  assert.ok(
+    destPin.ax >= rb.x0 - 0.5 && destPin.ax <= rb.x1 + 0.5 && destPin.ay >= rb.y0 - 0.5 && destPin.ay <= rb.y1 + 0.5,
+    `${work.id} (room ${roomNum}, floor ${work.floor}) destination anchor (${destPin.ax},${destPin.ay}) must stay inside room bounds`
+  );
+  const roomLabels = [...svg.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
+    .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
+  for (const l of roomLabels) {
+    const hit = !(destPin.x1 <= l.x0 || destPin.x0 >= l.x1 || destPin.y1 <= l.y0 || destPin.y0 >= l.y1);
+    assert.equal(hit, false, `${work.id} (room ${roomNum}, dir=${destPin.dir}) destination pin must not overlap room number ${l.num}`);
+  }
+}
 
 const viewedFloor = floorMapMarkup({floor:1, floorLabel:'1階', works, selectedId:'mona', routeWorkIds:['victory','mona','liberty'], viewedIds:['victory']});
 assert.match(viewedFloor, /pin-viewed/, 'viewed route stop must render green viewed pin');

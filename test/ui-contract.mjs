@@ -136,6 +136,8 @@ assert.doesNotMatch(mapTabSection, /floor-jump-banner|data-jump-floor/, 'floor j
 assert.match(mapTabSection, /has-destination/, 'floor tab must highlight the floor containing the next artwork');
 assert.match(mapTabSection, /class="floor-next-badge"/, 'floor tab must display a clear next-artwork badge on the destination floor');
 assert.match(css, /\.floor-tabs button\.has-destination/, 'destination floor tab highlight style must exist');
+assert.match(css, /\.floor-tabs button\.has-destination\s*\{[^}]*background:\s*var\(--color-surface\)/s, 'destination floor tab must keep standard button background without tinted fill');
+assert.match(css, /\.floor-tabs button\.has-route\s*\{[^}]*background:\s*var\(--color-surface\)/s, 'route floor tab must keep standard button background without tinted fill');
 assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{\s*\.floor-tabs button\s*\{[^}]*min-height:\s*66px/s, 'mobile floor tabs must be 1.5x taller (66px)');
 assert.match(css, /\.floor-next-badge/, 'destination floor badge style must exist');
 assert.match(main, /data-mini-prev/, 'Spotify-style player must provide ⏮ previous control');
@@ -157,6 +159,7 @@ assert.match(css, /\.audio-settings-sheet\s*\{[^}]*min-height:\s*86dvh/s, 'audio
 assert.match(css, /\.rate-tick\s*\{[^}]*calc\(var\(--tick-pos,\s*0\)\s*\*\s*\(100%\s*-\s*var\(--rate-thumb\)\)\s*\+\s*var\(--rate-thumb\)\s*\/\s*2\)/s, 'speed tick labels must align mathematically with the slider thumb center');
 const audioTabSrc = await readFile(new URL('../src/views/audio-tab.js', import.meta.url), 'utf8');
 assert.doesNotMatch(audioTabSrc, /audio-settings-trigger/, 'audio catalog header must not display the redundant audio settings button below the title');
+assert.match(audioTabSrc, /!canCustomize && inActivePlan[\s\S]*?myplan-status-badge/, 'free-plan included works in audio catalog must render a non-locked status badge instead of a contradictory lock+added button');
 assert.match(css, /\.audio-row-controls\s*\{[^}]*width:\s*100%/s, 'audio catalog row controls must fill the full card width without left whitespace');
 assert.match(css, /\.audio-row-controls\s+\.save-btn\s*\{[^}]*min-height:\s*54px/s, 'audio catalog row controls must be 1.5x taller (54px)');
 assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define light theme-color meta tag');
@@ -211,8 +214,10 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   const htmlFloor0Dest = mapTabView(baseCtx({
     available: true,
     complete: false,
+    currentNode: {id: 'entrance:pyramid:fm2', floor: -2, x: 480, y: 300, label: 'ピラミッド入口'},
     destinationNode: {id: 'work:venus', workId: 'venus', floor: 0, x: 795.7, y: 364.1, label: 'ミロのヴィーナス'},
-    routeFloors: [0, 1],
+    routeFloors: [-2, -1, 0, 1],
+    activeRouteFloors: [-2, -1, 0],
     transitions: [],
     passedSegments: [],
     remainingSegments: [],
@@ -221,6 +226,11 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.match(htmlFloor0Dest, /data-floor="0" data-destination-floor="true"[^>]*has-destination[^>]*>\s*<em class="floor-next-badge">次の作品<span class="floor-next-room">345室<\/span><\/em>/, 'floor 0 destination must show has-destination and 次の作品 badge with room number');
   const floorTabsHtml = htmlFloor0Dest.match(/<div class="floor-tabs[\s\S]*?<\/div>/)?.[0] || '';
   assert.doesNotMatch(floorTabsHtml, /<small>/, 'floor tabs must not display artwork count labels');
+  assert.doesNotMatch(floorTabsHtml, /<i\b/, 'floor tabs must not display blue corner dot indicators');
+  assert.match(floorTabsHtml, /data-floor="-2"[^>]*has-route/, 'start floor in active route segment must get blue border');
+  assert.match(floorTabsHtml, /data-floor="-1"[^>]*has-route/, 'intermediate floor in active route segment must get blue border');
+  assert.doesNotMatch(floorTabsHtml, /data-floor="1"[^>]*has-route/, 'future planned floor outside active route segment must NOT get blue border');
+  assert.doesNotMatch(floorTabsHtml, /data-floor="0"[^>]*has-route/, 'destination floor must keep red highlight without conflicting has-route class');
   assert.doesNotMatch(htmlFloor0Dest, /data-floor="1" data-destination-floor="true"/, 'non-destination floor must not be marked as destination');
   assert.match(htmlFloor0Dest, /data-map-step-route="-1"[^>]*>1個前のルートを表示する<\/button>/, 'map toolbar must provide the previous-route button');
   assert.match(htmlFloor0Dest, /data-map-step-route="1"[^>]*>次のルートに進む<\/button>/, 'map toolbar must provide the next-route button');

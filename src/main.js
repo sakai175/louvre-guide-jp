@@ -118,9 +118,9 @@ function applyTheme(mode) {
     themeMetas.forEach(meta => {
       if (normalized === 'system') {
         const media = meta.getAttribute('media') || '';
-        meta.setAttribute('content', media.includes('dark') ? '#12110f' : '#174943');
+        meta.setAttribute('content', media.includes('dark') ? '#0f1214' : '#174943');
       } else {
-        meta.setAttribute('content', resolved === 'dark' ? '#12110f' : '#174943');
+        meta.setAttribute('content', resolved === 'dark' ? '#0f1214' : '#174943');
       }
     });
   }
