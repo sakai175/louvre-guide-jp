@@ -19,6 +19,7 @@ async function loadSplitUiSources() {
     mapTabFile: await readFile(new URL('../src/views/map-tab.js', import.meta.url), 'utf8'),
     splitPaths: [
       './src/i18n.js',
+      './src/billing-config.js',
       './src/supabase-config.js',
       ...localeFiles.map(f => `./src/locales/${f}`),
       ...appFiles.map(f => `./src/app/${f}`),
@@ -148,6 +149,8 @@ assert.match(css, /\.sheet-player-controls\.has-plan-nav\s*\{[^}]*grid-template-
 assert.match(css, /\.sheet-grabber\s*\{[^}]*position:\s*absolute;[^}]*left:\s*50%/s, 'sheet drag handle bar must stay horizontally centered independently of close button');
 assert.match(main, /classList\.remove\('guide-layer-enter'\)/, 'sheet swipe dismiss must clear entrance animation before transforming');
 assert.match(main, /function transitionClassFor/, 'navigation renderer must select directional forward/back transition classes');
+assert.match(css, /\.arrival-toast\s*\{[^}]*top:\s*calc\(12px\s*\+\s*env\(safe-area-inset-top\)\)/s, 'toast notification must appear at the top respecting safe-area-inset-top');
+assert.match(main, /function wireNoticeToast/, 'toast notification must support swipe-up dismiss gesture');
 assert.match(css, /\.guide-tab-forward\s*\{[^}]*guide-tab-from-right/, 'horizontal tab transitions must animate directionally');
 assert.match(css, /\.guide-push-enter\s*\{[^}]*guide-slide-from-right/, 'push/pop screen transitions must animate directionally');
 assert.match(main, /data-seek/, 'Spotify-style player must provide interactive seek bar');
@@ -175,6 +178,8 @@ assert.match(baseCss, /--font-sans:/, 'base CSS must define system sans-serif fo
 assert.match(baseCss, /--font-serif:/, 'base CSS must define system serif font stack variable');
 assert.match(main, /data-bulk-download/, 'offline bulk course download must be provided');
 assert.match(main, /createBillingService/, 'billing logic must be centralized in BillingService');
+assert.match(main, /data-store-purchase/, 'multi-platform store purchase trigger must exist on paywall');
+assert.match(main, /data-restore-purchase/, 'App Store / Google Play required Restore Purchases trigger must exist');
 assert.match(main, /data-uat-purchase/, 'UAT purchase trigger must exist on paywall');
 assert.match(main, /data-uat-reset/, 'persistent UAT reset button must exist');
 assert.match(css, /\.time-pick-card\.is-locked-dark/, 'locked duration buttons must have black-inverted styling');

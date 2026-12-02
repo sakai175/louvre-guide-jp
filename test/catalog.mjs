@@ -13,6 +13,18 @@ assert.ok(rankedCount >= 199, 'almost all works should retain catalogRank');
 assert.equal(new Set(works.filter(work => work.catalogRank).map(work => work.catalogRank)).size, rankedCount);
 assert.ok(works.every(work => Boolean(work.author) && Boolean(work.year)), 'all 200 works must have author and year metadata');
 assert.equal(works.find(work => work.title === 'モナ・リザ').id, 'mona');
+const monaWork = works.find(work => work.id === 'mona');
+assert.equal(
+  monaWork.audioUrls?.ja,
+  'https://pub-1a08689c58af4e748238d558d67d4c8f.r2.dev/mona_lisa_ja.mp3',
+  'Mona Lisa Japanese audio must point to the Cloudflare R2 streaming URL'
+);
+assert.equal(
+  monaWork.background,
+  'レオナルド・ダ・ヴィンチが16年かけて制作した油彩画です。モデルはフィレンツェの商人妻リザ・ゲラルディーニとされています。最大の評価理由は、輪郭線を描かず厚さ数マイクロメートルの絵具を20〜30層重ねる「スフマート」技法です。筆跡を完全に消したこの明暗は人間の視覚構造を利用しており、口元を直視すると真顔に見え、目元へ視線をずらすと周辺視野によって口角の影が強調され、微笑んで見えます。さらに、体を斜めに向けつつ顔だけを正面に向けた構図で当時の肖像画の常識を覆したほか、左右で地平線の高さが異なる背景や遠くの山ほど青く霞ませる空気遠近法で奥行きを表現しています。1911年の盗難事件を経て世界的な知名度を得た作品です。ダ・ヴィンチが死の直前まで手元に置いて加筆し続けた特別な作品であり、その後フランス王フランソワ1世が購入し、ナポレオンが寝室に飾るなど、時代の権力者たちを魅了し続けました。',
+  'Mona Lisa Japanese commentary text must match the updated copy'
+);
+assert.equal(monaWork.look, '', 'Mona Lisa Japanese look field must be empty so only the updated commentary renders');
 assert.equal(works.find(work => work.title === 'ナポレオン一世の戴冠式').locationPrecision, 'room');
 assert.equal(works.find(work => work.title === 'ナポレオン一世の戴冠式').room, '702');
 assert.ok(works.filter(work => work.locationPrecision === 'room').length >= 155, 'official Louvre DB verification should resolve at least 155 room-verified works');

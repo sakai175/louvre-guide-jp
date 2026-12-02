@@ -4,7 +4,7 @@ import {indexNavigationGraph, navigationStateFromRoute} from './navigation.js';
 import {timeCourseBounds} from './my-plan.js';
 import {BILLING_STORAGE_KEY, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
 import {createAppStore, readPersistedState, SESSION_PROGRESS_KEY, STORAGE_KEY} from './app/state.js';
-import {bottomTabsMarkup, createNoticeController, esc, noticeMarkup} from './app/ui-helpers.js';
+import {bottomTabsMarkup, createNoticeController, esc, noticeMarkup, wireNoticeToast} from './app/ui-helpers.js';
 import {createAudioController} from './app/audio-controller.js';
 import {createPlanActions} from './app/plan-actions.js';
 import {createAuthSyncController} from './app/cloud-sync.js';
@@ -205,7 +205,17 @@ for (const work of works) {
 }
 
 const navigationIndex = indexNavigationGraph(navigationGraph);
-const billing = createBillingService();
+let storeReady = false;
+const billing = createBillingService({
+  onChange: status => {
+    if (!storeReady) return;
+    if (store.state.isPaidUser !== Boolean(status?.isPaidUser)) {
+      store.state.isPaidUser = Boolean(status?.isPaidUser);
+      store.persistState();
+      render({skipTransition: true});
+    }
+  }
+});
 
 const store = createAppStore({
   works,
@@ -218,6 +228,7 @@ const store = createAppStore({
   appBase,
   isPaidUser: billing.isPaidUser()
 });
+storeReady = true;
 
 // 無料版の45分コースに組み込まれている作品（3〜5作品）の音声ガイドをすべて許可する
 billing.setFreePlanWorkIdsProvider(() => {
@@ -245,16 +256,21 @@ function closePaywallModal({skipTransition = false} = {}) {
   render({skipTransition, overlayOnly: store.state.appPhase === 'main'});
 }
 
-async function completeUatPurchase({fromPhase = null} = {}) {
-  const result = await billing.purchaseOneTimePass({mode: 'uat'});
-  if (!result?.ok) return false;
+function selectBillingPlan(planId, {overlayOnly = false} = {}) {
+  if (!['day1', 'day3', 'annual'].includes(planId)) return;
+  if (store.state.selectedBillingPlanId === planId) return;
+  store.state.selectedBillingPlanId = planId;
+  render({skipTransition: true, overlayOnly: overlayOnly && store.state.appPhase === 'main'});
+}
+
+function finalizePaidUnlock({fromPhase = null, noticeKey = 'paywall.unlockedNotice'} = {}) {
   store.state.isPaidUser = true;
   store.state.hasSeenPaywall = true;
   store.state.paywallModal = {open: false, reason: 'general', workId: null};
   const nextAction = pendingPaywallAction;
   pendingPaywallAction = null;
   store.persistState();
-  notices.setNotice(t('paywall.unlockedNotice', null, store.state.lang), false, 4200);
+  notices.setNotice(t(noticeKey, null, store.state.lang), false, 4200);
   if (fromPhase === 'paywall') {
     store.state.courseEntry = 'language';
     store.state.appPhase = resolvePostPaywallPhase();
@@ -269,12 +285,66 @@ async function completeUatPurchase({fromPhase = null} = {}) {
   return true;
 }
 
-function resetUatBilling() {
+async function completeStorePurchase({fromPhase = null, planId = null} = {}) {
+  const user = store.state.auth?.user || null;
+  const resolvedPlanId = planId || store.state.selectedBillingPlanId || 'day3';
+  const result = await billing.purchasePass({
+    mode: 'store',
+    planId: resolvedPlanId,
+    appUserId: user?.id || null,
+    customerEmail: user?.email || null
+  });
+  if (result?.ok) {
+    return finalizePaidUnlock({fromPhase, noticeKey: 'paywall.storeUnlockedNotice'});
+  }
+  if (result?.cancelled) {
+    notices.setNotice(t('paywall.purchaseCancelledNotice', null, store.state.lang), false, 3200);
+    render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+    return false;
+  }
+  if (result?.notConfigured) {
+    notices.setNotice(t('paywall.storeNotConfiguredNotice', null, store.state.lang), true, 5200);
+    render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+    return false;
+  }
+  notices.setNotice(t('paywall.purchaseFailedNotice', null, store.state.lang), true, 4600);
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+  return false;
+}
+
+async function restoreStorePurchases({fromPhase = null} = {}) {
+  const user = store.state.auth?.user || null;
+  const result = await billing.restorePurchases({appUserId: user?.id || null});
+  if (result?.ok && result?.restored) {
+    return finalizePaidUnlock({fromPhase, noticeKey: 'paywall.restoreSuccessNotice'});
+  }
+  if (result?.notConfigured) {
+    notices.setNotice(t('paywall.storeNotConfiguredNotice', null, store.state.lang), true, 5200);
+    render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+    return false;
+  }
+  const key = result?.reason === 'no_entitlement'
+    ? 'paywall.restoreEmptyNotice'
+    : 'paywall.restoreFailedNotice';
+  notices.setNotice(t(key, null, store.state.lang), key === 'paywall.restoreFailedNotice', 4200);
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+  return false;
+}
+
+async function completeUatPurchase({fromPhase = null, planId = null} = {}) {
+  const resolvedPlanId = planId || store.state.selectedBillingPlanId || 'day3';
+  store.state.selectedBillingPlanId = resolvedPlanId;
+  const result = await billing.purchasePass({mode: 'uat', planId: resolvedPlanId});
+  if (!result?.ok) return false;
+  return finalizePaidUnlock({fromPhase, noticeKey: 'paywall.unlockedNotice'});
+}
+
+function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
   pendingPaywallAction = null;
   billing.resetToFree();
   const {state} = store;
   state.isPaidUser = false;
-  state.hasSeenPaywall = false;
+  if (resetSeenPaywall) state.hasSeenPaywall = false;
   state.paywallModal = {open: false, reason: 'general', workId: null};
   state.planAddOpen = false;
   state.planAddMode = null;
@@ -314,9 +384,18 @@ function resetUatBilling() {
     ctx.audio?.closeMiniPlayer?.();
   }
 
-  store.persistState();
-  notices.setNotice(t('uat.resetNotice', null, state.lang), false, 3600);
+  store.persistState({skipSync: true});
+}
+
+function resetUatBilling() {
+  revertToLockedFreeState({resetSeenPaywall: true});
+  notices.setNotice(t('uat.resetNotice', null, store.state.lang), false, 3600);
   render();
+}
+
+function handleDeviceSessionEvicted() {
+  ctx.audio?.closeMiniPlayer?.();
+  revertToLockedFreeState({resetSeenPaywall: false});
 }
 
 const ctx = {
@@ -336,8 +415,12 @@ const ctx = {
   billing,
   openPaywallModal,
   closePaywallModal,
+  selectBillingPlan,
+  completeStorePurchase,
+  restoreStorePurchases,
   completeUatPurchase,
   resetUatBilling,
+  handleDeviceSessionEvicted,
   resolvePostPaywallPhase,
   ...store,
   ...notices,
@@ -359,6 +442,34 @@ const ctx = {
 ctx.audio = createAudioController(ctx);
 ctx.planActions = createPlanActions(ctx);
 ctx.cloudSync = createAuthSyncController(ctx);
+
+// 起動時にバックグラウンドで RevenueCat（iOS / Android / Web）の3プラン現地通貨価格と既存購入状態を同期する
+billing.initialize({appUserId: store.state.auth?.user?.id || null}).then(initResult => {
+  if (initResult?.ok) {
+    store.state.isPaidUser = billing.isPaidUser();
+    render({skipTransition: true});
+  }
+}).catch(() => {});
+
+// 1アカウント1端末ルール：フォアグラウンド復帰時にサーバー側のアクティブ端末IDを照合する
+const verifyDeviceOnForeground = () => {
+  if (!store.state.auth?.user) return;
+  ctx.cloudSync?.verifyActiveDevice?.({trigger: 'foreground'}).catch(() => {});
+};
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') verifyDeviceOnForeground();
+  });
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', verifyDeviceOnForeground);
+  const capAppPlugin = window.Capacitor?.Plugins?.App;
+  if (typeof capAppPlugin?.addListener === 'function') {
+    capAppPlugin.addListener('appStateChange', ({isActive}) => {
+      if (isActive) verifyDeviceOnForeground();
+    });
+  }
+}
 applyTheme(ctx.state.themeMode);
 window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
   if (ctx.state.themeMode === 'system') applyTheme('system');
@@ -534,6 +645,7 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-undo-arrival]').forEach(btn => {
     btn.onclick = planActions.undoArrival;
   });
+  wireNoticeToast(ctx, root);
 
   root.querySelectorAll('[data-notice-action="open-myplan"], [data-open-myplan-tab]').forEach(btn => {
     btn.onclick = () => {
@@ -763,6 +875,7 @@ function renderContent() {
       window.scrollTo({top: 0});
     });
     wireUatBar(ctx);
+    wireNoticeToast(ctx);
     return;
   }
   if (state.appPhase === 'paywall') {
@@ -770,6 +883,7 @@ function renderContent() {
     wirePaywallView(ctx);
     wireLangButtons();
     wireUatBar(ctx);
+    wireNoticeToast(ctx);
     return;
   }
   if (state.appPhase === 'auth_gate') {
@@ -777,6 +891,7 @@ function renderContent() {
     wireAuthGate(ctx);
     wireLangButtons();
     wireUatBar(ctx);
+    wireNoticeToast(ctx);
     return;
   }
   if (state.appPhase === 'select_time') {
@@ -786,6 +901,7 @@ function renderContent() {
     wireSharedPlanUI(ctx);
     wireLangButtons();
     wireUatBar(ctx);
+    wireNoticeToast(ctx);
     return;
   }
 

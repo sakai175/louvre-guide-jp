@@ -2391,31 +2391,43 @@
 .work-sheet.large-text .detail-text-section p { font-size: 16.5px; line-height: 1.95; }
 .work-detail-body .source { margin: 18px 0 0; font-size: 11px; color: var(--color-muted); }
 
-/* ==================== TOAST ==================== */
+/* ==================== TOAST (画面上部スライドイン＆上スワイプ収納) ==================== */
 .arrival-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(74px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 60;
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 80;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(420px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   padding: 11px 14px;
   border: 1.5px solid var(--color-primary);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--color-surface);
   color: var(--color-ink);
-  box-shadow: 0 8px 26px rgb(0 0 0 / 16%);
-  font-size: 12px;
-  line-height: 1.5;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 18%);
+  font-size: 12.5px;
+  line-height: 1.48;
+  touch-action: pan-x;
+  user-select: none;
+  cursor: grab;
+  will-change: transform, opacity;
 }
-.arrival-toast.with-mini-player {
-  bottom: calc(154px + env(safe-area-inset-bottom));
+.arrival-toast.is-dragging {
+  animation: none;
+  transition: none;
+  cursor: grabbing;
+}
+.arrival-toast.is-settling,
+.arrival-toast.is-dismissing {
+  animation: none;
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .18s ease;
 }
 .arrival-toast span { flex: 1; }
-.arrival-toast button { flex: none; min-height: 34px; border: 0; border-radius: 8px; background: var(--color-primary); color: #fff; padding: 6px 11px; font-size: 11px; font-weight: 700; }
+.arrival-toast button { flex: none; min-height: 34px; border: 0; border-radius: 8px; background: var(--color-primary); color: #fff; padding: 6px 11px; font-size: 11px; font-weight: 700; cursor: pointer; }
 
 .error-screen { padding: 48px 20px; text-align: center; }
 .error-screen button { min-height: 44px; padding: 10px 20px; border: 0; border-radius: 10px; font-weight: 700; }
@@ -3787,12 +3799,6 @@ button:not(:disabled):active {
 .myplan-dock.with-mini-player {
   bottom: calc(144px + env(safe-area-inset-bottom));
 }
-.arrival-toast.with-myplan-dock {
-  bottom: calc(140px + env(safe-area-inset-bottom));
-}
-.arrival-toast.with-mini-player.with-myplan-dock {
-  bottom: calc(216px + env(safe-area-inset-bottom));
-}
 .myplan-dock-copy { min-width: 0; }
 .myplan-dock-copy strong {
   display: block;
@@ -4480,12 +4486,12 @@ button:not(:disabled):active {
 }
 .paywall-compare-table th.col-free,
 .paywall-compare-table td.col-free {
-  width: 84px;
+  width: 90px;
   text-align: center;
 }
 .paywall-compare-table th.col-paid,
 .paywall-compare-table td.col-paid {
-  width: 92px;
+  width: 118px;
   text-align: center;
   border-left: 1px solid rgb(23 73 67 / 12%);
 }
@@ -4534,10 +4540,11 @@ button:not(:disabled):active {
 .compare-sub {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.32;
   color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 .paywall-compare-table td.col-paid .compare-sub {
   color: var(--color-primary-dark);
@@ -4594,11 +4601,11 @@ button:not(:disabled):active {
   }
   .paywall-compare-table th.col-free,
   .paywall-compare-table td.col-free {
-    width: 136px;
+    width: 158px;
   }
   .paywall-compare-table th.col-paid,
   .paywall-compare-table td.col-paid {
-    width: 152px;
+    width: 224px;
   }
   .paywall-compare-table tbody th.col-feature {
     padding: 13px 16px;
@@ -5074,6 +5081,213 @@ button:not(:disabled):active {
 .uat-reset-btn:hover {
   background: var(--color-destination-soft);
 }
+.uat-unlock-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.uat-unlock-btn:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* 課金画面：3段階パス選択グリッド＋購入復元＆開発者テストUI */
+.paywall-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.paywall-plan-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  padding: 14px 8px 11px;
+  border-radius: 14px;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: center;
+  cursor: pointer;
+}
+.paywall-plan-grid.is-compact .paywall-plan-card {
+  padding: 12px 6px 9px;
+}
+.paywall-plan-card.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+.paywall-plan-rec {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.paywall-plan-name {
+  font-size: clamp(12px, 3.2vw, 14px);
+  font-weight: 800;
+  color: var(--color-ink);
+}
+.paywall-plan-duration {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.paywall-plan-price {
+  margin-top: 2px;
+  font-size: clamp(15px, 4vw, 18px);
+  font-weight: 800;
+  color: var(--color-primary-dark);
+  letter-spacing: -.01em;
+}
+.paywall-plan-note {
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--color-muted);
+}
+.paywall-price-footnote {
+  margin: -4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--color-muted);
+}
+.paywall-dev-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.paywall-dev-plan-chips .chip {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.paywall-sub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+}
+.paywall-modal-utility-row {
+  display: flex;
+  justify-content: center;
+}
+.paywall-restore-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-primary-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.paywall-restore-btn:hover {
+  background: var(--color-primary-soft);
+  text-decoration: none;
+}
+.paywall-dev-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-warm-strong);
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 6px;
+}
+.paywall-dev-box.is-compact {
+  margin-top: 2px;
+  padding: 8px 10px;
+}
+.paywall-dev-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--color-muted);
+  text-transform: uppercase;
+}
+.paywall-dev-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.paywall-dev-btn small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .paywall-plan-card {
+    background: #171c20;
+    border-color: #2d3740;
+  }
+  :root:not([data-theme="light"]) .paywall-plan-card.is-selected {
+    background: rgb(43 138 126 / 18%);
+    border-color: #4aa89b;
+    box-shadow: 0 0 0 1px #4aa89b;
+  }
+  :root:not([data-theme="light"]) .paywall-plan-price {
+    color: #8ee0d4;
+  }
+  :root:not([data-theme="light"]) .paywall-restore-btn {
+    color: #8ee0d4;
+  }
+  :root:not([data-theme="light"]) .paywall-dev-box {
+    border-color: #36434d;
+    background: #14191d;
+  }
+  :root:not([data-theme="light"]) .uat-unlock-btn {
+    color: #9be4d9;
+  }
+}
+:root[data-theme="dark"] .paywall-plan-card {
+  background: #171c20;
+  border-color: #2d3740;
+}
+:root[data-theme="dark"] .paywall-plan-card.is-selected {
+  background: rgb(43 138 126 / 18%);
+  border-color: #4aa89b;
+  box-shadow: 0 0 0 1px #4aa89b;
+}
+:root[data-theme="dark"] .paywall-plan-price {
+  color: #8ee0d4;
+}
+:root[data-theme="dark"] .paywall-restore-btn {
+  color: #8ee0d4;
+}
+:root[data-theme="dark"] .paywall-dev-box {
+  border-color: #36434d;
+  background: #14191d;
+}
+:root[data-theme="dark"] .uat-unlock-btn {
+  color: #9be4d9;
+}
 
 /* ==================== LIGHTWEIGHT MICRO-TRANSITIONS ==================== */
 button:not(:disabled) {
@@ -5083,12 +5297,12 @@ button:not(:disabled):active {
   transform: scale(.98);
 }
 @keyframes motion-toast-fade {
-  from { opacity: 0; transform: translate3d(-50%, 6px, 0); }
+  from { opacity: 0; transform: translate3d(-50%, calc(-100% - 16px), 0); }
   to { opacity: 1; transform: translate3d(-50%, 0, 0); }
 }
 .arrival-toast,
 .notice-banner {
-  animation: motion-toast-fade .18s ease-out both;
+  animation: motion-toast-fade .22s cubic-bezier(.22, 1, .36, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .arrival-toast,

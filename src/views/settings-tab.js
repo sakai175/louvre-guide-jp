@@ -55,11 +55,44 @@ export function settingsTabView(ctx, hasMini) {
             </div>`}
     </section>`;
 
+  const isPaid = ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser);
+  const activePlanId = ctx.billing?.getActivePlanId?.() || null;
+  const activePlanName = activePlanId === 'day1'
+    ? tr('paywall.plan1DayTitle')
+    : activePlanId === 'annual'
+      ? tr('paywall.planAnnualTitle')
+      : activePlanId === 'day3'
+        ? tr('paywall.plan3DayTitle')
+        : '';
+  const billingPlatform = ctx.billing ? ctx.billing.getPlatform() : 'web';
+  const billingPlatformLabel = billingPlatform === 'ios'
+    ? tr('settings.billingPlatformIos')
+    : billingPlatform === 'android'
+      ? tr('settings.billingPlatformAndroid')
+      : tr('settings.billingPlatformWeb');
+  const paidTitle = activePlanName
+    ? `${tr('settings.billingPaidStatus')} · ${activePlanName}`
+    : tr('settings.billingPaidStatus');
+  const billingCard = `<section class="settings-card billing-status-card" aria-label="${esc(tr('settings.billingSectionTitle'))}">
+      <h2>${esc(tr('settings.billingSectionTitle'))}</h2>
+      <div class="setting-row">
+        <div>
+          <strong>${esc(isPaid ? paidTitle : tr('settings.billingFreeStatus'))}</strong>
+          <small>${esc(isPaid ? tr('settings.billingPaidSub', {platform: billingPlatformLabel}) : tr('settings.billingFreeSub', {platform: billingPlatformLabel}))}</small>
+        </div>
+        <div class="setting-actions">
+          ${!isPaid ? `<button type="button" class="primary compact-btn" data-open-paywall-settings>${esc(tr('settings.billingUpgradeBtn'))}</button>` : ''}
+          <button type="button" class="secondary compact-btn" data-restore-purchase>${esc(tr('paywall.restoreBtn'))}</button>
+        </div>
+      </div>
+    </section>`;
+
   return `<main class="tab-screen other-page ${hasMini ? 'has-mini-player' : ''}">
     <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
     <h1>${esc(tr('settings.title'))}</h1>
     <p class="information-lead">${esc(tr('settings.lead'))}</p>
 
+    ${billingCard}
     ${accountCard}
 
     <section class="settings-card">
@@ -189,6 +222,18 @@ export function settingsTabView(ctx, hasMini) {
 
 export function wireSettingsTab(ctx) {
   const {state, navigationIndex, audio, cloudSync} = ctx;
+
+  document.querySelector('[data-open-paywall-settings]')?.addEventListener('click', () => {
+    ctx.openPaywallModal?.({reason: 'general'});
+  });
+  document.querySelectorAll('.billing-status-card [data-restore-purchase]').forEach(btn => {
+    btn.addEventListener('click', async event => {
+      const target = event.currentTarget;
+      if (target) target.disabled = true;
+      const ok = await ctx.restoreStorePurchases?.({fromSettings: true});
+      if (!ok && target && target.isConnected) target.disabled = false;
+    });
+  });
 
   document.querySelector('[data-signin-google]')?.addEventListener('click', () => cloudSync?.signInWithGoogle());
   document.querySelector('[data-signin-email]')?.addEventListener('submit', event => {

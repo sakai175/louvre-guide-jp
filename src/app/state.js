@@ -4,7 +4,7 @@ import {validStoredProgress} from '../route-progress.js';
 import {audioLengthsFor} from '../catalog.js';
 import {activePlanMeta, planStopEstimates, timeCourseBounds} from '../my-plan.js';
 import {FREE_DEFAULT_MINUTES} from './billing.js';
-import {audioRelativePath, detectBrowserLang, normalizeLang, setLang} from '../i18n.js';
+import {audioRelativePath, detectBrowserLang, normalizeLang, resolveAudioLang, setLang} from '../i18n.js';
 
 export const STORAGE_KEY = 'louvre-guide-state-v3';
 export const SESSION_PROGRESS_KEY = 'louvre-route-progress-v2';
@@ -168,7 +168,14 @@ export function createAppStore({
     return [...plan.routableIds, ...optionalRoutableIds(plan)];
   };
   const currentEstimates = () => planStopEstimates(currentPlan(), navigationIndex, navOptions());
-  const audioPath = (id, length, lang = state.lang) => new URL(audioRelativePath(id, length, lang), appBase).href;
+  const audioPath = (id, length, lang = state.lang) => {
+    const code = resolveAudioLang(lang);
+    const externalUrl = byId?.[id]?.audioUrls?.[code];
+    if (typeof externalUrl === 'string' && /^https?:\/\//.test(externalUrl.trim())) {
+      return externalUrl.trim();
+    }
+    return new URL(audioRelativePath(id, length, lang), appBase).href;
+  };
 
   function setAppLang(lang, {confirm = true} = {}) {
     const next = setLang(lang);

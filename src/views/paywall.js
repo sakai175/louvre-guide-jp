@@ -1,4 +1,5 @@
 import {APP_NAME} from '../app-config.js';
+import {DEFAULT_SELECTED_PLAN_ID} from '../billing-config.js';
 import {SUPPORTED_LANGS, localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {esc} from '../app/ui-helpers.js';
@@ -23,7 +24,109 @@ function paywallReasonMessage(ctx) {
   return tr('paywall.reasonGeneral');
 }
 
+export function planLabelFor(planId, tr) {
+  if (planId === 'day1') return tr('paywall.plan1DayTitle');
+  if (planId === 'annual') return tr('paywall.planAnnualTitle');
+  return tr('paywall.plan3DayTitle');
+}
+
+function planCopyFor(plan, tr) {
+  if (plan.id === 'day1') {
+    return {
+      title: tr('paywall.plan1DayTitle'),
+      duration: tr('paywall.plan1DayDuration'),
+      note: tr('paywall.planNonRenewingNote')
+    };
+  }
+  if (plan.id === 'annual') {
+    return {
+      title: tr('paywall.planAnnualTitle'),
+      duration: tr('paywall.planAnnualDuration'),
+      note: tr('paywall.planAutoRenewNote')
+    };
+  }
+  return {
+    title: tr('paywall.plan3DayTitle'),
+    duration: tr('paywall.plan3DayDuration'),
+    note: tr('paywall.planNonRenewingNote')
+  };
+}
+
+function selectedPlanIdFor(ctx) {
+  const raw = ctx.state?.selectedBillingPlanId;
+  return (raw === 'day1' || raw === 'day3' || raw === 'annual') ? raw : DEFAULT_SELECTED_PLAN_ID;
+}
+
+function planCatalogFor(ctx) {
+  if (ctx.billing?.getPlanCatalog) return ctx.billing.getPlanCatalog();
+  return [
+    {id: 'day1', billingType: 'non_renewing', durationHours: 24, recommended: false, priceString: '¥1,000', isFallbackPrice: true},
+    {id: 'day3', billingType: 'non_renewing', durationHours: 72, recommended: true, priceString: '¥1,800', isFallbackPrice: true},
+    {id: 'annual', billingType: 'auto_renewing', durationHours: 8760, recommended: false, priceString: '¥2,800', isFallbackPrice: true}
+  ];
+}
+
+function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
+  const catalog = planCatalogFor(ctx);
+  const selectedId = selectedPlanIdFor(ctx);
+  const hasFallback = catalog.some(p => p.isFallbackPrice);
+
+  return `<div class="paywall-plan-grid ${compact ? 'is-compact' : ''}" role="radiogroup" aria-label="${esc(tr('paywall.planSelectAria'))}">
+    ${catalog.map(plan => {
+      const copy = planCopyFor(plan, tr);
+      const selected = plan.id === selectedId;
+      return `<button type="button" class="paywall-plan-card ${selected ? 'is-selected' : ''} ${plan.recommended ? 'is-recommended' : ''}" role="radio" aria-checked="${selected}" data-select-billing-plan="${esc(plan.id)}">
+        ${plan.recommended ? `<span class="paywall-plan-rec">${esc(tr('paywall.planRecommendedBadge'))}</span>` : ''}
+        <strong class="paywall-plan-name">${esc(copy.title)}</strong>
+        <span class="paywall-plan-duration">${esc(copy.duration)}</span>
+        <span class="paywall-plan-price">${esc(plan.priceString)}</span>
+        <small class="paywall-plan-note">${esc(copy.note)}</small>
+      </button>`;
+    }).join('')}
+  </div>
+  ${hasFallback ? `<p class="paywall-price-footnote">${esc(tr('paywall.fallbackPriceFootnote'))}</p>` : ''}`;
+}
+
+function storeBuyCopy(ctx, tr) {
+  const selectedId = selectedPlanIdFor(ctx);
+  const catalog = planCatalogFor(ctx);
+  const activePlan = catalog.find(p => p.id === selectedId) || catalog[1] || catalog[0];
+  const platform = ctx.billing?.getPlatform?.() || 'web';
+  const planName = planLabelFor(activePlan.id, tr);
+  const isAutoRenew = activePlan.billingType === 'auto_renewing';
+  const platformLabel = platform === 'ios'
+    ? tr('settings.billingPlatformIos')
+    : platform === 'android'
+      ? tr('settings.billingPlatformAndroid')
+      : tr('settings.billingPlatformWeb');
+
+  return {
+    platform,
+    planId: activePlan.id,
+    title: tr('paywall.storeBuyPlanBtn', {plan: planName, price: activePlan.priceString}),
+    sub: tr(isAutoRenew ? 'paywall.storeBuySubAutoRenew' : 'paywall.storeBuySubNonRenewing', {platform: platformLabel})
+  };
+}
+
+function devTestMarkup(tr, selectedPlanId, {isModal = false} = {}) {
+  const mainAttr = isModal ? 'data-uat-purchase-modal' : 'data-uat-purchase';
+  const selectedName = planLabelFor(selectedPlanId, tr);
+  return `<div class="paywall-dev-box ${isModal ? 'is-compact' : ''}">
+    <span class="paywall-dev-label">${esc(tr('paywall.devTestHeading'))}</span>
+    <button type="button" class="secondary paywall-dev-btn" ${mainAttr} data-uat-plan="${esc(selectedPlanId)}">
+      <span>${esc(tr('paywall.uatBuyBtn'))}（${esc(selectedName)}）</span>
+      <small>${esc(tr('paywall.uatBuySub'))}</small>
+    </button>
+    <div class="paywall-dev-plan-chips" role="group" aria-label="${esc(tr('paywall.devTestHeading'))}">
+      <button type="button" class="chip ${selectedPlanId === 'day1' ? 'active' : ''}" data-uat-quick-plan="day1">${esc(tr('paywall.plan1DayTitle'))}</button>
+      <button type="button" class="chip ${selectedPlanId === 'day3' ? 'active' : ''}" data-uat-quick-plan="day3">${esc(tr('paywall.plan3DayTitle'))}</button>
+      <button type="button" class="chip ${selectedPlanId === 'annual' ? 'active' : ''}" data-uat-quick-plan="annual">${esc(tr('paywall.planAnnualTitle'))}</button>
+    </div>
+  </div>`;
+}
+
 function compareTableMarkup(tr, {compact = false} = {}) {
+  // 無料版の評価順（○ → ○ → △ → × → × → ×）に厳密に並べる
   const rows = [
     {
       label: tr('paywall.row1Label'),
@@ -32,7 +135,7 @@ function compareTableMarkup(tr, {compact = false} = {}) {
     },
     {
       label: tr('paywall.row2Label'),
-      free: {mark: '×', tone: 'no', sub: ''},
+      free: {mark: '○', tone: 'ok', sub: tr('paywall.row2FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row2PaidSub')}
     },
     {
@@ -44,6 +147,16 @@ function compareTableMarkup(tr, {compact = false} = {}) {
       label: tr('paywall.row4Label'),
       free: {mark: '×', tone: 'no', sub: ''},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row4PaidSub')}
+    },
+    {
+      label: tr('paywall.row5Label'),
+      free: {mark: '×', tone: 'no', sub: ''},
+      paid: {mark: '○', tone: 'best', sub: tr('paywall.row5PaidSub')}
+    },
+    {
+      label: tr('paywall.row6Label'),
+      free: {mark: '×', tone: 'no', sub: ''},
+      paid: {mark: '○', tone: 'best', sub: tr('paywall.row6PaidSub')}
     }
   ];
 
@@ -73,6 +186,8 @@ export function paywallView(ctx) {
   const {state, iconUrl} = ctx;
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
+  const storeBuy = storeBuyCopy(ctx, tr);
+  const devTestEnabled = ctx.billing ? ctx.billing.isDevTestControlsEnabled() : true;
 
   return `<main class="paywall-screen">
     <div class="paywall-top-bar">
@@ -86,22 +201,29 @@ export function paywallView(ctx) {
       <div class="paywall-hero">
         <div class="paywall-brand-row">
           <img class="course-brand-icon" src="${iconUrl}" alt="${esc(APP_NAME)}">
-          <span class="paywall-plan-pill">${esc(tr('paywall.oneTimeBadge'))}</span>
+          <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
         </div>
         <h1>${esc(tr('paywall.title'))}</h1>
         <p class="paywall-lead">${esc(tr('paywall.lead'))}</p>
       </div>
 
       ${compareTableMarkup(tr)}
+      ${planSelectorMarkup(ctx, tr)}
 
       <div class="paywall-actions">
-        <button type="button" class="primary paywall-buy-btn" data-uat-purchase>
-          <span>${esc(tr('paywall.uatBuyBtn'))}</span>
-          <small>${esc(tr('paywall.uatBuySub'))}</small>
+        <button type="button" class="primary paywall-buy-btn" data-store-purchase data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
+          <span>${esc(storeBuy.title)}</span>
+          <small>${esc(storeBuy.sub)}</small>
         </button>
-        <button type="button" class="paywall-free-btn" data-continue-free>
-          ${esc(tr('paywall.continueFreeBtn'))}
-        </button>
+        <div class="paywall-sub-actions">
+          <button type="button" class="paywall-restore-btn" data-restore-purchase>
+            ${esc(tr('paywall.restoreBtn'))}
+          </button>
+          <button type="button" class="paywall-free-btn" data-continue-free>
+            ${esc(tr('paywall.continueFreeBtn'))}
+          </button>
+        </div>
+        ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: false}) : ''}
       </div>
     </section>
   </main>`;
@@ -114,10 +236,43 @@ export function wirePaywallView(ctx) {
     window.scrollTo({top: 0});
   });
 
-  document.querySelector('[data-uat-purchase]')?.addEventListener('click', async event => {
+  document.querySelectorAll('.paywall-screen [data-select-billing-plan]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctx.selectBillingPlan?.(btn.dataset.selectBillingPlan);
+    });
+  });
+
+  document.querySelector('[data-store-purchase]')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
+    if (btn) btn.disabled = true;
+    const ok = await ctx.completeStorePurchase({fromPhase: 'paywall', planId});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+
+  document.querySelector('[data-restore-purchase]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     if (btn) btn.disabled = true;
-    await ctx.completeUatPurchase({fromPhase: 'paywall'});
+    const ok = await ctx.restoreStorePurchases({fromPhase: 'paywall'});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+
+  document.querySelector('[data-uat-purchase]')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    const planId = btn?.dataset?.uatPlan || selectedPlanIdFor(ctx);
+    if (btn) btn.disabled = true;
+    const ok = await ctx.completeUatPurchase({fromPhase: 'paywall', planId});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+
+  document.querySelectorAll('.paywall-screen [data-uat-quick-plan]').forEach(btn => {
+    btn.addEventListener('click', async event => {
+      const target = event.currentTarget;
+      const planId = target?.dataset?.uatQuickPlan || DEFAULT_SELECTED_PLAN_ID;
+      if (target) target.disabled = true;
+      const ok = await ctx.completeUatPurchase({fromPhase: 'paywall', planId});
+      if (!ok && target && target.isConnected) target.disabled = false;
+    });
   });
 
   document.querySelector('[data-continue-free]')?.addEventListener('click', () => {
@@ -136,6 +291,8 @@ export function paywallModalMarkup(ctx) {
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   const reasonText = paywallReasonMessage(ctx);
+  const storeBuy = storeBuyCopy(ctx, tr);
+  const devTestEnabled = ctx.billing ? ctx.billing.isDevTestControlsEnabled() : true;
 
   return `<div class="sheet-backdrop" data-close-paywall-modal></div>
   <section class="paywall-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="paywall-modal-title">
@@ -146,18 +303,25 @@ export function paywallModalMarkup(ctx) {
     </div>
 
     <div class="paywall-modal-body">
-      <span class="paywall-plan-pill">${esc(tr('paywall.oneTimeBadge'))}</span>
+      <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
       <p class="paywall-modal-reason">${esc(reasonText)}</p>
       ${compareTableMarkup(tr, {compact: true})}
+      ${planSelectorMarkup(ctx, tr, {compact: true})}
       <div class="paywall-modal-actions">
-        <button type="button" class="primary paywall-buy-btn" data-uat-purchase-modal>
-          <span>${esc(tr('paywall.uatBuyBtn'))}</span>
-          <small>${esc(tr('paywall.uatBuySub'))}</small>
+        <button type="button" class="primary paywall-buy-btn" data-store-purchase-modal data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
+          <span>${esc(storeBuy.title)}</span>
+          <small>${esc(storeBuy.sub)}</small>
         </button>
         <button type="button" class="secondary paywall-modal-cancel-btn" data-close-paywall-modal>
           ${esc(tr('app.closeBtn'))}
         </button>
       </div>
+      <div class="paywall-modal-utility-row">
+        <button type="button" class="paywall-restore-btn" data-restore-purchase-modal>
+          ${esc(tr('paywall.restoreBtn'))}
+        </button>
+      </div>
+      ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: true}) : ''}
     </div>
   </section>`;
 }
@@ -171,29 +335,69 @@ export function wirePaywallModal(ctx, root = document) {
     backdrop: root.querySelector('.sheet-backdrop[data-close-paywall-modal]'),
     onDismiss: () => ctx.closePaywallModal({skipTransition: true})
   });
-  root.querySelector('[data-uat-purchase-modal]')?.addEventListener('click', async event => {
+  root.querySelectorAll('.paywall-modal-sheet [data-select-billing-plan]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctx.selectBillingPlan?.(btn.dataset.selectBillingPlan, {overlayOnly: true});
+    });
+  });
+  root.querySelector('[data-store-purchase-modal]')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
+    if (btn) btn.disabled = true;
+    const ok = await ctx.completeStorePurchase({fromModal: true, planId});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+  root.querySelector('[data-restore-purchase-modal]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     if (btn) btn.disabled = true;
-    await ctx.completeUatPurchase({fromModal: true});
+    const ok = await ctx.restoreStorePurchases({fromModal: true});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+  root.querySelector('[data-uat-purchase-modal]')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    const planId = btn?.dataset?.uatPlan || selectedPlanIdFor(ctx);
+    if (btn) btn.disabled = true;
+    const ok = await ctx.completeUatPurchase({fromModal: true, planId});
+    if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+  root.querySelectorAll('.paywall-modal-sheet [data-uat-quick-plan]').forEach(btn => {
+    btn.addEventListener('click', async event => {
+      const target = event.currentTarget;
+      const planId = target?.dataset?.uatQuickPlan || DEFAULT_SELECTED_PLAN_ID;
+      if (target) target.disabled = true;
+      const ok = await ctx.completeUatPurchase({fromModal: true, planId});
+      if (!ok && target && target.isConnected) target.disabled = false;
+    });
   });
 }
 
 export function uatBarMarkup(ctx, {hasBottomNav = false, hasMini = false} = {}) {
   const {state} = ctx;
+  if (ctx.billing && !ctx.billing.isDevTestControlsEnabled()) return '';
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   const isPaid = ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser);
-  const statusLabel = isPaid ? tr('uat.statusPaid') : tr('uat.statusFree');
+  const activePlanId = ctx.billing?.getActivePlanId?.() || null;
+  const statusLabel = isPaid
+    ? (activePlanId ? `${tr('uat.statusPaid')} · ${planLabelFor(activePlanId, tr)}` : tr('uat.statusPaid'))
+    : tr('uat.statusFree');
 
   return `<aside class="uat-debug-bar ${isPaid ? 'is-paid' : 'is-free'} ${hasBottomNav ? 'has-bottom-nav' : ''} ${hasMini ? 'has-mini-player' : ''}" role="region" aria-label="${esc(tr('uat.barAria'))}">
     <span class="uat-status-badge ${isPaid ? 'is-paid' : 'is-free'}">
       <i aria-hidden="true"></i>${esc(statusLabel)}
     </span>
+    ${!isPaid ? `<button type="button" class="uat-unlock-btn" data-uat-quick-unlock>${esc(tr('uat.quickUnlockBtn'))}</button>` : ''}
     <button type="button" class="uat-reset-btn" data-uat-reset>${esc(tr('uat.resetBtn'))}</button>
   </aside>`;
 }
 
 export function wireUatBar(ctx, root = document) {
+  root.querySelectorAll('[data-uat-quick-unlock]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await ctx.completeUatPurchase({fromBar: true, planId: selectedPlanIdFor(ctx)});
+    };
+  });
   root.querySelectorAll('[data-uat-reset]').forEach(btn => {
     btn.onclick = () => ctx.resetUatBilling();
   });

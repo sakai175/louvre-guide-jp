@@ -1,7 +1,7 @@
 -- Louvre Audio Map — Supabase Schema (Auth + Cloud Sync + Future Plan Sharing)
 -- Supabase Dashboard > SQL Editor に貼り付けて 1 回実行するだけでセットアップ完了します。
 
--- 1. ユーザー設定プロフィール
+-- 1. ユーザー設定プロフィール（＋1アカウント1端末制限用のアクティブ端末ID）
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
   lang text not null default 'ja',
@@ -10,8 +10,16 @@ create table if not exists public.user_profiles (
   large_text boolean not null default false,
   duration integer not null default 60,
   playback_rate real not null default 1.0,
+  active_device_id text,
+  active_device_updated_at timestamptz,
   updated_at timestamptz not null default now()
 );
+
+-- 既存環境への安全なマイグレーション（同時ログイン1端末制限カラム）
+alter table public.user_profiles
+  add column if not exists active_device_id text;
+alter table public.user_profiles
+  add column if not exists active_device_updated_at timestamptz;
 
 -- 2. ユーザーのマイプラン（将来の複数プラン・同行者共有用 slot / share_token / is_public を用意）
 create table if not exists public.user_plans (

@@ -3,6 +3,25 @@ import {navigationStateFromRoute} from '../navigation.js';
 
 export const AUTH_STORAGE_KEY = 'louvre-auth-session-v1';
 export const SYNC_META_KEY = 'louvre-sync-meta-v1';
+export const DEVICE_ID_STORAGE_KEY = 'louvre-guide-device-id-v1';
+
+/**
+ * 端末固有ID（1アカウント1端末の同時ログイン制限に使用）を永続生成・取得する。
+ */
+export function getOrCreateDeviceId(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try {
+    const existing = storage?.getItem?.(DEVICE_ID_STORAGE_KEY);
+    if (existing && typeof existing === 'string' && existing.trim()) return existing.trim();
+  } catch { /* ignore */ }
+  const randomPart = (typeof globalThis.crypto?.randomUUID === 'function')
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  const deviceId = `dev_${randomPart}`;
+  try {
+    storage?.setItem?.(DEVICE_ID_STORAGE_KEY, deviceId);
+  } catch { /* ignore */ }
+  return deviceId;
+}
 
 function normalizeIdMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -381,29 +400,83 @@ export function createCloudSyncClient({
     return true;
   }
 
+  function clearLocalSession() {
+    writeSession(null);
+  }
+
+  /**
+   * ログイン時にサーバー側の `user_profiles.active_device_id` を現在の端末IDで上書き登録する。
+   * これにより、同一アカウントでログイン中だった旧端末は次回照合時に自動ログアウトされる。
+   */
+  async function claimActiveDevice(session, deviceId) {
+    if (!configured || !session?.user?.id || !deviceId || !fetchImpl) return {ok: false, skipped: true};
+    const valid = await refreshSessionIfNeeded(session);
+    if (!valid?.access_token) return {ok: false, skipped: true};
+    const nowIso = new Date().toISOString();
+    const upsertHeaders = headers(valid.access_token, {Prefer: 'resolution=merge-duplicates,return=minimal'});
+    const res = await fetchImpl(`${baseUrl}/rest/v1/user_profiles?on_conflict=user_id`, {
+      method: 'POST',
+      headers: upsertHeaders,
+      body: JSON.stringify({
+        user_id: valid.user.id,
+        active_device_id: String(deviceId),
+        active_device_updated_at: nowIso,
+        updated_at: nowIso
+      })
+    });
+    if (!res.ok) return {ok: false, status: res.status};
+    return {ok: true, deviceId: String(deviceId)};
+  }
+
+  /**
+   * サーバー側の `user_profiles.active_device_id` を照合用に取得する。
+   * ネットワーク障害や未マイグレーション時は `ok: false` を返し、誤ログアウトを防ぐ。
+   */
+  async function fetchActiveDeviceId(session) {
+    if (!configured || !session?.user?.id || !fetchImpl) return {ok: false, skipped: true, activeDeviceId: null};
+    const valid = await refreshSessionIfNeeded(session);
+    if (!valid?.access_token) return {ok: false, skipped: true, activeDeviceId: null};
+    const uid = encodeURIComponent(valid.user.id);
+    const res = await fetchImpl(`${baseUrl}/rest/v1/user_profiles?user_id=eq.${uid}&select=active_device_id`, {
+      method: 'GET',
+      headers: headers(valid.access_token)
+    });
+    if (!res.ok) return {ok: false, status: res.status, activeDeviceId: null};
+    const rows = await res.json();
+    const activeDeviceId = rows?.[0]?.active_device_id ?? null;
+    return {ok: true, activeDeviceId: activeDeviceId ? String(activeDeviceId) : null};
+  }
+
   return {
     configured,
     readSession,
     writeSession,
+    clearLocalSession,
     readSyncMeta,
     writeSyncMeta,
     restoreSessionFromHash,
     buildGoogleAuthUrl,
     sendMagicLink,
     signOut,
+    claimActiveDevice,
+    fetchActiveDeviceId,
     pullCloudData,
     pushCloudData
   };
 }
 
-export function createAuthSyncController(ctx, client = createCloudSyncClient()) {
+export function createAuthSyncController(ctx, client = createCloudSyncClient(), {deviceId: customDeviceId = null, storage = undefined} = {}) {
   const {state} = ctx;
   state.auth.configured = client.configured;
   const meta = client.readSyncMeta();
   state.auth.pending = Boolean(meta.pending);
   state.auth.lastSyncedAt = meta.lastSyncedAt || null;
 
+  const deviceId = customDeviceId || getOrCreateDeviceId(storage);
   let pushTimer = null;
+  let lastDeviceCheckAt = 0;
+  let activeDeviceCheckPromise = null;
+  let evictionHandled = false;
 
   function buildSnapshot() {
     const syncMeta = client.readSyncMeta();
@@ -492,6 +565,65 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
     ctx.persistState({skipSync: true});
   }
 
+  function forceSignOutByOtherDevice() {
+    if (evictionHandled) return;
+    evictionHandled = true;
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+    // 他端末の新しいセッションをサーバー側で失効させないよう、この古い端末のローカルセッションのみ破棄する
+    client.clearLocalSession();
+    state.auth.user = null;
+    state.auth.status = 'idle';
+    state.auth.pending = false;
+    state.auth.message = '';
+    state.auth.error = '';
+    ctx.billing?.identifyUser?.(null).catch(() => {});
+    ctx.handleDeviceSessionEvicted?.();
+    ctx.setNotice(ctx.t('auth.kickedByOtherDeviceNotice'), true, 6500);
+    ctx.render();
+  }
+
+  /**
+   * 1アカウント1端末ルール照合（アプリ起動時・フォアグラウンド復帰時・音声再生開始時）。
+   * - サーバー側の active_device_id と自端末IDが不一致なら強制ログアウト＆ロック状態に戻し false を返す。
+   * - オフライン時・未ログイン時は true を返して利用を妨げない。
+   */
+  async function verifyActiveDevice({trigger = 'check', force = false} = {}) {
+    if (!client.configured || state.offline) return true;
+    const session = client.readSession();
+    if (!session?.user?.id) return true;
+
+    const nowMs = Date.now();
+    if (!force && trigger === 'foreground' && nowMs - lastDeviceCheckAt < 2000) {
+      return true;
+    }
+    if (activeDeviceCheckPromise) return activeDeviceCheckPromise;
+
+    activeDeviceCheckPromise = (async () => {
+      try {
+        const res = await client.fetchActiveDeviceId(session);
+        lastDeviceCheckAt = Date.now();
+        if (!res.ok) return true;
+        if (!res.activeDeviceId) {
+          // 既存ユーザー初回マイグレーション時：まだ端末ID未登録なら自端末を登録する
+          await client.claimActiveDevice(session, deviceId);
+          return true;
+        }
+        if (res.activeDeviceId !== deviceId) {
+          forceSignOutByOtherDevice();
+          return false;
+        }
+        return true;
+      } catch {
+        // 圏外・一時通信エラー時は誤ログアウトしない
+        return true;
+      } finally {
+        activeDeviceCheckPromise = null;
+      }
+    })();
+
+    return activeDeviceCheckPromise;
+  }
+
   async function syncNow({silent = false} = {}) {
     if (!client.configured) return false;
     const session = client.readSession();
@@ -506,9 +638,17 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
     if (!silent) ctx.render();
     try {
       const cloud = await client.pullCloudData(session);
+      const serverDeviceId = cloud?.profile?.active_device_id ? String(cloud.profile.active_device_id) : null;
+      if (serverDeviceId && serverDeviceId !== deviceId) {
+        forceSignOutByOtherDevice();
+        return false;
+      }
       const {merged, changed} = mergeLocalAndCloudState(buildSnapshot(), cloud);
       if (changed) applyMerged(merged);
       await client.pushCloudData(session, buildSnapshot());
+      if (!serverDeviceId) {
+        await client.claimActiveDevice(session, deviceId);
+      }
       const nextMeta = client.readSyncMeta();
       state.auth.status = 'idle';
       state.auth.pending = false;
@@ -553,7 +693,17 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
         history.replaceState(null, '', location.pathname + location.search);
       }
       if (session?.user) {
+        evictionHandled = false;
         state.auth.user = session.user;
+        if (hadAuthHash) {
+          // 新規ログイン（Google OAuth / Magic Link 復帰）時はこの端末を唯一のアクティブ端末として上書き登録する
+          await client.claimActiveDevice(session, deviceId);
+        } else {
+          // 既存セッションでのアプリ起動時はサーバー側のアクティブ端末IDと照合する
+          const allowed = await verifyActiveDevice({trigger: 'startup', force: true});
+          if (!allowed) return;
+        }
+        ctx.billing?.identifyUser?.(session.user.id).catch(() => {});
         await syncNow({silent: !hadAuthHash});
       }
     } catch { /* keep guest mode working smoothly */ }
@@ -593,6 +743,7 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
     await client.signOut();
     state.auth.user = null;
+    ctx.billing?.identifyUser?.(null).catch(() => {});
     state.auth.status = 'idle';
     state.auth.pending = false;
     state.auth.message = '';
@@ -614,6 +765,8 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient()) 
     syncNow,
     schedulePush,
     flushPending,
+    getDeviceId: () => deviceId,
+    verifyActiveDevice,
     signInWithGoogle,
     signInWithEmail,
     signOut

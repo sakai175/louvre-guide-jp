@@ -60,21 +60,45 @@ export function proLockPillMarkup(label, {tone = 'gold', compact = false} = {}) 
 
 export function createNoticeController(state) {
   let noticeTimer = null;
+  let removeTimer = null;
+
+  function dismissToastEl() {
+    const el = typeof document !== 'undefined' ? document.querySelector('.arrival-toast') : null;
+    if (!el) return;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      el.remove();
+      return;
+    }
+    el.classList.remove('is-dragging');
+    el.classList.add('is-dismissing');
+    el.style.animation = 'none';
+    el.style.transform = 'translate3d(-50%, calc(-100% - 24px), 0)';
+    el.style.opacity = '0';
+    if (removeTimer) clearTimeout(removeTimer);
+    removeTimer = setTimeout(() => {
+      if (el.isConnected) el.remove();
+      removeTimer = null;
+    }, 200);
+  }
 
   function setNotice(message, canUndo = false, duration = 5200, action = null) {
     if (noticeTimer) clearTimeout(noticeTimer);
+    if (removeTimer) { clearTimeout(removeTimer); removeTimer = null; }
     state.notice = {message, canUndo, action};
     noticeTimer = setTimeout(() => {
       state.notice = null;
       if (canUndo) state.undo = null;
-      document.querySelector('.arrival-toast')?.remove();
+      dismissToastEl();
       noticeTimer = null;
     }, duration);
   }
 
   function clearProgressNotice() {
     if (noticeTimer) clearTimeout(noticeTimer);
+    if (removeTimer) clearTimeout(removeTimer);
     noticeTimer = null;
+    removeTimer = null;
     state.notice = null;
     state.undo = null;
   }
@@ -87,11 +111,123 @@ export function noticeMarkup(ctx, hasMini) {
   const lang = ctx.state.lang;
   const action = ctx.state.notice.action;
   const hasDock = ctx.state.tab === 'audio' && ctx.state.myPlanIds?.length > 0;
-  return `<aside class="arrival-toast ${hasMini ? 'with-mini-player' : ''} ${hasDock ? 'with-myplan-dock' : ''}" role="status" aria-live="polite">
+  return `<aside class="arrival-toast ${hasMini ? 'with-mini-player' : ''} ${hasDock ? 'with-myplan-dock' : ''}" data-toast-swipe="up" role="status" aria-live="polite">
     <span>${esc(ctx.state.notice.message)}</span>
     ${ctx.state.notice.canUndo ? `<button type="button" data-undo-arrival>${esc(t('app.undo', null, lang))}</button>` : ''}
     ${action?.label && action?.id ? `<button type="button" data-notice-action="${esc(action.id)}">${esc(action.label)}</button>` : ''}
   </aside>`;
+}
+
+/**
+ * 画面上部トーストの上方向スワイプ収納ジェスチャーを配線する。
+ * ボタン（「元に戻す」等）のタップ操作は妨げず、本体の上ドラッグ／フリックでスムーズに閉じる。
+ */
+export function wireNoticeToast(ctx, root = document) {
+  const toast = root?.querySelector?.('.arrival-toast');
+  if (!toast || toast.dataset.swipeWired === '1') return;
+  toast.dataset.swipeWired = '1';
+
+  let gesture = null;
+  const isInteractive = target => target instanceof Element && Boolean(target.closest('button, a, input, select, textarea'));
+
+  const startGesture = (x, y, target) => {
+    if (isInteractive(target)) return;
+    gesture = {x, y, startedAt: Date.now(), dragging: false, dy: 0};
+  };
+
+  const moveGesture = (x, y, event) => {
+    if (!gesture) return;
+    const dx = x - gesture.x;
+    const dy = y - gesture.y;
+    if (!gesture.dragging) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { gesture = null; return; }
+      if (Math.abs(dy) < 6) return;
+      gesture.dragging = true;
+      toast.classList.remove('is-settling');
+      toast.classList.add('is-dragging');
+      toast.style.animation = 'none';
+    }
+    if (event?.cancelable) event.preventDefault();
+    const offset = dy < 0 ? dy : Math.min(dy * 0.18, 10);
+    gesture.dy = offset;
+    toast.style.transform = `translate3d(-50%, ${offset}px, 0)`;
+    if (offset < 0) {
+      const h = Math.max(48, toast.offsetHeight || 56);
+      toast.style.opacity = String(Math.max(0.12, 1 - Math.abs(offset) / (h * 1.4)));
+    } else {
+      toast.style.opacity = '1';
+    }
+  };
+
+  const finishGesture = cancelled => {
+    if (!gesture?.dragging) { gesture = null; return; }
+    const dy = gesture.dy;
+    const elapsed = Math.max(1, Date.now() - gesture.startedAt);
+    const upward = -dy;
+    const dismiss = !cancelled && (upward >= 24 || (upward >= 14 && upward / elapsed >= 0.35));
+    gesture = null;
+    toast.classList.remove('is-dragging');
+
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (dismiss) {
+      ctx.clearProgressNotice?.();
+      if (reduced) {
+        toast.remove();
+        return;
+      }
+      toast.classList.add('is-dismissing');
+      toast.style.transform = 'translate3d(-50%, calc(-100% - 24px), 0)';
+      toast.style.opacity = '0';
+      setTimeout(() => {
+        if (toast.isConnected) toast.remove();
+      }, 200);
+      return;
+    }
+
+    if (reduced) {
+      toast.style.transform = '';
+      toast.style.opacity = '';
+      return;
+    }
+    toast.classList.add('is-settling');
+    toast.style.transform = 'translate3d(-50%, 0, 0)';
+    toast.style.opacity = '1';
+    setTimeout(() => {
+      toast.classList.remove('is-settling');
+      toast.style.transform = '';
+      toast.style.opacity = '';
+    }, 200);
+  };
+
+  toast.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    startGesture(touch.clientX, touch.clientY, event.target);
+  }, {passive: true});
+  toast.addEventListener('touchmove', event => {
+    if (!gesture || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    moveGesture(touch.clientX, touch.clientY, event);
+  }, {passive: false});
+  toast.addEventListener('touchend', () => finishGesture(false));
+  toast.addEventListener('touchcancel', () => finishGesture(true));
+
+  toast.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' || event.button !== 0) return;
+    startGesture(event.clientX, event.clientY, event.target);
+    if (gesture) {
+      try { toast.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+    }
+  });
+  toast.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch') moveGesture(event.clientX, event.clientY, event);
+  });
+  toast.addEventListener('pointerup', event => {
+    if (event.pointerType !== 'touch') finishGesture(false);
+  });
+  toast.addEventListener('pointercancel', event => {
+    if (event.pointerType !== 'touch') finishGesture(true);
+  });
 }
 
 export function bottomTabsMarkup(ctx) {

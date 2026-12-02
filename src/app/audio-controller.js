@@ -13,6 +13,7 @@ export function createAudioController(ctx) {
   const tr = (key, params) => t(key, params, ctx.state.lang);
   const player = new Audio();
   player.preload = 'metadata';
+  player.playsInline = true;
   player.playbackRate = ctx.state.playbackRate;
   let playbackSerial = 0;
   let lastSavedPersistMs = 0;
@@ -408,6 +409,11 @@ export function createAudioController(ctx) {
       ctx.state.playing = null;
       ctx.render();
       return;
+    }
+    // 1アカウント1端末ルール：音声ガイド再生開始前にサーバー側のアクティブ端末IDを照合する
+    if (ctx.state.auth?.user && ctx.cloudSync?.verifyActiveDevice) {
+      const allowed = await ctx.cloudSync.verifyActiveDevice({trigger: 'audio', force: true});
+      if (!allowed) return;
     }
     if (sameTrack && !hasExplicitSeek && ctx.state.player.hasStarted && !player.ended) {
       try {

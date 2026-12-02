@@ -121,8 +121,8 @@ export function workDetailSheetMarkup(ctx) {
       <div class="detail-text-section">
         <h3>${esc(tr('detail.backgroundTitle'))}</h3>
         <p>${esc(work.background)}</p>
-        <h3>${esc(tr('detail.lookTitle'))}</h3>
-        <p>${esc(work.look)}</p>
+        ${work.look ? `<h3>${esc(tr('detail.lookTitle'))}</h3>
+        <p>${esc(work.look)}</p>` : ''}
       </div>
 
       <p class="source">${esc(tr('detail.sourceLine'))}<a href="${esc(work.source)}" target="_blank" rel="noreferrer">${esc(tr('detail.officialLink'))}</a>${esc(tr('detail.verifiedAt', {date: work.verifiedAt || sources.checkedAt}))}</p>

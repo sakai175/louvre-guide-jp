@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v116';
+const SHELL = 'louvre-shell-v121';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -11,6 +11,7 @@ const SHELL_ASSETS = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './src/app-config.js',
+  './src/billing-config.js',
   './src/supabase-config.js',
   './src/i18n.js',
   './src/locales/ja.js',
@@ -28,6 +29,7 @@ const SHELL_ASSETS = [
   './src/main.js',
   './src/app/state.js',
   './src/app/billing.js',
+  './src/app/billing-provider.js',
   './src/app/cloud-sync.js',
   './src/app/plan-share.js',
   './src/app/ui-helpers.js',

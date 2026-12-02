@@ -28,6 +28,7 @@
 #### フロントエンドUI・画面（`src/views/`）
 | 編集したい機能・画面 | 担当ファイル |
 |---|---|
+| 課金案内画面・課金モーダル・開発者テストバー | `src/views/paywall.js` |
 | 初期のコース選択画面（滞在時間・作品数・テーマ別） | `src/views/course-select.js` |
 | 初回ログイン画面（Google・メールMagic Link・ゲスト開始） | `src/views/auth-gate.js` |
 | マップタブ（階タブ・施設フィルタ・道に迷ったときサポート） | `src/views/map-tab.js` |
@@ -45,7 +46,8 @@
 |---|---|
 | 起動処理・画面統合・共通ヘッダ／下部タブ配線 | `src/main.js` |
 | 状態管理・`localStorage` 永続化・現在プラン取得 | `src/app/state.js` |
-| 任意ログイン・Supabaseクラウド同期（ローカルファースト） | `src/supabase-config.js` / `src/app/cloud-sync.js` / `supabase/schema.sql` |
+| 3プラットフォーム課金設定・RevenueCat統合・状態管理 | `src/billing-config.js` / `src/app/billing-provider.js` / `src/app/billing.js` / `.env.example` |
+| 任意ログイン・Supabaseクラウド同期・1アカウント1端末制限 | `src/supabase-config.js` / `src/app/cloud-sync.js` / `supabase/schema.sql` |
 | 音声再生・シーク・Media Session・オフラインキャッシュ | `src/app/audio-controller.js` |
 | コース選択・マイプラン操作・到着進捗・現在地修正アクション | `src/app/plan-actions.js` |
 | ルート編成ローディングオーバーレイ | `src/app/route-loader.js` |
@@ -215,27 +217,33 @@ npm run build        # dist/ ビルド確認
   - GPSに頼らない手動現在地修正（部屋番号入力）と音声再生連動の進捗更新
   - 固定コースは階の上下戻り（vertical backtracking）を発生させない
 
-### 5-1. 課金機能（一括買い切りモデル）と UAT 検証仕様
-- **専用モジュール集約**：課金状態（`isPaidUser: boolean`、`localStorage` キー `louvre-guide-billing-v1` に永続化）と決済処理は `src/app/billing.js`（`createBillingService`）に集約する。将来的に本番決済（Stripe 等）へ切り替える際は **`executeCheckout()` メソッド1箇所の差し替え** のみで移行できる構造を維持する。
-- **既存コアロジックの保持**：`src/my-plan.js` の 90〜180分コース生成・作品数調整ロジックには課金分岐を混入させず純粋な計算として保持し、権限判定は `BillingService` と UI/アクション層で行う。
-- **ユーザーフロー**：スプラッシュ → 言語選択（`select_language`） → **課金案内画面（`paywall`）** → ログイン／ゲスト選択（`auth_gate`） → コース選択（`select_time`） → メイン画面（`main`）。
-- **無料（未課金）ユーザー（`isPaidUser: false`）**：
-  - 滞在時間・ルート作成：**45分コース（3〜5作品）のみ** 作成可能。90・120・150・180分ボタンは **黒反転ロック表示（`.is-locked-dark`）とし、`disabled` にはせずタップで課金案内モーダルを起動** する。
-  - 音声ガイド再生：**現在選択中の45分コースに組み込まれている作品（3〜5作品すべて）を制限なく再生可能**（未選択時のフォールバックは代表3作品）。プランに含まれない他作品の再生・オフライン保存は課金案内モーダルを起動する。
-  - 作品の追加・削除・カスタマイズ、テーマ別コース、マイプランの1からの作成はタップ可能なロック表示とし、タップ時に課金案内モーダルを起動する。
-- **有料（課金済み）ユーザー（`isPaidUser: true`）**：
-  - 45・90・120・150・180分すべての滞在時間と「楽〜大変」の自由調整、全200作品の音声再生、作品の追加・編集、マイプラン作成をすべて即時解放する。
-- **UAT テスト機能**：
-  - 課金案内画面・課金モーダル内の「UAT確認課金」ボタン押下で実決済なしに `isPaidUser = true` へ即時切替し、直前に操作していたアクション（コース選択・音声再生・作品追加・マイプラン等）へシームレスに継続する。
-  - 画面右下に常設の UAT ステータス＆リセットバー（`.uat-debug-bar`）を表示し、現在の状態（`無料版` / `有料版`）確認と「UATリセット（未課金に戻す）」による安全な初期化（`isPaidUser = false`・45分コースへ復帰・有料音声停止）を何度でも実行できる。
+### 5-1. 絶対遵守の開発ルール：3プラットフォーム共通設計（Web / iOS / Android）
+本アプリは **「Webサイト（PC/スマホブラウザ）」「iOS（App Store）」「Android（Google Play）」** の3環境すべてで1つのコードベースから展開する。今後すべての機能追加・修正において、以下のルールを必ず厳守する。
+
+1. **マルチプラットフォーム対応（Capacitor前提）**
+   - Web標準技術で実装し、Capacitor で iOS / Android アプリ化してもそのまま動作するコードにする（ブラウザ固有機能のみに依存せず、必要に応じて Capacitor プラグインや `detectBillingPlatform()` 等の環境判定で分岐させる）。
+   - すべての画面・モーダル・カード・地図UIは、**PCの横長画面とスマホの縦長画面の両方で見やすく操作しやすいレスポンシブデザイン**を維持する。
+2. **課金システム（RevenueCat 3環境統合・3段階パス・現地通貨自動表示）**
+   - 課金基盤は **RevenueCat**（iOS/Android：`@revenuecat/purchases-capacitor`、Web：`@revenuecat/purchases-js` / Stripe Adaptive Pricing）を前提とし、実行環境（`ios` / `android` / `web`）を自動判定して決済フローを切り替える（`src/billing-config.js` / `src/app/billing-provider.js` / `src/app/billing.js`）。
+   - 3段階パスモデルを維持する：**1日パス（24時間・非更新型・基準¥1,000）** / **3日パス（72時間・非更新型・基準¥1,800）** / **年間パス（1年間・自動更新・基準¥2,800）**。
+   - 価格はハードコードせず、RevenueCat Offering の `priceString`（現地通貨自動変換）を動的に表示する（未接続・オフライン開発時のみ参考価格をフォールバック表示）。
+   - App Store / Google Play 審査必須の **「購入を復元する（Restore Purchases）」** 機能を課金画面・課金モーダル・設定画面に維持する。
+   - **既存コアロジックの保持**：`src/my-plan.js` の 90〜180分コース生成・作品数調整ロジックには課金分岐を混入させず純粋な計算として保持し、権限判定は `BillingService` と UI/アクション層で行う。
+   - **無料（未課金）ユーザー**：滞在時間は 45分コース（3〜5作品）のみ（90〜180分は黒反転ロック表示 `.is-locked-dark`）、音声ガイドは現在選択中の45分コース内の3〜5作品すべてを解放、プラン外作品の再生・保存・編集・テーマ別コース・マイプラン作成はロック表示とする。
+3. **同時ログイン制限（1アカウント1端末ルール）**
+   - 同じアカウントの使い回しを防ぐため、**同時ログイン端末数は1台に制限**する（`supabase/schema.sql` の `user_profiles.active_device_id`、`src/app/cloud-sync.js` の `claimActiveDevice` / `verifyActiveDevice`）。
+   - アプリ起動時・フォアグラウンド復帰時（`visibilitychange` / `focus` / Capacitor `appStateChange`）・音声ガイド再生開始時（`src/app/audio-controller.js`）にサーバー側のアクティブ端末IDと照合し、別端末ログインによる不一致を検知した場合は**古い端末を強制ログアウト＋ロック状態へ復帰**させ、「別の端末でログインされたためログアウトしました」と通知する（オフライン時は誤ログアウトしない）。
+4. **開発者用テストボタンの維持とフラグ制御**
+   - 課金画面・課金モーダル・右下デバッグバーの開発者用課金テストボタン（無料⇔有料切替、1日・3日・年間パス切替テスト、未課金リセット）は **絶対に削除せず維持** する。
+   - ストア審査提出・本番公開時は、環境変数 **`VITE_ENABLE_DEBUG_BILLING=false`**（または `src/billing-config.js` の `ENABLE_DEBUG_BILLING = false`）の**フラグ1つで全画面から一括非表示**にできる状態を常に保つ。
 
 ---
 
 ## 6. テスト・安全運用
 
-- 変更を加えたら、**コミット前に必ず `npm test`（全11本）と `npm run build` を通す**。
+- 変更を加えたら、**コミット前に必ず `npm test`（全12本）と `npm run build` を通す**。
   - `test/map-contract.mjs`：全5階層の形状・部屋番号・施設数・重なり防止・HUD余白・38系統リンク検証
   - `test/navigation.mjs`：経路探索・EV優先・未確認階段/EVの経路混入禁止・縦戻り禁止
-  - `test/route-progress.mjs` / `test/location-support.mjs` / `test/my-plan.mjs` / `test/ui-contract.mjs` / `test/catalog.mjs` / `test/i18n.mjs` / `test/cloud-sync.mjs` / `test/plan-share.mjs` / `test/bulk-save.mjs`
+  - `test/route-progress.mjs` / `test/location-support.mjs` / `test/my-plan.mjs` / `test/ui-contract.mjs` / `test/catalog.mjs` / `test/i18n.mjs` / `test/cloud-sync.mjs` / `test/plan-share.mjs` / `test/bulk-save.mjs` / `test/billing.mjs`（3プラットフォーム3段階課金・通貨表示・1端末制限・デバッグフラグ検証）
 - 既存の音声ファイル（`public/audio/`）・作品画像（`public/images/`）・元Excel（`data/`）を無断で削除・上書きしない。
 - 新しい仕様変更や例外ルールを決めた場合は、コードと同時に **この `AGENTS.md` も更新してGitHubへ共有する**。
