@@ -1,7 +1,7 @@
-import {DEFAULT_DURATIONS, PLAYBACK_RATES} from '../app-config.js';
+import {PLAYBACK_RATES} from '../app-config.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, formatClock, formatRate, thumbMarkup} from '../app/ui-helpers.js';
+import {closeIconSvg, creatorMeta, esc, formatClock, formatRate, pauseIconSvg, playIconSvg, skipBackIconSvg, skipForwardIconSvg, thumbMarkup} from '../app/ui-helpers.js';
 
 export function miniPlayerMarkup(ctx) {
   const {state, audio} = ctx;
@@ -35,11 +35,11 @@ export function miniPlayerMarkup(ctx) {
         </span>
       </button>
       <div class="mini-controls" aria-label="${esc(tr('mini.controlsAria'))}">
-        <button type="button" class="mini-ctrl-btn" data-mini-prev aria-label="${esc(tr('mini.prevAria'))}" title="${esc(tr('mini.prevTitle'))}" ${!prevId ? 'disabled' : ''}>⏮</button>
-        <button type="button" class="mini-play-btn ${isPlaying ? 'active' : ''}" data-mini-play="${esc(work.id)}" aria-label="${esc(isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}" title="${esc(isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${isPlaying ? '⏸' : '▶'}</button>
-        <button type="button" class="mini-ctrl-btn" data-mini-next aria-label="${esc(isLastInPlan ? tr('mini.nextLastAria') : tr('mini.nextAria'))}" title="${esc(isLastInPlan ? tr('mini.nextLastTitle') : tr('mini.nextTitle'))}" ${!nextId && !isLastInPlan ? 'disabled' : ''}>⏭</button>
+        <button type="button" class="mini-ctrl-btn" data-mini-prev aria-label="${esc(tr('mini.prevAria'))}" title="${esc(tr('mini.prevTitle'))}" ${!prevId ? 'disabled' : ''}>${skipBackIconSvg()}</button>
+        <button type="button" class="mini-play-btn ${isPlaying ? 'active' : ''}" data-mini-play="${esc(work.id)}" aria-label="${esc(isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}" title="${esc(isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${isPlaying ? pauseIconSvg() : playIconSvg()}</button>
+        <button type="button" class="mini-ctrl-btn" data-mini-next aria-label="${esc(isLastInPlan ? tr('mini.nextLastAria') : tr('mini.nextAria'))}" title="${esc(isLastInPlan ? tr('mini.nextLastTitle') : tr('mini.nextTitle'))}" ${!nextId && !isLastInPlan ? 'disabled' : ''}>${skipForwardIconSvg()}</button>
         <span class="mini-divider" aria-hidden="true"></span>
-        <button type="button" class="mini-close-btn" data-mini-close aria-label="${esc(tr('mini.closeAria'))}" title="${esc(tr('mini.closeAria'))}">✕</button>
+        <button type="button" class="mini-close-btn" data-mini-close aria-label="${esc(tr('mini.closeAria'))}" title="${esc(tr('mini.closeAria'))}">${closeIconSvg()}</button>
       </div>
     </div>
   </aside>`;
@@ -96,14 +96,6 @@ export function audioSettingsModalMarkup(ctx) {
       <div class="rate-chips">
         <button type="button" class="chip ${!state.largeText ? 'active' : ''}" data-set-large-text="false">${esc(tr('mini.textNormal'))}</button>
         <button type="button" class="chip ${state.largeText ? 'active' : ''}" data-set-large-text="true">${esc(tr('mini.textLarge'))}</button>
-      </div>
-    </div>
-    <div class="audio-setting-block">
-      <div class="audio-setting-head">
-        <strong>${esc(tr('mini.defaultDurTitle'))}</strong>
-      </div>
-      <div class="rate-chips">
-        ${DEFAULT_DURATIONS.map(d => `<button type="button" class="chip ${state.duration === d ? 'active' : ''}" data-default-duration="${d}">${esc(formatAudioLengthLabel(d, lang))}</button>`).join('')}
       </div>
     </div>
   </section>`;
@@ -191,12 +183,5 @@ export function wireAudioSettingsModal(ctx, root = document) {
   });
   root.querySelectorAll('[data-set-rate]').forEach(btn => {
     btn.onclick = () => audio.setPlaybackRate(Number(btn.dataset.setRate));
-  });
-  root.querySelectorAll('[data-default-duration]').forEach(btn => {
-    btn.onclick = () => {
-      state.duration = Number(btn.dataset.defaultDuration);
-      ctx.persistState();
-      ctx.render();
-    };
   });
 }

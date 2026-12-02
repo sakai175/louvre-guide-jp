@@ -1,8 +1,7 @@
 import {APP_NAME} from '../app-config.js';
 import {navigationStateForSelection} from '../navigation.js';
 import {advanceOnRouteAudio, playbackModeFor} from '../route-progress.js';
-import {audioLengthsFor} from '../catalog.js';
-import {localizeWork, resolveAudioLang, t} from '../i18n.js';
+import {AUDIO_LANGS, audioRelativePath, localizeWork, normalizeLang, t} from '../i18n.js';
 import {clampRate} from './state.js';
 import {creatorMeta, formatClock, formatRate} from './ui-helpers.js';
 
@@ -392,10 +391,17 @@ export function createAudioController(ctx) {
       });
       return;
     }
-    const validLengths = audioLengthsFor(work);
-    const resolvedLength = validLengths.includes(length) ? length : validLengths[0];
-    const targetAudioLang = resolveAudioLang(ctx.state.lang);
-    ctx.state.audioDurations[id] = resolvedLength;
+    const resolvedLength = ctx.preferredLengthFor(work);
+    const targetAudioLang = normalizeLang(ctx.state.lang);
+    const sourceInfo = ctx.audioSourceFor
+      ? ctx.audioSourceFor(id, resolvedLength, targetAudioLang)
+      : {available: true, source: 'local', url: ctx.audioPath(id, resolvedLength, targetAudioLang)};
+    if (!sourceInfo?.available || !sourceInfo.url) {
+      ctx.state.audioError = '';
+      ctx.setNotice(tr('audio.preparingNotice'), false, 3400);
+      ctx.render();
+      return;
+    }
     ctx.state.audioError = '';
 
     const sameTrack = ctx.state.audio === player
@@ -465,7 +471,7 @@ export function createAudioController(ctx) {
     ctx.state.audio = player;
     player.dataset.audioLength = String(resolvedLength);
     player.dataset.audioLang = targetAudioLang;
-    player.src = ctx.audioPath(id, resolvedLength, targetAudioLang);
+    player.src = sourceInfo.url;
     player.playbackRate = ctx.state.playbackRate;
     if (Number.isFinite(resolvedStartAt) || Number.isFinite(startRatio)) {
       applyStartPosition(resolvedStartAt, startRatio, sessionId);
@@ -476,7 +482,10 @@ export function createAudioController(ctx) {
       ctx.state.playing = null;
       if (ctx.state.autoPlayNext) {
         const mini = miniPlayerContext();
-        if (mini?.nextId && (!ctx.billing || ctx.billing.canPlayAudio(mini.nextId))) {
+        const nextReady = mini?.nextId
+          && (!ctx.billing || ctx.billing.canPlayAudio(mini.nextId))
+          && (!ctx.hasAudioFor || ctx.hasAudioFor(mini.nextId, ctx.state.lang));
+        if (nextReady) {
           stepMiniPlayer(1, {forcePlay: true});
           return;
         }
@@ -488,11 +497,19 @@ export function createAudioController(ctx) {
       try {
         await player.play();
       } catch (primaryErr) {
-        if (targetAudioLang === 'ja' || ctx.state.player.sessionId !== sessionId) throw primaryErr;
-        player.dataset.audioLang = 'ja';
-        player.src = ctx.audioPath(id, resolvedLength, 'ja');
-        player.playbackRate = ctx.state.playbackRate;
-        await player.play();
+        if (ctx.state.player.sessionId !== sessionId) throw primaryErr;
+        if (sourceInfo.source === 'r2' && AUDIO_LANGS.includes(targetAudioLang) && ctx.appBase) {
+          const fallbackUrl = new URL(audioRelativePath(id, resolvedLength, targetAudioLang), ctx.appBase).href;
+          if (fallbackUrl && fallbackUrl !== sourceInfo.url) {
+            player.src = fallbackUrl;
+            player.playbackRate = ctx.state.playbackRate;
+            await player.play();
+          } else {
+            throw primaryErr;
+          }
+        } else {
+          throw primaryErr;
+        }
       }
       if (ctx.state.player.sessionId !== sessionId) return;
       ctx.state.player.hasStarted = true;
@@ -522,7 +539,7 @@ export function createAudioController(ctx) {
   }
 
   function handleLanguageChange() {
-    const nextAudioLang = resolveAudioLang(ctx.state.lang);
+    const nextAudioLang = normalizeLang(ctx.state.lang);
     if (ctx.state.audio === player && player.dataset?.audioLang && player.dataset.audioLang !== nextAudioLang) {
       playbackSerial += 1;
       player.pause();
@@ -537,8 +554,10 @@ export function createAudioController(ctx) {
       };
       if (ctx.state.player.workId && ctx.byId[ctx.state.player.workId]) {
         const len = ctx.preferredLengthFor(ctx.byId[ctx.state.player.workId]);
+        const nextUrl = ctx.audioPath(ctx.state.player.workId, len, nextAudioLang);
         player.dataset.audioLength = String(len);
-        player.src = ctx.audioPath(ctx.state.player.workId, len, nextAudioLang);
+        if (nextUrl) player.src = nextUrl;
+        else player.removeAttribute('src');
       }
     }
   }
@@ -549,20 +568,26 @@ export function createAudioController(ctx) {
 
   async function saveSingleAudio(id, length) {
     if (!('caches' in window)) return false;
-    const targetLang = resolveAudioLang(ctx.state.lang);
+    const targetLang = normalizeLang(ctx.state.lang);
+    if (ctx.hasAudioFor && !ctx.hasAudioFor(id, targetLang)) return false;
     const url = ctx.audioPath(id, length, targetLang);
+    if (!url) return false;
     const response = await fetch(url);
     if (!response.ok) throw new Error('audio unavailable');
     const cache = await caches.open(AUDIO_CACHE);
     await cache.put(url, response.clone());
-    if (resolveAudioLang(ctx.state.lang) === targetLang) {
+    if (normalizeLang(ctx.state.lang) === targetLang) {
       ctx.state.downloaded.add(`${id}-${length}`);
     }
-    ctx.state.audioDurations[id] = length;
     return true;
   }
 
   async function saveAudioButton(button, id, length) {
+    if (ctx.hasAudioFor && !ctx.hasAudioFor(id, ctx.state.lang)) {
+      ctx.setNotice(tr('audio.preparingNotice'), false, 3400);
+      ctx.render();
+      return;
+    }
     if (ctx.billing && !ctx.billing.canPlayAudio(id)) {
       ctx.openPaywallModal?.({
         reason: 'audio',
@@ -588,8 +613,12 @@ export function createAudioController(ctx) {
   async function downloadCurrentPlanAudio(selectedIds = null) {
     if (ctx.state.bulkDownload.active) return;
     const selected = Array.isArray(selectedIds) ? new Set(selectedIds) : null;
-    const targets = ctx.planWorks().filter(work => !selected || selected.has(work.id));
-    if (!targets.length) return;
+    const targets = ctx.planWorks().filter(work => (!selected || selected.has(work.id)) && (!ctx.hasAudioFor || ctx.hasAudioFor(work.id, ctx.state.lang)));
+    if (!targets.length) {
+      ctx.setNotice(tr('audio.preparingNotice'), false, 3400);
+      ctx.render();
+      return;
+    }
     const lockedWork = ctx.billing ? targets.find(work => !ctx.billing.canPlayAudio(work.id)) : null;
     if (lockedWork) {
       ctx.openPaywallModal?.({
@@ -641,16 +670,16 @@ export function createAudioController(ctx) {
     ctx.state.downloaded.clear();
     if (!('caches' in window)) return;
     try {
-      const targetLang = resolveAudioLang(ctx.state.lang);
+      const targetLang = normalizeLang(ctx.state.lang);
       const cache = await caches.open(AUDIO_CACHE);
       const requests = await cache.keys();
       const cachedUrls = new Set(requests.map(req => req.url));
-      if (resolveAudioLang(ctx.state.lang) !== targetLang) return;
+      if (normalizeLang(ctx.state.lang) !== targetLang) return;
       for (const work of ctx.works) {
-        for (const length of audioLengthsFor(work)) {
-          if (cachedUrls.has(ctx.audioPath(work.id, length, targetLang))) {
-            ctx.state.downloaded.add(`${work.id}-${length}`);
-          }
+        const length = ctx.preferredLengthFor(work);
+        const url = ctx.audioPath(work.id, length, targetLang);
+        if (url && cachedUrls.has(url)) {
+          ctx.state.downloaded.add(`${work.id}-${length}`);
         }
       }
     } catch { /* offline cache optional */ }

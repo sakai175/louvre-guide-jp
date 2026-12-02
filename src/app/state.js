@@ -1,10 +1,11 @@
-import {DEFAULT_DURATIONS} from '../app-config.js';
+import {STANDARD_AUDIO_DURATION} from '../app-config.js';
 import {buildNavigationView, navigationStateFromRoute} from '../navigation.js';
 import {validStoredProgress} from '../route-progress.js';
 import {audioLengthsFor} from '../catalog.js';
 import {activePlanMeta, planStopEstimates, timeCourseBounds} from '../my-plan.js';
 import {FREE_DEFAULT_MINUTES} from './billing.js';
-import {audioRelativePath, detectBrowserLang, normalizeLang, resolveAudioLang, setLang} from '../i18n.js';
+import {resolveWorkAudioSource} from './r2-audio.js';
+import {detectBrowserLang, normalizeLang, setLang} from '../i18n.js';
 
 export const STORAGE_KEY = 'louvre-guide-state-v3';
 export const SESSION_PROGRESS_KEY = 'louvre-route-progress-v2';
@@ -33,6 +34,7 @@ export function createAppStore({
   persistedBoot,
   skipSplashImmediate,
   appBase,
+  r2Manifest = null,
   isPaidUser = false
 }) {
   const initialLang = setLang(persistedBoot?.lang ? normalizeLang(persistedBoot.lang) : detectBrowserLang());
@@ -111,9 +113,8 @@ export function createAppStore({
     planAddSelected: [],
     catalogAddWorkId: null,
     audioSettingsOpen: false,
-    duration: DEFAULT_DURATIONS.includes(persistedBoot?.duration) ? persistedBoot.duration : 60,
+    duration: STANDARD_AUDIO_DURATION,
     playbackRate: clampRate(persistedBoot?.playbackRate ?? 1),
-    audioDurations: {},
     audioPositions: persistedBoot?.audioPositions && typeof persistedBoot.audioPositions === 'object' ? {...persistedBoot.audioPositions} : {},
     audioQuery: '',
     audioSort: 'rank-asc',
@@ -168,14 +169,13 @@ export function createAppStore({
     return [...plan.routableIds, ...optionalRoutableIds(plan)];
   };
   const currentEstimates = () => planStopEstimates(currentPlan(), navigationIndex, navOptions());
-  const audioPath = (id, length, lang = state.lang) => {
-    const code = resolveAudioLang(lang);
-    const externalUrl = byId?.[id]?.audioUrls?.[code];
-    if (typeof externalUrl === 'string' && /^https?:\/\//.test(externalUrl.trim())) {
-      return externalUrl.trim();
-    }
-    return new URL(audioRelativePath(id, length, lang), appBase).href;
+  const audioSourceFor = (id, length = null, lang = state.lang) => {
+    const work = byId?.[id] || null;
+    const resolvedLen = length ?? (work ? preferredLengthFor(work) : state.duration);
+    return resolveWorkAudioSource({work, lang, r2Manifest, length: resolvedLen, appBase});
   };
+  const hasAudioFor = (id, lang = state.lang) => Boolean(audioSourceFor(id, null, lang).available);
+  const audioPath = (id, length, lang = state.lang) => audioSourceFor(id, length, lang).url;
 
   function setAppLang(lang, {confirm = true} = {}) {
     const next = setLang(lang);
@@ -186,9 +186,7 @@ export function createAppStore({
   }
 
   function preferredLengthFor(work) {
-    const lengths = audioLengthsFor(work);
-    const chosen = state.audioDurations[work.id] ?? state.duration;
-    return lengths.includes(chosen) ? chosen : lengths[0];
+    return audioLengthsFor(work)[0];
   }
 
   function validCustomNavigation(nav, ids) {
@@ -311,6 +309,8 @@ export function createAppStore({
     optionalRoutableIds,
     routableIds,
     currentEstimates,
+    audioSourceFor,
+    hasAudioFor,
     audioPath,
     preferredLengthFor,
     setAppLang,

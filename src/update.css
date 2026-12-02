@@ -1807,29 +1807,17 @@
 .loc-tag.loan { padding: 1px 7px; border-radius: 999px; background: var(--loc-loan-bg); color: var(--loc-loan-ink); border: 1px solid var(--loc-loan-border); font-weight: 700; }
 .download-state.saved { font-size: 10px; color: var(--color-primary); font-weight: 700; }
 .audio-row-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   padding-top: 10px;
   border-top: 1px solid var(--border-subtle);
 }
-.audio-row-controls select {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 54px;
-  padding: 6px 6px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-canvas);
-  color: var(--color-ink);
-  font-size: clamp(11px, 2.85vw, 12.5px);
-  font-weight: 700;
-  text-align: center;
-}
 .audio-row-controls .myplan-toggle-btn,
 .audio-row-controls .myplan-status-badge {
-  flex: 1.35 1 0;
+  width: 100%;
   min-width: 0;
   min-height: 54px;
   padding: 6px 8px;
@@ -1837,8 +1825,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  font-size: clamp(10.5px, 2.75vw, 12px);
+  gap: 5px;
+  font-size: clamp(11px, 2.85vw, 12.5px);
   font-weight: 700;
   line-height: 1.25;
   white-space: normal;
@@ -1856,27 +1844,31 @@
   color: var(--color-primary);
 }
 .audio-row-controls .play-btn {
-  flex: 0.65 1 0;
+  width: 100%;
   min-width: 0;
   min-height: 54px;
-  padding: 0 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   font-size: 16px;
 }
 .audio-row-controls .save-btn {
-  flex: 1.15 1 0;
+  width: 100%;
   min-width: 0;
   min-height: 54px;
-  padding: 6px 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   line-height: 1.25;
   white-space: normal;
   text-align: center;
-  font-size: clamp(10.5px, 2.75vw, 12px);
+  font-size: clamp(11px, 2.85vw, 12.5px);
 }
 .star-btn, .play-btn, .save-btn {
   min-width: 36px;
@@ -2351,6 +2343,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   width: 100%;
   min-height: 48px;
   padding: 8px 12px;
@@ -2366,6 +2359,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   width: 100%;
   min-height: 44px;
   padding: 6px 8px;
@@ -4656,6 +4650,39 @@ button:not(:disabled):active {
   width: 18px;
   height: 18px;
 }
+.ui-media-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+  color: currentColor;
+}
+.ui-media-icon.is-inline {
+  width: 14px;
+  height: 14px;
+}
+.mini-ctrl-btn .ui-media-icon {
+  width: 16px;
+  height: 16px;
+}
+.mini-play-btn .ui-media-icon {
+  width: 18px;
+  height: 18px;
+}
+.mini-close-btn .ui-media-icon {
+  width: 15px;
+  height: 15px;
+}
+.audio-row-controls .play-btn .ui-media-icon {
+  width: 18px;
+  height: 18px;
+}
+.action-chip.play-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
 .btn-icon-slot {
   display: inline-flex;
   align-items: center;
@@ -4818,15 +4845,14 @@ button:not(:disabled):active {
 .audio-row-controls .play-btn.is-audio-locked,
 .audio-row-controls .save-btn.is-audio-locked {
   border-radius: 12px;
-  font-size: clamp(10.5px, 2.75vw, 12px);
+  font-size: clamp(11px, 2.85vw, 12.5px);
   font-weight: 700;
   line-height: 1.25;
   white-space: normal;
   text-align: center;
 }
 .audio-row-controls .play-btn.is-audio-locked {
-  flex: 0.85 1 0;
-  padding: 6px 6px;
+  padding: 6px 8px;
   white-space: nowrap;
 }
 .play-btn.is-audio-locked .ui-lock-icon,
@@ -5287,6 +5313,43 @@ button:not(:disabled):active {
 }
 :root[data-theme="dark"] .uat-unlock-btn {
   color: #9be4d9;
+}
+
+/* ==================== R2 AUDIO PREPARING FALLBACK STATE ==================== */
+.is-audio-preparing,
+.play-btn.is-audio-preparing,
+.save-btn.is-audio-preparing,
+.action-chip.is-audio-preparing,
+.sheet-play-main.is-audio-preparing {
+  background: var(--color-surface-soft, #f2ede5);
+  color: var(--color-muted);
+  border-color: var(--color-line);
+  box-shadow: none;
+  opacity: .76;
+  cursor: not-allowed;
+}
+.bulk-save-item.is-audio-preparing {
+  opacity: .68;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .is-audio-preparing,
+  :root:not([data-theme="light"]) .play-btn.is-audio-preparing,
+  :root:not([data-theme="light"]) .save-btn.is-audio-preparing,
+  :root:not([data-theme="light"]) .action-chip.is-audio-preparing,
+  :root:not([data-theme="light"]) .sheet-play-main.is-audio-preparing {
+    background: #1a2026;
+    color: #8c98a4;
+    border-color: #2d3740;
+  }
+}
+:root[data-theme="dark"] .is-audio-preparing,
+:root[data-theme="dark"] .play-btn.is-audio-preparing,
+:root[data-theme="dark"] .save-btn.is-audio-preparing,
+:root[data-theme="dark"] .action-chip.is-audio-preparing,
+:root[data-theme="dark"] .sheet-play-main.is-audio-preparing {
+  background: #1a2026;
+  color: #8c98a4;
+  border-color: #2d3740;
 }
 
 /* ==================== LIGHTWEIGHT MICRO-TRANSITIONS ==================== */

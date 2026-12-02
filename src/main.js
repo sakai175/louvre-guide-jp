@@ -175,7 +175,7 @@ if (!skipSplashImmediate) {
   app.innerHTML = `<div class="boot-loading"><p>${esc(t('app.loading', null, bootLang))}</p></div>`;
 }
 
-const [[works, routes, sources, navigationGraph, artworkImages, imageCredits]] = await Promise.all([
+const [[works, routes, sources, navigationGraph, artworkImages, imageCredits], r2Manifest] = await Promise.all([
   Promise.all([
     'works.json',
     'routes.json',
@@ -188,6 +188,9 @@ const [[works, routes, sources, navigationGraph, artworkImages, imageCredits]] =
     if (!response.ok) throw new Error(`Failed to load ${name}`);
     return response.json();
   })),
+  fetch(new URL('r2-audio-manifest.json', import.meta.url))
+    .then(res => (res.ok ? res.json() : null))
+    .catch(() => null),
   ensureWorkLocale(bootLang, appBase)
 ]).catch(error => {
   app.innerHTML = `<main class="error-screen"><h1>${esc(t('app.errorTitle', null, bootLang))}</h1><p>${esc(t('app.errorBody', null, bootLang))}</p><button class="primary" onclick="location.reload()">${esc(t('app.reload', null, bootLang))}</button></main>`;
@@ -226,6 +229,7 @@ const store = createAppStore({
   persistedBoot,
   skipSplashImmediate,
   appBase,
+  r2Manifest,
   isPaidUser: billing.isPaidUser()
 });
 storeReady = true;

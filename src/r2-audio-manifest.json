@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "baseUrl": "https://pub-1a08689c58af4e748238d558d67d4c8f.r2.dev",
+  "folders": {
+    "en": "英語",
+    "es": "スペイン語",
+    "fr": "フランス語",
+    "de": "ドイツ語",
+    "it": "イタリア語",
+    "ja": "日本語"
+  },
+  "updatedAt": "2026-12-03T00:00:00Z",
+  "tracks": {
+    "mona": {
+      "ja": "https://pub-1a08689c58af4e748238d558d67d4c8f.r2.dev/mona_lisa_ja.mp3"
+    }
+  }
+}

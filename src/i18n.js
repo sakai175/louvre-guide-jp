@@ -1,24 +1,25 @@
-import {ja} from './locales/ja.js';
 import {en} from './locales/en.js';
-import {fr} from './locales/fr.js';
-import {zh} from './locales/zh.js';
-import {ko} from './locales/ko.js';
 import {es} from './locales/es.js';
+import {fr} from './locales/fr.js';
+import {de} from './locales/de.js';
+import {it} from './locales/it.js';
+import {ja} from './locales/ja.js';
 
 export const DEFAULT_LANG = 'ja';
 export const BROWSER_FALLBACK_LANG = 'en';
-export const AUDIO_LANGS = Object.freeze(['ja', 'en', 'fr', 'zh', 'ko', 'es']);
+export const AUDIO_LANGS = Object.freeze(['en', 'es', 'fr', 'ja']);
+export const WORK_LOCALE_LANGS = Object.freeze(['en', 'es', 'fr']);
 
 export const SUPPORTED_LANGS = Object.freeze([
-  {code: 'ja', label: '日本語', shortLabel: '日本語'},
   {code: 'en', label: 'English', shortLabel: 'EN'},
+  {code: 'es', label: 'Español', shortLabel: 'ES'},
   {code: 'fr', label: 'Français', shortLabel: 'FR'},
-  {code: 'zh', label: '简体中文', shortLabel: '中文'},
-  {code: 'ko', label: '한국어', shortLabel: '한국어'},
-  {code: 'es', label: 'Español', shortLabel: 'ES'}
+  {code: 'de', label: 'Deutsch', shortLabel: 'DE'},
+  {code: 'it', label: 'Italiano', shortLabel: 'IT'},
+  {code: 'ja', label: '日本語', shortLabel: '日本語'}
 ]);
 
-const DICTIONARIES = Object.freeze({ja, en, fr, zh, ko, es});
+const DICTIONARIES = Object.freeze({en, es, fr, de, it, ja});
 
 // Optional work-level translation overlay maps registered per language (lazy-loaded JSON packs).
 const workLocaleOverrides = new Map();
@@ -55,35 +56,35 @@ const MAP_TEXT_TRANSLATIONS = Object.freeze({
     'ピラミッド中央入口': 'Entrée Pyramide',
     'ナポレオン・ホール中央': 'Centre Hall Napoléon'
   }),
-  zh: Object.freeze({
-    'リシュリュー翼': '黎塞留馆',
-    'シュリー翼': '叙利馆',
-    'ドゥノン翼': '德农馆',
-    '工事中（閉鎖）': '施工关闭',
-    '工事中': '施工中',
-    'ステュディオ': '工作室',
-    '休憩エリア': '休息区',
-    '企画展': '特展',
-    '特別展示': '特别展览',
-    '出口': '出口',
-    'ナポレオンホール': '拿破仑大厅',
-    'ピラミッド中央入口': '金字塔主入口',
-    'ナポレオン・ホール中央': '拿破仑大厅中央'
+  de: Object.freeze({
+    'リシュリュー翼': 'Richelieu-Flügel',
+    'シュリー翼': 'Sully-Flügel',
+    'ドゥノン翼': 'Denon-Flügel',
+    '工事中（閉鎖）': 'Geschlossen',
+    '工事中': 'Geschlossen',
+    'ステュディオ': 'Studio',
+    '休憩エリア': 'Ruhebereich',
+    '企画展': 'Ausstellung',
+    '特別展示': 'Sonderausst.',
+    '出口': 'Ausgang',
+    'ナポレオンホール': 'Hall Napoléon',
+    'ピラミッド中央入口': 'Pyramiden-Eingang',
+    'ナポレオン・ホール中央': 'Hall Napoléon Mitte'
   }),
-  ko: Object.freeze({
-    'リシュリュー翼': '리슐리외관',
-    'シュリー翼': '쉴리관',
-    'ドゥノン翼': '드농관',
-    '工事中（閉鎖）': '공사 중',
-    '工事中': '공사 중',
-    'ステュディオ': '스튜디오',
-    '休憩エリア': '휴식 공간',
-    '企画展': '기획전',
-    '特別展示': '특별전',
-    '出口': '출구',
-    'ナポレオンホール': '나폴레옹 홀',
-    'ピラミッド中央入口': '피라미드 중앙 입구',
-    'ナポレオン・ホール中央': '나폴레옹 홀 중앙'
+  it: Object.freeze({
+    'リシュリュー翼': 'Ala Richelieu',
+    'シュリー翼': 'Ala Sully',
+    'ドゥノン翼': 'Ala Denon',
+    '工事中（閉鎖）': 'Chiuso',
+    '工事中': 'Chiuso',
+    'ステュディオ': 'Lo Studio',
+    '休憩エリア': 'Area relax',
+    '企画展': 'Mostra',
+    '特別展示': 'Mostra temp.',
+    '出口': 'Uscita',
+    'ナポレオンホール': 'Hall Napoléon',
+    'ピラミッド中央入口': 'Ingresso Piramide',
+    'ナポレオン・ホール中央': 'Centro Hall Napoléon'
   }),
   es: Object.freeze({
     'リシュリュー翼': 'Ala Richelieu',
@@ -129,31 +130,31 @@ const LOCATION_LABEL_TRANSLATIONS = Object.freeze({
     '現在 貸出中（アラブ世界研究所）': 'En prêt (Institut du Monde Arabe)',
     '現在 貸出中（メゾン＝ラフィット城）': 'En prêt (Château de Maisons-Laffitte)'
   }),
-  zh: Object.freeze({
-    '現在 非展示（公式収蔵DB）': '目前未展出（卢浮宫官方数据库）',
-    '現在 貸出中（ルーブル・アブダビ）': '目前外借中（阿布扎比卢浮宫）',
-    '現在 貸出中（アルル古代博物館）': '目前外借中（阿尔勒古代博物馆）',
-    '現在 貸出中（フォンテーヌブロー宮殿）': '目前外借中（枫丹白露宫）',
-    '現在 貸出中（ルーブル・ランス）': '目前外借中（卢浮宫朗斯分馆）',
-    '0階 · リシュリュー翼 · 偉人ギャラリー': '0层 · 黎塞留馆 · 伟人长廊',
-    '1階 · ドゥノン翼 · モリアン階段踊り場': '1层 · 德农馆 · 莫利安楼梯平台',
-    '現在 貸出中（バイヨンヌ・ボナ＝エリュー美術館）': '目前外借中（巴约讷博纳-埃勒美术馆）',
-    '現在 貸出中（シンガポール・アジア文明博物館）': '目前外借中（新加坡亚洲文明博物馆）',
-    '現在 貸出中（アラブ世界研究所）': '目前外借中（阿拉伯世界研究所）',
-    '現在 貸出中（メゾン＝ラフィット城）': '目前外借中（梅宗拉菲特城堡）'
+  de: Object.freeze({
+    '現在 非展示（公式収蔵DB）': 'Derzeit nicht ausgestellt (Louvre-DB)',
+    '現在 貸出中（ルーブル・アブダビ）': 'Ausgeliehen (Louvre Abu Dhabi)',
+    '現在 貸出中（アルル古代博物館）': 'Ausgeliehen (Musée départemental Arles antique)',
+    '現在 貸出中（フォンテーヌブロー宮殿）': 'Ausgeliehen (Schloss Fontainebleau)',
+    '現在 貸出中（ルーブル・ランス）': 'Ausgeliehen (Louvre-Lens)',
+    '0階 · リシュリュー翼 · 偉人ギャラリー': 'Ebene 0 · Richelieu-Flügel · Galerie des Grands Hommes',
+    '1階 · ドゥノン翼 · モリアン階段踊り場': 'Ebene 1 · Denon-Flügel · Treppenabsatz Mollien',
+    '現在 貸出中（バイヨンヌ・ボナ＝エリュー美術館）': 'Ausgeliehen (Musée Bonnat-Helleu, Bayonne)',
+    '現在 貸出中（シンガポール・アジア文明博物館）': 'Ausgeliehen (Asian Civilisations Museum, Singapur)',
+    '現在 貸出中（アラブ世界研究所）': 'Ausgeliehen (Institut du Monde Arabe)',
+    '現在 貸出中（メゾン＝ラフィット城）': 'Ausgeliehen (Schloss Maisons-Laffitte)'
   }),
-  ko: Object.freeze({
-    '現在 非展示（公式収蔵DB）': '현재 미전시 (루브르 공식 DB)',
-    '現在 貸出中（ルーブル・アブダビ）': '현재 대여 중 (루브르 아부다비)',
-    '現在 貸出中（アルル古代博物館）': '현재 대여 중 (아를 고대 박물관)',
-    '現在 貸出中（フォンテーヌブロー宮殿）': '현재 대여 중 (퐁텐블로 궁전)',
-    '現在 貸出中（ルーブル・ランス）': '현재 대여 중 (루브르 랑스)',
-    '0階 · リシュリュー翼 · 偉人ギャラリー': '0층 · 리슐리외관 · 위인 갤러리',
-    '1階 · ドゥノン翼 · モリアン階段踊り場': '1층 · 드농관 · 몰리앙 계단 참',
-    '現在 貸出中（バイヨンヌ・ボナ＝エリュー美術館）': '현재 대여 중 (바욘 보나-엘뢰 미술관)',
-    '現在 貸出中（シンガポール・アジア文明博物館）': '현재 대여 중 (싱가포르 아시아 문명 박물관)',
-    '現在 貸出中（アラブ世界研究所）': '현재 대여 중 (아랍 세계 연구소)',
-    '現在 貸出中（メゾン＝ラフィット城）': '현재 대여 중 (메종-라피트 성)'
+  it: Object.freeze({
+    '現在 非展示（公式収蔵DB）': 'Attualmente non esposta (BD Louvre)',
+    '現在 貸出中（ルーブル・アブダビ）': 'In prestito (Louvre Abu Dhabi)',
+    '現在 貸出中（アルル古代博物館）': 'In prestito (Musée départemental Arles antique)',
+    '現在 貸出中（フォンテーヌブロー宮殿）': 'In prestito (Castello di Fontainebleau)',
+    '現在 貸出中（ルーブル・ランス）': 'In prestito (Louvre-Lens)',
+    '0階 · リシュリュー翼 · 偉人ギャラリー': 'Piano 0 · Ala Richelieu · Galerie des Grands Hommes',
+    '1階 · ドゥノン翼 · モリアン階段踊り場': 'Piano 1 · Ala Denon · Pianerottolo Mollien',
+    '現在 貸出中（バイヨンヌ・ボナ＝エリュー美術館）': 'In prestito (Musée Bonnat-Helleu, Bayonne)',
+    '現在 貸出中（シンガポール・アジア文明博物館）': 'In prestito (Asian Civilisations Museum, Singapore)',
+    '現在 貸出中（アラブ世界研究所）': 'In prestito (Institut du Monde Arabe)',
+    '現在 貸出中（メゾン＝ラフィット城）': 'In prestito (Castello di Maisons-Laffitte)'
   }),
   es: Object.freeze({
     '現在 非展示（公式収蔵DB）': 'Actualmente no expuesta (BD Louvre)',
@@ -297,30 +298,34 @@ export function registerWorkLocale(lang, entries) {
 
 export function hasWorkLocale(lang = currentLang) {
   const code = normalizeLang(lang);
-  return code === DEFAULT_LANG || workLocaleOverrides.has(code);
+  if (code === DEFAULT_LANG) return true;
+  const packCode = WORK_LOCALE_LANGS.includes(code) ? code : BROWSER_FALLBACK_LANG;
+  return workLocaleOverrides.has(code) || workLocaleOverrides.has(packCode);
 }
 
 const pendingWorkLocales = new Map();
 
 export async function ensureWorkLocale(lang, appBase) {
   const code = normalizeLang(lang);
-  if (code === DEFAULT_LANG || workLocaleOverrides.has(code)) return true;
-  if (pendingWorkLocales.has(code)) return pendingWorkLocales.get(code);
+  if (code === DEFAULT_LANG) return true;
+  const packCode = WORK_LOCALE_LANGS.includes(code) ? code : BROWSER_FALLBACK_LANG;
+  if (workLocaleOverrides.has(packCode)) return true;
+  if (pendingWorkLocales.has(packCode)) return pendingWorkLocales.get(packCode);
   const promise = (async () => {
     try {
-      const url = new URL(`src/locales/works.${code}.json`, appBase);
+      const url = new URL(`src/locales/works.${packCode}.json`, appBase);
       const response = await fetch(url);
       if (!response.ok) return false;
       const data = await response.json();
-      registerWorkLocale(code, data);
+      registerWorkLocale(packCode, data);
       return true;
     } catch {
       return false;
     } finally {
-      pendingWorkLocales.delete(code);
+      pendingWorkLocales.delete(packCode);
     }
   })();
-  pendingWorkLocales.set(code, promise);
+  pendingWorkLocales.set(packCode, promise);
   return promise;
 }
 
@@ -328,7 +333,8 @@ export function localizeWork(work, lang = currentLang) {
   if (!work) return work;
   const code = normalizeLang(lang);
   if (code === DEFAULT_LANG) return work;
-  const override = workLocaleOverrides.get(code)?.[work.id];
+  const packCode = WORK_LOCALE_LANGS.includes(code) ? code : BROWSER_FALLBACK_LANG;
+  const override = workLocaleOverrides.get(code)?.[work.id] || workLocaleOverrides.get(packCode)?.[work.id];
   const nextLocationLabel = work.locationLabel ? localizeLocationLabel(work.locationLabel, code) : work.locationLabel;
   if (!override && nextLocationLabel === work.locationLabel) return work;
   return {
@@ -340,7 +346,8 @@ export function localizeWork(work, lang = currentLang) {
 
 export function resolveAudioLang(lang = currentLang) {
   const code = normalizeLang(lang);
-  return AUDIO_LANGS.includes(code) ? code : DEFAULT_LANG;
+  if (AUDIO_LANGS.includes(code)) return code;
+  return BROWSER_FALLBACK_LANG;
 }
 
 export function hasNativeAudio(lang = currentLang) {

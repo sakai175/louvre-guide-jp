@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v121';
+const SHELL = 'louvre-shell-v125';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -14,17 +14,15 @@ const SHELL_ASSETS = [
   './src/billing-config.js',
   './src/supabase-config.js',
   './src/i18n.js',
-  './src/locales/ja.js',
   './src/locales/en.js',
-  './src/locales/fr.js',
-  './src/locales/zh.js',
-  './src/locales/ko.js',
   './src/locales/es.js',
+  './src/locales/fr.js',
+  './src/locales/de.js',
+  './src/locales/it.js',
+  './src/locales/ja.js',
   './src/locales/works.en.json',
-  './src/locales/works.fr.json',
-  './src/locales/works.zh.json',
-  './src/locales/works.ko.json',
   './src/locales/works.es.json',
+  './src/locales/works.fr.json',
   './src/my-plan.js',
   './src/main.js',
   './src/app/state.js',
@@ -35,6 +33,7 @@ const SHELL_ASSETS = [
   './src/app/ui-helpers.js',
   './src/app/sheet-swipe.js',
   './src/app/route-loader.js',
+  './src/app/r2-audio.js',
   './src/app/audio-controller.js',
   './src/app/plan-actions.js',
   './src/views/auth-gate.js',
@@ -58,6 +57,7 @@ const SHELL_ASSETS = [
   './src/artwork-images.json',
   './src/image-credits.json',
   './src/works.json',
+  './src/r2-audio-manifest.json',
   './src/routes.json',
   './src/provenance.json',
   './src/style.css',

@@ -1,3 +1,4 @@
+import {STANDARD_AUDIO_DURATION} from './app-config.js';
 import {getLang, getWingName, localizeWork, t} from './i18n.js';
 
 const collators = new Map();
@@ -10,7 +11,10 @@ function collatorFor(lang) {
 }
 
 export function audioLengthsFor(work) {
-  return Array.isArray(work?.audioLengths) && work.audioLengths.length ? work.audioLengths : [60];
+  const primary = Array.isArray(work?.audioLengths) && work.audioLengths.length
+    ? (Number(work.audioLengths[0]) || STANDARD_AUDIO_DURATION)
+    : STANDARD_AUDIO_DURATION;
+  return [primary];
 }
 
 export function priorityTierFor(work, lang = getLang()) {

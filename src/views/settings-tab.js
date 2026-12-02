@@ -1,7 +1,7 @@
-import {DEFAULT_DURATIONS, PLAYBACK_RATES} from '../app-config.js';
+import {PLAYBACK_RATES} from '../app-config.js';
 import {navigationStateFromRoute} from '../navigation.js';
 import {SUPPORTED_LANGS, t} from '../i18n.js';
-import {esc, formatAudioLengthLabel, formatRate} from '../app/ui-helpers.js';
+import {esc, formatRate} from '../app/ui-helpers.js';
 import {startOnboardingTour} from './onboarding-tour.js';
 
 export function settingsTabView(ctx, hasMini) {
@@ -161,15 +161,6 @@ export function settingsTabView(ctx, hasMini) {
         <div class="rate-chips">
           <button type="button" class="chip ${!state.largeText ? 'active' : ''}" data-set-large-text="false">${esc(tr('mini.textNormal'))}</button>
           <button type="button" class="chip ${state.largeText ? 'active' : ''}" data-set-large-text="true">${esc(tr('mini.textLarge'))}</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.defaultDurTitle'))}</strong>
-          <small>${esc(tr('settings.defaultDurSub'))}</small>
-        </div>
-        <div class="rate-chips">
-          ${DEFAULT_DURATIONS.map(d => `<button type="button" class="chip ${state.duration === d ? 'active' : ''}" data-default-duration="${d}">${esc(formatAudioLengthLabel(d, lang))}</button>`).join('')}
         </div>
       </div>
       <div class="setting-row">

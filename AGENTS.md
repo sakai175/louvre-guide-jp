@@ -237,13 +237,25 @@ npm run build        # dist/ ビルド確認
    - 課金画面・課金モーダル・右下デバッグバーの開発者用課金テストボタン（無料⇔有料切替、1日・3日・年間パス切替テスト、未課金リセット）は **絶対に削除せず維持** する。
    - ストア審査提出・本番公開時は、環境変数 **`VITE_ENABLE_DEBUG_BILLING=false`**（または `src/billing-config.js` の `ENABLE_DEBUG_BILLING = false`）の**フラグ1つで全画面から一括非表示**にできる状態を常に保つ。
 
+### 5-2. Cloudflare R2 音声配信・言語フォルダ自動マッチング・一括同期ルール
+- **バケット構成（1バケット・6言語日本語フォルダ）**：
+  - 公開ベースURL既定値：`https://pub-1a08689c58af4e748238d558d67d4c8f.r2.dev`（`VITE_R2_AUDIO_BASE_URL` で上書き可能）
+  - 言語フォルダ対応（`src/app/r2-audio.js` の `R2_LANG_FOLDERS`）：
+    - `en` → `英語/` / `es` → `スペイン語/` / `fr` → `フランス語/` / `de` → `ドイツ語/` / `it` → `イタリア語/` / `ja` → `日本語/`
+- **音声URL解決・エンコード・フォールバック（`src/app/r2-audio.js` / `src/app/state.js` / `src/app/audio-controller.js`）**：
+  - 日本語フォルダ名・日本語／アクセント付き作品名は `encodeR2ObjectKey()` でパスセグメント単位に URL エンコードする（二重エンコード防止済み）。
+  - 解決優先順位：① `src/r2-audio-manifest.json` の R2 マッピング → ② `work.audioUrls[lang]` → ③ 既存4言語（`en` / `es` / `fr` / `ja`）のローカル音声 → ④ 未追加（`de` / `it` 等）は `{available: false, status: 'coming_soon'}` としてクラッシュせず「準備中」無効ボタン＋案内表示へ安全フォールバックする。
+- **今後の音声一括反映・照合ワークフロー**：
+  - ユーザーから「オーディオを追加・同期・更新して」と依頼された際は、`npm run sync:r2-audio`（`scripts/sync-r2-audio.mjs`）を使用してバケット内の全オブジェクトキーを取得・全200作品と「言語 × 作品名」で自動照合し、`src/r2-audio-manifest.json` を更新する。
+  - `.env` に R2 読み取り用 S3 互換キー（`R2_ACCOUNT_ID` / `R2_BUCKET_NAME` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`）がある場合は直接 R2 バケットをスキャンし、手元ファイル一覧から反映する場合は `--from-file <path>` または `--keys "日本語/モナ・リザ.mp3,..." --merge` を使用する。
+
 ---
 
 ## 6. テスト・安全運用
 
-- 変更を加えたら、**コミット前に必ず `npm test`（全12本）と `npm run build` を通す**。
+- 変更を加えたら、**コミット前に必ず `npm test`（全13本）と `npm run build` を通す**。
   - `test/map-contract.mjs`：全5階層の形状・部屋番号・施設数・重なり防止・HUD余白・38系統リンク検証
   - `test/navigation.mjs`：経路探索・EV優先・未確認階段/EVの経路混入禁止・縦戻り禁止
-  - `test/route-progress.mjs` / `test/location-support.mjs` / `test/my-plan.mjs` / `test/ui-contract.mjs` / `test/catalog.mjs` / `test/i18n.mjs` / `test/cloud-sync.mjs` / `test/plan-share.mjs` / `test/bulk-save.mjs` / `test/billing.mjs`（3プラットフォーム3段階課金・通貨表示・1端末制限・デバッグフラグ検証）
+  - `test/route-progress.mjs` / `test/location-support.mjs` / `test/my-plan.mjs` / `test/ui-contract.mjs` / `test/catalog.mjs` / `test/i18n.mjs` / `test/cloud-sync.mjs` / `test/plan-share.mjs` / `test/bulk-save.mjs` / `test/billing.mjs`（3プラットフォーム3段階課金・通貨表示・1端末制限・デバッグフラグ検証）/ `test/r2-audio.mjs`（R2 6言語フォルダ自動照合・URLエンコード・準備中フォールバック検証）
 - 既存の音声ファイル（`public/audio/`）・作品画像（`public/images/`）・元Excel（`data/`）を無断で削除・上書きしない。
 - 新しい仕様変更や例外ルールを決めた場合は、コードと同時に **この `AGENTS.md` も更新してGitHubへ共有する**。

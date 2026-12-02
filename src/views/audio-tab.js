@@ -1,8 +1,8 @@
-import {audioLengthsFor, catalogWorks, priorityTierFor} from '../catalog.js';
+import {catalogWorks, priorityTierFor} from '../catalog.js';
 import {activePlanMeta} from '../my-plan.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, lockIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {creatorMeta, esc, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function visibleAudioWorks(ctx) {
   const {works, state} = ctx;
@@ -31,11 +31,11 @@ export function audioRowsMarkup(ctx, items) {
   );
   return items.map(rawWork => {
     const work = localizeWork(rawWork, lang);
-    const lengths = audioLengthsFor(work);
     const length = ctx.preferredLengthFor(work);
     const saved = state.downloaded.has(`${work.id}-${length}`);
     const inActivePlan = activeRouteSet.has(work.id) || activeOptionalSet.has(work.id);
     const isPlaying = state.playing === work.id;
+    const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(work.id, lang);
     const canPlay = !ctx.billing || ctx.billing.canPlayAudio(work.id);
     const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
     const isMapped = work.locationPrecision === 'room' || work.locationPrecision === 'area';
@@ -46,9 +46,6 @@ export function audioRowsMarkup(ctx, items) {
         : isMapped
           ? 'mapped'
           : '';
-    const lengthSelect = lengths.length > 1
-      ? `<select data-audio-length="${esc(work.id)}" aria-label="${esc(tr('catalog.lengthAria', {title: work.title}))}">${lengths.map(opt => `<option value="${opt}" ${length === opt ? 'selected' : ''}>${esc(formatAudioLengthLabel(opt, lang))}</option>`).join('')}</select>`
-      : '';
     return `<article class="audio-row ${state.selected === work.id ? 'selected' : ''} ${isPlaying ? 'is-playing' : ''} ${inActivePlan ? 'in-myplan' : ''}" id="audio-row-${esc(work.id)}">
       <div class="audio-row-main" data-open-detail="${esc(work.id)}" role="button" tabindex="0">
         ${thumbMarkup(ctx, work, 'thumb-sm')}
@@ -63,7 +60,6 @@ export function audioRowsMarkup(ctx, items) {
         </div>
       </div>
       <div class="audio-row-controls">
-        ${lengthSelect}
         ${!canCustomize && inActivePlan
           ? `<span class="myplan-status-badge" role="status" aria-label="${esc(tr('catalog.inMyPlanShort'))}">
               <span class="btn-icon-slot" aria-hidden="true">✓</span>
@@ -73,8 +69,11 @@ export function audioRowsMarkup(ctx, items) {
               <span class="btn-icon-slot" aria-hidden="true">${canCustomize ? (inActivePlan ? '★' : '＋') : lockIconSvg()}</span>
               <span>${esc(inActivePlan ? tr('catalog.inMyPlanShort') : tr('catalog.addMyPlanShort'))}</span>
             </button>`}
-        <button type="button" class="play-btn ${isPlaying ? 'active' : ''} ${canPlay ? '' : 'is-audio-locked'}" data-audio-play="${esc(work.id)}" aria-label="${esc(!canPlay ? tr('paywall.lockedAudioAria') : isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${!canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.playAria'))}</span>` : isPlaying ? '⏸' : '▶'}</button>
-        <button type="button" class="save-btn ${canPlay || saved ? '' : 'is-audio-locked'}" data-audio-download="${esc(work.id)}" ${saved ? 'disabled' : ''}>${saved ? '✓' : !canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.saveBtn'))}</span>` : esc(tr('catalog.saveBtn'))}</button>
+        ${!hasAudio
+          ? `<button type="button" class="play-btn is-audio-preparing" disabled aria-label="${esc(tr('audio.preparingBtn'))}"><span>${esc(tr('audio.preparingBtn'))}</span></button>
+        <button type="button" class="save-btn is-audio-preparing" disabled>${esc(tr('audio.preparingBtn'))}</button>`
+          : `<button type="button" class="play-btn ${isPlaying ? 'active' : ''} ${canPlay ? '' : 'is-audio-locked'}" data-audio-play="${esc(work.id)}" aria-label="${esc(!canPlay ? tr('paywall.lockedAudioAria') : isPlaying ? tr('catalog.pauseAria') : tr('catalog.playAria'))}">${!canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.playAria'))}</span>` : isPlaying ? pauseIconSvg() : playIconSvg()}</button>
+        <button type="button" class="save-btn ${canPlay || saved ? '' : 'is-audio-locked'}" data-audio-download="${esc(work.id)}" ${saved ? 'disabled' : ''}>${saved ? '✓' : !canPlay ? `<span class="btn-icon-slot" aria-hidden="true">${lockIconSvg()}</span><span>${esc(tr('catalog.saveBtn'))}</span>` : esc(tr('catalog.saveBtn'))}</button>`}
       </div>
     </article>`;
   }).join('');
@@ -158,25 +157,14 @@ export function wireAudioRows(ctx) {
     btn.onclick = event => {
       event.stopPropagation();
       const id = btn.dataset.audioPlay;
-      const select = document.querySelector(`[data-audio-length="${id}"]`);
-      const length = select ? Number(select.value) : ctx.preferredLengthFor(byId[id]);
-      audio.toggleAudio(id, length);
-    };
-  });
-  document.querySelectorAll('[data-audio-length]').forEach(select => {
-    select.onchange = () => {
-      const id = select.dataset.audioLength;
-      state.audioDurations[id] = Number(select.value);
-      refreshAudioList(ctx);
+      audio.toggleAudio(id, ctx.preferredLengthFor(byId[id]));
     };
   });
   document.querySelectorAll('[data-audio-download]').forEach(btn => {
     btn.onclick = event => {
       event.stopPropagation();
       const id = btn.dataset.audioDownload;
-      const select = document.querySelector(`[data-audio-length="${id}"]`);
-      const length = select ? Number(select.value) : ctx.preferredLengthFor(byId[id]);
-      audio.saveAudioButton(btn, id, length);
+      audio.saveAudioButton(btn, id, ctx.preferredLengthFor(byId[id]));
     };
   });
   document.querySelectorAll('.audio-list [data-catalog-add-work]').forEach(btn => {

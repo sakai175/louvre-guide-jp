@@ -31,7 +31,7 @@ assert.ok(works.filter(work => work.locationPrecision === 'room').length >= 155,
 assert.equal(works.filter(work => formatWorkLocation(work) === '展示室：確認中').length, 0, 'no works should remain unverified after official Louvre DB check');
 assert.match(formatWorkLocation(works.find(w => w.id === 'catalog-0023')), /貸出中/, 'loaned works must show loan status');
 assert.match(formatWorkLocation(works.find(w => w.id === 'catalog-0010')), /非展示/, 'off-view works must show off-view status');
-assert.deepEqual(audioLengthsFor(works.find(work => work.title === 'ナポレオン一世の戴冠式')), [60, 120]);
+assert.deepEqual(audioLengthsFor(works.find(work => work.title === 'ナポレオン一世の戴冠式')), [60], 'all works must use the unified single audio length');
 
 assert.deepEqual(priorityTierFor(works.find(w => w.id === 'mona')), {key: 'gold', label: '超有名', rank: 1});
 assert.deepEqual(priorityTierFor(works.find(w => w.id === 'catalog-0009')), {key: 'silver', label: '有名', rank: 2});
@@ -81,5 +81,5 @@ for (const lang of AUDIO_LANGS) {
     checkedTracks += 1;
   }
 }
-assert.equal(checkedTracks, AUDIO_LANGS.length * 215, 'all 6 languages must have all 215 MP3 tracks');
+assert.equal(checkedTracks, AUDIO_LANGS.length * works.length, 'all implemented audio languages must have all 200 unified MP3 tracks');
 console.log(`audio catalog (${AUDIO_LANGS.length} languages, ${checkedTracks} tracks): passed`);

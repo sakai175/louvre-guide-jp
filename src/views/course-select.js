@@ -6,8 +6,7 @@ import {esc, lockIconSvg, proLockPillMarkup} from '../app/ui-helpers.js';
 export function languageSelectView(ctx) {
   const lang = ctx.state.lang;
   const tr = key => t(key, null, lang);
-  const ordered = ['en', 'fr', 'ja', ...SUPPORTED_LANGS.map(item => item.code).filter(code => !['en', 'fr', 'ja'].includes(code))]
-    .map(code => SUPPORTED_LANGS.find(item => item.code === code));
+  const ordered = SUPPORTED_LANGS;
 
   return `<main class="course-screen language-screen">
     <h1>${esc(tr('app.splashLangLabel'))}</h1>

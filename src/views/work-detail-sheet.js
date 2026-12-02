@@ -1,7 +1,6 @@
-import {audioLengthsFor} from '../catalog.js';
-import {hasNativeAudio, localizeWork, t} from '../i18n.js';
+import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, formatClock, lockIconSvg, priorityBadgeMarkup, thumbMarkup} from '../app/ui-helpers.js';
+import {creatorMeta, esc, formatClock, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, skipBackIconSvg, skipForwardIconSvg, thumbMarkup} from '../app/ui-helpers.js';
 
 export function openWorkDetail(ctx, workId, roomWorkIds = null) {
   const work = ctx.byId[workId];
@@ -31,12 +30,12 @@ export function workDetailSheetMarkup(ctx) {
   const work = localizeWork(rawWork, lang);
   const plan = ctx.currentPlan();
   const planIdx = plan.ids.indexOf(work.id);
-  const lengths = audioLengthsFor(work);
   const length = ctx.preferredLengthFor(work);
   const inMyPlan = state.myPlanIds.includes(work.id);
   const myPlanOrder = inMyPlan ? state.myPlanIds.indexOf(work.id) + 1 : 0;
   const isViewed = state.viewed.has(work.id);
   const isPlaying = state.playing === work.id;
+  const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(work.id, lang);
   const canPlay = !ctx.billing || ctx.billing.canPlayAudio(work.id);
   const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const isLoaded = state.audio === player
@@ -61,7 +60,6 @@ export function workDetailSheetMarkup(ctx) {
   const siblings = state.detailRoomWorks.length > 1
     ? state.detailRoomWorks.map(id => byId[id]).filter(Boolean)
     : ctx.roomWorksFor(rawWork);
-  const singleGuideLabel = lengths[0] === 60 ? tr('audio.guideOneMin') : tr('audio.guideSec', {sec: lengths[0]});
 
   return `<div class="sheet-backdrop" data-close-detail></div>
   <section class="work-sheet ${state.largeText ? 'large-text' : ''}" role="dialog" aria-modal="true" aria-label="${esc(tr('detail.dialogAria', {title: work.title}))}">
@@ -98,22 +96,21 @@ export function workDetailSheetMarkup(ctx) {
       <div class="sheet-audio-box sticky-audio-box">
         <div class="sheet-audio-top">
           <h3>${esc(tr('detail.audioTitle'))}</h3>
-          ${lengths.length > 1
-            ? `<div class="durations">${lengths.map(opt => `<button type="button" class="chip ${length === opt ? 'active' : ''}" data-detail-duration="${opt}" data-detail-work="${esc(work.id)}">${esc(formatAudioLengthLabel(opt, lang))}</button>`).join('')}</div>`
-            : `<span class="minor">${esc(tr('audio.guideDuration', {label: singleGuideLabel}))}</span>`}
         </div>
-        ${!hasNativeAudio(lang) ? `<p class="audio-lang-note">${esc(tr('audio.jpAudioNote'))}</p>` : ''}
+        ${!hasAudio ? `<p class="audio-lang-note">${esc(tr('audio.preparingNotice'))}</p>` : ''}
         <div class="sheet-seek-wrap">
-          <input type="range" min="0" max="1000" value="${ratio}" style="--seek-pct:${pct}%" data-seek data-seek-work="${esc(work.id)}" aria-label="${esc(tr('detail.seekAria'))}">
+          <input type="range" min="0" max="1000" value="${ratio}" style="--seek-pct:${pct}%" data-seek data-seek-work="${esc(work.id)}" aria-label="${esc(tr('detail.seekAria'))}" ${hasAudio ? '' : 'disabled'}>
           <div class="sheet-time-row">
             <span data-time-current data-time-work="${esc(work.id)}">${formatClock(current)}</span>
-            <span data-time-total data-time-work="${esc(work.id)}">${duration > 0 ? formatClock(duration) : '--:--'}</span>
+            <span data-time-total data-time-work="${esc(work.id)}">${hasAudio && duration > 0 ? formatClock(duration) : '--:--'}</span>
           </div>
         </div>
         <div class="sheet-player-controls ${planIdx >= 0 ? 'has-plan-nav' : ''}">
-          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx - 1}" ${planIdx <= 0 ? 'disabled' : ''}>${esc(tr('detail.prevWork'))}</button>` : ''}
-          <button type="button" class="primary sheet-play-main ${canPlay ? '' : 'is-audio-locked'}" data-detail-play="${esc(work.id)}">${canPlay ? '' : lockIconSvg()}<span>${esc(playBtnLabel)}</span></button>
-          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx + 1}" ${planIdx >= plan.ids.length - 1 ? 'disabled' : ''}>${esc(tr('detail.nextWork'))}</button>` : ''}
+          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx - 1}" ${planIdx <= 0 ? 'disabled' : ''}>${skipBackIconSvg('is-inline')}<span>${esc(tr('detail.prevWork'))}</span></button>` : ''}
+          ${!hasAudio
+            ? `<button type="button" class="primary sheet-play-main is-audio-preparing" disabled><span>${esc(tr('audio.preparingBtn'))}</span></button>`
+            : `<button type="button" class="primary sheet-play-main ${canPlay ? '' : 'is-audio-locked'}" data-detail-play="${esc(work.id)}">${!canPlay ? lockIconSvg() : isPlaying ? pauseIconSvg('is-inline') : playIconSvg('is-inline')}<span>${esc(playBtnLabel)}</span></button>`}
+          ${planIdx >= 0 ? `<button type="button" class="secondary sheet-nav-btn" data-plan-step="${planIdx + 1}" ${planIdx >= plan.ids.length - 1 ? 'disabled' : ''}><span>${esc(tr('detail.nextWork'))}</span>${skipForwardIconSvg('is-inline')}</button>` : ''}
         </div>
         ${state.audioError ? `<p class="audio-error" role="alert">${esc(state.audioError)}</p>` : ''}
       </div>
@@ -153,20 +150,6 @@ export function wireWorkDetailSheet(ctx) {
     btn.onclick = () => {
       state.detailWorkId = btn.dataset.switchDetail;
       ctx.render();
-    };
-  });
-  document.querySelectorAll('[data-detail-duration]').forEach(btn => {
-    btn.onclick = () => {
-      const workId = btn.dataset.detailWork;
-      const length = Number(btn.dataset.detailDuration);
-      if (state.audio === audio.player && state.player.workId === workId) {
-        audio.saveCurrentPosition({persist: true});
-      }
-      state.duration = length;
-      state.audioDurations[workId] = length;
-      ctx.persistState();
-      if (state.playing === workId) audio.toggleAudio(workId, length);
-      else ctx.render();
     };
   });
   document.querySelectorAll('[data-detail-play]').forEach(btn => {

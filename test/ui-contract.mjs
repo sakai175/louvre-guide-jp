@@ -104,8 +104,8 @@ assert.match(main, /data-set-lang/, 'language switcher controls must exist');
 assert.doesNotMatch(splashSource, /data-splash-lang|data-splash-start/, 'splash must not ask for language selection');
 const languageMarkup = languageSelectView({state: {lang: 'ja'}});
 assert.match(languageMarkup, /class="home-language-list"/, 'language page must offer a scrollable list');
-assert.ok(languageMarkup.indexOf('data-set-lang="en"') < languageMarkup.indexOf('data-set-lang="fr"')
-  && languageMarkup.indexOf('data-set-lang="fr"') < languageMarkup.indexOf('data-set-lang="ja"'), 'language page must show English, French, Japanese first');
+const renderedLangOrder = [...languageMarkup.matchAll(/data-set-lang="([^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(renderedLangOrder, ['en', 'es', 'fr', 'de', 'it', 'ja'], 'language page must list English, Spanish, French, German, Italian, Japanese in exact order');
 assert.match(languageMarkup, /data-language-next/, 'language page must have a next button');
 assert.doesNotMatch(courseSource.split('export function courseSelectView')[1].split('export function wireCourseSelect')[0], /home-language-list|data-set-lang/, 'route page must not repeat language selection');
 assert.match(splashSource, /appPhase = 'select_language'/, 'splash must lead to the language page');
@@ -125,7 +125,7 @@ assert.match(css, /@keyframes\s+tour-pop-bounce/, 'onboarding tour pop bounce ke
 assert.match(main, /progress-next-strip/, 'plan tab progress area must surface next-stop quick action strip');
 assert.match(sw, /serveAudioWithRange/, 'Service Worker must support HTTP 206 Range responses for offline audio seeking');
 assert.match(sw, /const AUDIO = 'louvre-audio-v3';/, 'AUDIO cache name must stay stable so saved user audio is not wiped');
-for (const code of ['en', 'fr', 'zh', 'ko', 'es']) {
+for (const code of ['en', 'es', 'fr']) {
   assert.ok(sw.includes(`'./src/locales/works.${code}.json'`), `Service Worker must precache works.${code}.json for offline multilingual support`);
 }
 assert.match(sw, /fetchWithTimeout/, 'Service Worker navigate requests must use a timeout fallback for museum Lie-Fi');
@@ -162,8 +162,9 @@ assert.match(css, /\.audio-settings-sheet\s*\{[^}]*min-height:\s*86dvh/s, 'audio
 assert.match(css, /\.rate-tick\s*\{[^}]*calc\(var\(--tick-pos,\s*0\)\s*\*\s*\(100%\s*-\s*var\(--rate-thumb\)\)\s*\+\s*var\(--rate-thumb\)\s*\/\s*2\)/s, 'speed tick labels must align mathematically with the slider thumb center');
 const audioTabSrc = await readFile(new URL('../src/views/audio-tab.js', import.meta.url), 'utf8');
 assert.doesNotMatch(audioTabSrc, /audio-settings-trigger/, 'audio catalog header must not display the redundant audio settings button below the title');
+assert.doesNotMatch(main, /data-audio-length|data-default-duration|data-detail-duration/, 'multi-length audio switching controls must be completely removed');
 assert.match(audioTabSrc, /!canCustomize && inActivePlan[\s\S]*?myplan-status-badge/, 'free-plan included works in audio catalog must render a non-locked status badge instead of a contradictory lock+added button');
-assert.match(css, /\.audio-row-controls\s*\{[^}]*width:\s*100%/s, 'audio catalog row controls must fill the full card width without left whitespace');
+assert.match(css, /\.audio-row-controls\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*width:\s*100%/s, 'audio catalog row controls must align the 3 remaining buttons evenly across the full card width');
 assert.match(css, /\.audio-row-controls\s+\.save-btn\s*\{[^}]*min-height:\s*54px/s, 'audio catalog row controls must be 1.5x taller (54px)');
 assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define light theme-color meta tag');
 assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define dark theme-color meta tag');
@@ -189,6 +190,9 @@ assert.match(css, /\.paywall-modal-cancel-btn\s*\{[^}]*border-radius:\s*14px/s, 
 assert.match(main, /function lockIconSvg/, 'locked controls must provide clean monochrome SVG lock icon helper');
 assert.match(main, /ui-lock-icon/, 'locked controls must use ui-lock-icon monochrome SVG class');
 assert.doesNotMatch(main, /🔒/, 'OS standard lock emoji must be completely removed from UI source');
+assert.match(main, /function playIconSvg/, 'audio player controls must provide unified monochrome SVG icons');
+assert.match(main, /ui-media-icon/, 'audio player controls must use ui-media-icon monochrome SVG class');
+assert.doesNotMatch(main, /[⏮⏭⏸▶]/, 'OS standard media playback emojis must be completely removed from UI source');
 assert.match(css, /\.uat-debug-bar/, 'persistent UAT bar styles must exist');
 assert.match(main, /mediaSession/, 'Media Session API integration must be wired');
 assert.match(sw, /floor-map-geo\.js/, 'Service Worker must cache floor-map-geo.js for offline map support');

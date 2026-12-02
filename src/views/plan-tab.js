@@ -2,7 +2,7 @@ import {destinationWorkId} from '../route-progress.js';
 import {catalogWorks} from '../catalog.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
-import {creatorMeta, esc, formatAudioLengthLabel, lockIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {creatorMeta, esc, formatAudioLengthLabel, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
   if (!ctx.state.bulkSaveOpen) return '';
@@ -20,11 +20,12 @@ export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
         ${items.map(rawWork => {
           const work = localizeWork(rawWork, lang);
           const length = ctx.preferredLengthFor(rawWork);
-          const saved = ctx.state.downloaded.has(`${work.id}-${length}`);
-          return `<label class="bulk-save-item ${saved ? 'is-saved' : ''}">
-            <input type="checkbox" data-bulk-save-work="${esc(work.id)}" ${saved ? 'disabled' : ''} ${ctx.state.bulkSaveSelectedIds.has(work.id) ? 'checked' : ''}>
+          const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(work.id, lang);
+          const saved = hasAudio && ctx.state.downloaded.has(`${work.id}-${length}`);
+          return `<label class="bulk-save-item ${saved ? 'is-saved' : ''} ${hasAudio ? '' : 'is-audio-preparing'}">
+            <input type="checkbox" data-bulk-save-work="${esc(work.id)}" ${saved || !hasAudio ? 'disabled' : ''} ${hasAudio && ctx.state.bulkSaveSelectedIds.has(work.id) ? 'checked' : ''}>
             ${thumbMarkup(ctx, work, 'thumb-xs')}
-            <span><strong>${esc(work.title)}</strong><small>${esc(saved ? tr('plan.bulkSaveSaved') : formatAudioLengthLabel(length, lang))}</small></span>
+            <span><strong>${esc(work.title)}</strong><small>${esc(!hasAudio ? tr('audio.preparingBtn') : saved ? tr('plan.bulkSaveSaved') : formatAudioLengthLabel(length, lang))}</small></span>
           </label>`;
         }).join('')}
       </div>
@@ -90,6 +91,7 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
       const isViewed = state.viewed.has(id);
       const isDest = id === destId;
       const isPlaying = state.playing === id;
+      const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(id, lang);
       const audioAllowed = canPlay(id);
       return `<li class="plan-card is-optional ${isDest ? 'is-destination' : ''} ${isViewed ? 'is-viewed' : ''}">
         <div class="plan-card-main" data-open-detail="${esc(id)}" role="button" tabindex="0">
@@ -114,7 +116,9 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
               <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
               <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
             </button>
-            <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(id)}">${audioAllowed ? '' : lockIconSvg()}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>
+            ${!hasAudio
+              ? `<button type="button" class="action-chip play-chip is-audio-preparing" disabled><span>${esc(tr('audio.preparingBtn'))}</span></button>`
+              : `<button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(id)}">${!audioAllowed ? lockIconSvg() : isPlaying ? pauseIconSvg('is-inline') : playIconSvg('is-inline')}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>`}
             ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
           </div>
           <div class="plan-card-action-row">
@@ -176,14 +180,18 @@ export function planTabView(ctx, hasMini) {
     || null;
   const nextWork = nextRawWork ? localizeWork(nextRawWork, lang) : null;
   const isAllDone = items.length > 0 && viewedInPlan === items.length && optionalItems.every(w => state.viewed.has(w.id));
-  const allSaved = items.length > 0 && items.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
+  const availableAudioItems = items.filter(w => !ctx.hasAudioFor || ctx.hasAudioFor(w.id, lang));
+  const hasAnyAudio = availableAudioItems.length > 0;
+  const allSaved = hasAnyAudio && availableAudioItems.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
   const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const canPlay = id => !ctx.billing || ctx.billing.canPlayAudio(id);
   const saveBtnText = state.bulkDownload.active
     ? tr('plan.savingBulk', {done: state.bulkDownload.done, total: state.bulkDownload.total})
-    : allSaved
-      ? tr('plan.allSaved')
-      : tr('plan.saveCourseBtn');
+    : !hasAnyAudio
+      ? tr('audio.preparingBtn')
+      : allSaved
+        ? tr('plan.allSaved')
+        : tr('plan.saveCourseBtn');
   return `<main class="tab-screen plan-screen ${hasMini ? 'has-mini-player' : ''}">
     <section class="plan-summary-card ${isAllDone ? 'is-complete' : ''}">
       <div class="plan-summary-top">
@@ -218,7 +226,7 @@ export function planTabView(ctx, hasMini) {
         ${!plan.isShared ? `<button type="button" class="secondary compact-btn ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></button>` : ''}
         <button type="button" class="secondary compact-btn" data-open-share-modal="${items.length ? 'export' : 'import'}">${esc(tr('share.shareBtn'))}</button>
         ${plan.isShared ? `<button type="button" class="secondary compact-btn" data-copy-active-shared>${esc(tr('share.copyToMyPlanBtn'))}</button>` : ''}
-        ${items.length ? `<button type="button" class="secondary compact-btn" data-bulk-download ${state.bulkDownload.active || allSaved ? 'disabled' : ''}>${esc(saveBtnText)}</button>` : ''}
+        ${items.length ? `<button type="button" class="secondary compact-btn ${hasAnyAudio ? '' : 'is-audio-preparing'}" data-bulk-download ${state.bulkDownload.active || allSaved || !hasAnyAudio ? 'disabled' : ''}>${esc(saveBtnText)}</button>` : ''}
       </div>
     </section>
 
@@ -232,6 +240,7 @@ export function planTabView(ctx, hasMini) {
         const isViewed = state.viewed.has(work.id);
         const isDest = work.id === destId;
         const isPlaying = state.playing === work.id;
+        const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(work.id, lang);
         const audioAllowed = canPlay(work.id);
         const hasMap = navigationIndex.nodes.has(`work:${work.id}`);
         const est = estimates[work.id];
@@ -259,7 +268,9 @@ export function planTabView(ctx, hasMini) {
                 <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
                 <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
               </button>
-              <button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(work.id)}">${audioAllowed ? '' : lockIconSvg()}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>
+              ${!hasAudio
+                ? `<button type="button" class="action-chip play-chip is-audio-preparing" disabled><span>${esc(tr('audio.preparingBtn'))}</span></button>`
+                : `<button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(work.id)}">${!audioAllowed ? lockIconSvg() : isPlaying ? pauseIconSvg('is-inline') : playIconSvg('is-inline')}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>`}
               ${hasMap ? `<button type="button" class="action-chip" data-show-map="${esc(work.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
               ${!plan.isCustom && !plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
             </div>

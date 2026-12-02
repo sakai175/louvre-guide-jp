@@ -54,6 +54,31 @@ export function lockIconSvg(extraClass = '') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1" fill="currentColor" stroke="none"/></svg>`;
 }
 
+export function playIconSvg(extraClass = '') {
+  const cls = extraClass ? `ui-media-icon is-play ${extraClass}` : 'ui-media-icon is-play';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="7.5 5 19.5 12 7.5 19 7.5 5"/></svg>`;
+}
+
+export function pauseIconSvg(extraClass = '') {
+  const cls = extraClass ? `ui-media-icon is-pause ${extraClass}` : 'ui-media-icon is-pause';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>`;
+}
+
+export function skipBackIconSvg(extraClass = '') {
+  const cls = extraClass ? `ui-media-icon is-skip ${extraClass}` : 'ui-media-icon is-skip';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="18.5 18.5 9.5 12 18.5 5.5 18.5 18.5"/><line x1="6" y1="6" x2="6" y2="18"/></svg>`;
+}
+
+export function skipForwardIconSvg(extraClass = '') {
+  const cls = extraClass ? `ui-media-icon is-skip ${extraClass}` : 'ui-media-icon is-skip';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5.5 5.5 14.5 12 5.5 18.5 5.5 5.5"/><line x1="18" y1="6" x2="18" y2="18"/></svg>`;
+}
+
+export function closeIconSvg(extraClass = '') {
+  const cls = extraClass ? `ui-media-icon is-close ${extraClass}` : 'ui-media-icon is-close';
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>`;
+}
+
 export function proLockPillMarkup(label, {tone = 'gold', compact = false} = {}) {
   return `<span class="pro-lock-pill is-${tone} ${compact ? 'is-compact' : ''}">${lockIconSvg()}<span>${esc(label)}</span></span>`;
 }
