@@ -279,18 +279,20 @@ assert.match(destinationFloor, /class="route-destination"/, 'next artwork should
 const routeIds = ['victory','mona','liberty'];
 const initialProgress = navigationStateFromRoute(navigationIndex, routeIds);
 const initialNavigation = buildNavigationView(navigationIndex, initialProgress);
-const entranceFloor = floorMapMarkup({floor:-2, floorLabel:'−2階', works, selectedId:'victory', navigation:initialNavigation});
+const entranceFloor = floorMapMarkup({floor:-2, floorLabel:'−2階', works, selectedId:'victory', navigation:initialNavigation, routeWorkIds:routeIds});
 assert.match(entranceFloor, /class="route-active"/, 'entrance to first work must be the active route');
-const initialFirstFloor = floorMapMarkup({floor:1, floorLabel:'1階', works, selectedId:'victory', navigation:initialNavigation});
+const initialFirstFloor = floorMapMarkup({floor:1, floorLabel:'1階', works, selectedId:'victory', navigation:initialNavigation, routeWorkIds:routeIds});
 assert.doesNotMatch(initialFirstFloor, /class="route-planned"/, 'future pale-blue route lines must not clutter the map');
 assert.match(initialFirstFloor, /次の目的地/, 'the next destination must be visually identified');
+assert.match(initialFirstFloor, /1作品目へ/, 'the blue route legend must identify the first displayed artwork');
 
 const selectedSecondNavigation = buildNavigationView(navigationIndex, navigationStateForSelection(navigationIndex, routeIds, 'mona'));
-const selectedSecondFloor = floorMapMarkup({floor:1, floorLabel:'1階', works, selectedId:'mona', navigation:selectedSecondNavigation});
+const selectedSecondFloor = floorMapMarkup({floor:1, floorLabel:'1階', works, selectedId:'mona', navigation:selectedSecondNavigation, routeWorkIds:routeIds});
 assert.match(selectedSecondFloor, /区間の開始地点/, 'selected leg must label its previous work as the start');
 assert.match(selectedSecondFloor, /class="route-passed"/, 'legs before the selected work must be dotted');
 assert.match(selectedSecondFloor, /class="route-active"/, 'the selected work leg must be emphasized');
 assert.doesNotMatch(selectedSecondFloor, /class="route-planned"/, 'legs after the selected work must not draw pale-blue lines');
+assert.match(selectedSecondFloor, /2作品目へ/, 'the blue route legend must follow the displayed artwork number');
 
 const victoryProgress = advanceOnRouteAudio(navigationIndex, initialProgress, routeIds, 'victory').navigation;
 const arrivedProgress = advanceOnRouteAudio(navigationIndex, victoryProgress, routeIds, 'mona').navigation;

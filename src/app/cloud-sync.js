@@ -1,5 +1,6 @@
 import {SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured} from '../supabase-config.js';
 import {navigationStateFromRoute} from '../navigation.js';
+import {clampRate} from './state.js';
 
 export const AUTH_STORAGE_KEY = 'louvre-auth-session-v1';
 export const SYNC_META_KEY = 'louvre-sync-meta-v1';
@@ -114,9 +115,9 @@ export function mergeLocalAndCloudState(localState, cloudData) {
     duration: preferCloudSettings && Number.isFinite(cloudData.profile?.duration)
       ? cloudData.profile.duration
       : localState.duration,
-    playbackRate: preferCloudSettings && Number.isFinite(cloudData.profile?.playback_rate)
+    playbackRate: clampRate(preferCloudSettings && Number.isFinite(cloudData.profile?.playback_rate)
       ? cloudData.profile.playback_rate
-      : localState.playbackRate,
+      : localState.playbackRate),
     planMode: preferCloudPlan && cloudData.plan?.plan_mode ? cloudData.plan.plan_mode : localState.planMode,
     routeId: preferCloudPlan && cloudData.plan?.route_id ? cloudData.plan.route_id : localState.routeId,
     minutes: preferCloudPlan && Number.isFinite(cloudData.plan?.minutes) ? cloudData.plan.minutes : localState.minutes,
@@ -513,7 +514,7 @@ export function createAuthSyncController(ctx, client = createCloudSyncClient(), 
     state.autoPlayNext = Boolean(merged.autoPlayNext);
     state.largeText = Boolean(merged.largeText);
     state.duration = merged.duration;
-    state.playbackRate = merged.playbackRate;
+    state.playbackRate = clampRate(merged.playbackRate);
     if (merged.planMode === 'preset' || merged.planMode === 'myplan') {
       if (state.planMode !== 'shared') state.planMode = merged.planMode;
     }

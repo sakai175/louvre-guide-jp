@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readdir, readFile} from 'node:fs/promises';
 import {mapTabView} from '../src/views/map-tab.js';
 import {languageSelectView} from '../src/views/course-select.js';
+import {PLAYBACK_RATES} from '../src/app-config.js';
+import {clampRate} from '../src/app/state.js';
 
 async function loadSplitUiSources() {
   const appFiles = (await readdir(new URL('../src/app/', import.meta.url))).filter(f => f.endsWith('.js')).sort();
@@ -156,7 +158,11 @@ assert.match(css, /\.guide-push-enter\s*\{[^}]*guide-slide-from-right/, 'push/po
 assert.match(main, /data-seek/, 'Spotify-style player must provide interactive seek bar');
 assert.match(main, /data-open-audio-settings/, 'top-right audio settings trigger must exist');
 assert.match(main, /data-rate-slider/, 'audio settings must include playback speed adjustment');
-assert.match(main, /step="0\.2"/, 'audio speed slider must step in 0.2x increments');
+assert.deepEqual(PLAYBACK_RATES, [1, 1.25, 1.5, 1.75, 2], 'audio speed presets must use the requested five rates');
+assert.equal(clampRate(Number.NaN), 1, 'audio speed must default to 1x');
+assert.equal(clampRate(0.8), 1, 'legacy speeds below 1x must migrate to 1x');
+assert.equal(clampRate(1.4), 1.5, 'legacy speeds must migrate to the nearest supported rate');
+assert.match(main, /step="0\.25"/, 'audio speed slider must step in 0.25x increments');
 assert.match(main, /data-rate-tick=/, 'audio speed slider must plot tick marks aligned to each rate step');
 assert.match(css, /\.audio-settings-sheet\s*\{[^}]*min-height:\s*86dvh/s, 'audio settings sheet must open tall near the top of the viewport');
 assert.match(css, /\.rate-tick\s*\{[^}]*calc\(var\(--tick-pos,\s*0\)\s*\*\s*\(100%\s*-\s*var\(--rate-thumb\)\)\s*\+\s*var\(--rate-thumb\)\s*\/\s*2\)/s, 'speed tick labels must align mathematically with the slider thumb center');

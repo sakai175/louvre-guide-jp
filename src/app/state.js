@@ -1,4 +1,4 @@
-import {STANDARD_AUDIO_DURATION} from '../app-config.js';
+import {PLAYBACK_RATES, STANDARD_AUDIO_DURATION} from '../app-config.js';
 import {buildNavigationView, navigationStateFromRoute} from '../navigation.js';
 import {validStoredProgress} from '../route-progress.js';
 import {audioLengthsFor} from '../catalog.js';
@@ -22,7 +22,9 @@ export function readPersistedState() {
 export const clampRate = value => {
   const num = Number(value);
   if (!Number.isFinite(num)) return 1;
-  return Math.round(Math.min(2, Math.max(0.5, num)) * 100) / 100;
+  return PLAYBACK_RATES.reduce((nearest, rate) => (
+    Math.abs(rate - num) < Math.abs(nearest - num) ? rate : nearest
+  ), PLAYBACK_RATES[0]);
 };
 
 export function createAppStore({

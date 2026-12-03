@@ -67,7 +67,7 @@ export function audioSettingsModalMarkup(ctx) {
         <span class="rate-value-badge" data-rate-readout>${formatRate(state.playbackRate)}</span>
       </div>
       <div class="rate-slider-wrap">
-        <input class="rate-slider" type="range" min="${minRate}" max="${maxRate}" step="0.2" value="${clampedRate}" style="--rate-ratio:${rateRatio.toFixed(6)}" data-rate-slider aria-label="${esc(tr('mini.speedSliderAria'))}">
+        <input class="rate-slider" type="range" min="${minRate}" max="${maxRate}" step="0.25" value="${clampedRate}" style="--rate-ratio:${rateRatio.toFixed(6)}" data-rate-slider aria-label="${esc(tr('mini.speedSliderAria'))}">
         <div class="rate-slider-scale" aria-hidden="true">
           ${PLAYBACK_RATES.map(r => {
             const pos = (r - minRate) / (maxRate - minRate);

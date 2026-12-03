@@ -988,7 +988,7 @@ function wrapHudText(text, maxChars = 14) {
   return lines;
 }
 
-function mapHudMarkup({floorLabel, continuationFloors, hasConstruction = false, hasRestArea = false, hasExhibition = false, facilityTypes = [], lang = getLang()}) {
+function mapHudMarkup({floorLabel, continuationFloors, routeTargetNumber = null, hasConstruction = false, hasRestArea = false, hasExhibition = false, facilityTypes = [], lang = getLang()}) {
   const x = 12;
   const y = 12;
   const width = 188;
@@ -997,6 +997,9 @@ function mapHudMarkup({floorLabel, continuationFloors, hasConstruction = false, 
     ? t('svg.continuation', {floors: continuationFloors.map(f => floorName(f, lang)).join(t('svg.roomJoin', null, lang))}, lang)
     : '';
   const contLines = contText ? wrapHudText(contText, lang === 'ja' ? 14 : 22) : [];
+  const routeTargetLabel = Number.isInteger(routeTargetNumber) && routeTargetNumber > 0
+    ? t('svg.hudToWork', {number: routeTargetNumber}, lang)
+    : t('svg.hudNext', null, lang);
 
   let cursorY = y + 36;
   const parts = [];
@@ -1065,7 +1068,7 @@ function mapHudMarkup({floorLabel, continuationFloors, hasConstruction = false, 
       <circle class="hud-dot hud-dot-dest" cx="${col1 + 5}" cy="${cursorY - 3.5}" r="4.8"/>
       <text class="hud-legend-text" x="${col1 + 15}" y="${cursorY}">${escapeHtml(t('svg.hudDest', null, lang))}</text>
       <line class="hud-line-active" x1="${col2}" y1="${cursorY - 3.5}" x2="${col2 + 16}" y2="${cursorY - 3.5}"/>
-      <text class="hud-legend-text" x="${col2 + 22}" y="${cursorY}">${escapeHtml(t('svg.hudNext', null, lang))}</text>
+      <text class="hud-legend-text" x="${col2 + 22}" y="${cursorY}">${escapeHtml(routeTargetLabel)}</text>
 
       <circle class="hud-dot hud-dot-route" cx="${col1 + 5}" cy="${cursorY + 15.5}" r="4.8"/>
       <text class="hud-legend-text" x="${col1 + 15}" y="${cursorY + 19}">${escapeHtml(t('svg.hudPlanned', null, lang))}</text>
@@ -1270,10 +1273,14 @@ export function floorMapMarkup({
   }).join('');
 
   const continuationFloors = (navigation?.routeFloors ?? []).filter(routeFloor => routeFloor !== floor);
+  const destinationRouteIndex = Array.isArray(routeWorkIds) && navigation?.destinationNode?.workId
+    ? routeWorkIds.indexOf(navigation.destinationNode.workId)
+    : -1;
   const facilityTypes = [...new Set(plan.facilities.map(f => f.type))];
   const hud = mapHudMarkup({
     floorLabel,
     continuationFloors,
+    routeTargetNumber: destinationRouteIndex >= 0 ? destinationRouteIndex + 1 : null,
     hasConstruction: Boolean(plan.hasConstruction),
     hasRestArea: Boolean(plan.hasRestArea),
     hasExhibition: Boolean(plan.hasExhibition),

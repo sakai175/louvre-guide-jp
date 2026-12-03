@@ -308,6 +308,7 @@ export const fr = Object.freeze({
   'svg.continuation': 'Suite : {floors}',
   'svg.hudDest': 'Suiv.',
   'svg.hudNext': 'Trajet',
+  'svg.hudToWork': 'Vers œuvre {number}',
   'svg.hudPlanned': 'Prévu',
   'svg.hudPassed': 'Passé',
   'svg.hudViewed': 'Vu',
