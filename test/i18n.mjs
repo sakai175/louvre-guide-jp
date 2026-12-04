@@ -57,6 +57,31 @@ for (const code of EXPECTED_LANGS) {
   }
 }
 
+// Japanese copy style: polite full sentences end with punctuation, while UI labels do not.
+const jaDict = dicts.ja;
+const sentenceLikeEnding = /(です|ます|ました|ません|ください|できます|ありません)(?:[）)])?$/;
+const sentenceHeadingKeys = new Set([
+  'app.errorTitle',
+  'loader.simpleTitle',
+  'plan.emptyTitle',
+  'share.incomingTitle'
+]);
+for (const [key, value] of Object.entries(jaDict)) {
+  if (sentenceLikeEnding.test(value) && !sentenceHeadingKeys.has(key)) {
+    assert.match(value, /[。！？…♪]$/, `${key} is a complete Japanese sentence and must end with punctuation`);
+  }
+  if (/(Btn|Button|Title|Label|Tab|Badge|Summary|Aria|Placeholder|Status|Eyebrow|Heading|Name|Option|Chip|Cta|Action)$/i.test(key)) {
+    assert.doesNotMatch(value, /。$/, `${key} is a Japanese UI label and must not end with a full stop`);
+  }
+}
+for (const work of works) {
+  for (const field of ['background', 'look']) {
+    if (work[field]?.trim()) {
+      assert.match(work[field], /[。！？…♪]$/, `${work.id}.${field} must end with Japanese punctuation`);
+    }
+  }
+}
+
 // 2. Language normalization, interpolation, and state switching
 assert.equal(normalizeLang('en-US'), 'en');
 assert.equal(normalizeLang('es-ES'), 'es');

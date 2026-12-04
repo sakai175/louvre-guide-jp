@@ -36,7 +36,7 @@ const synthetic = indexNavigationGraph({nodes:[
 assert.equal(findRoomCandidates(synthetic, [], '12').length, 2, 'same room number must return selectable candidates');
 const unavailable = correctLocation(synthetic, {destinationNodeId:'goal',passedNodeIds:[]}, 'room:b');
 assert.equal(unavailable.updated, false);
-assert.equal(unavailable.message, 'この地点から経路を作成できません。別の部屋番号を入力してください');
-assert.equal(correctLocation(index, base, 'missing').message, '部屋番号を確認してください');
+assert.equal(unavailable.message, 'この地点から経路を作成できません。別の部屋番号を入力してください。');
+assert.equal(correctLocation(index, base, 'missing').message, '部屋番号を確認してください。');
 
 console.log('manual location correction: passed');

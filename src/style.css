@@ -147,8 +147,8 @@
   --complete-badge-border:rgb(170 124 57 / 42%);
   --complete-badge-ink:var(--color-primary-dark);
   --complete-frame-glow:inset 0 0 0 1px rgb(170 124 57 / 22%), 0 10px 26px rgb(65 48 26 / 10%);
-  --font-sans:-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', 'Segoe UI', system-ui, sans-serif;
-  --font-serif:'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'Noto Serif CJK JP', Georgia, 'Times New Roman', serif;
+  --font-sans:'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'YuGothic', Meiryo, 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-serif:var(--font-sans);
   --radius-sm:8px;
   --radius-md:12px;
   --radius-lg:18px;
@@ -156,12 +156,13 @@
   color:var(--color-ink);
   background:var(--color-canvas);
   font-synthesis:weight;
+  font-kerning:normal;
 }
 
 * { box-sizing:border-box; }
 html { background:var(--color-canvas); overflow-x:hidden; }
-body { margin:0; min-width:320px; overflow-x:hidden; line-height:1.5; background:var(--bg-body); }
-button, select { font:inherit; }
+body { margin:0; min-width:320px; overflow-x:hidden; line-height:1.6; letter-spacing:.01em; font-weight:400; background:var(--bg-body); }
+button, input, textarea, select { font:inherit; letter-spacing:inherit; }
 button { cursor:pointer; }
 button:focus-visible, a:focus-visible, [role='button']:focus-visible { outline:3px solid var(--color-focus); outline-offset:3px; }
 a { color:var(--color-primary-dark); }
@@ -179,7 +180,7 @@ header {
 .brand { color:var(--color-ink); display:flex; align-items:center; gap:12px; text-decoration:none; min-width:0; }
 .brand b { display:block; font:600 16px var(--font-serif); letter-spacing:.04em; }
 .brand small { display:block; color:var(--color-muted); font-size:10px; margin-top:2px; }
-.mark { display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px; border:1.5px solid var(--color-primary); border-radius:50%; font:700 23px Georgia,serif; color:var(--color-primary); }
+.mark { display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px; border:1.5px solid var(--color-primary); border-radius:50%; font:700 23px var(--font-sans); color:var(--color-primary); }
 
 main { width:min(100%, 1120px); margin:auto; padding:0 24px 80px; }
 .eyebrow { color:var(--color-primary); font-size:10px; letter-spacing:.17em; font-weight:700; }

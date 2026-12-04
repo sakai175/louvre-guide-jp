@@ -3,13 +3,21 @@ import {getFloorName, getLang, localizeMapText, localizeWork, t} from './i18n.js
 
 const BASE_VIEW = Object.freeze({...floorGeoData.meta.viewBox});
 const MIN_VIEW_WIDTH = 280;
+const INITIAL_MAP_ZOOM = 1.6;
+const INITIAL_ENTRANCE_CENTER = Object.freeze({x: 544, y: 303});
+export const INITIAL_MAP_CAMERA_VIEW = Object.freeze({
+  x: INITIAL_ENTRANCE_CENTER.x - (BASE_VIEW.width / INITIAL_MAP_ZOOM) / 2,
+  y: INITIAL_ENTRANCE_CENTER.y - (BASE_VIEW.height / INITIAL_MAP_ZOOM) / 2,
+  width: BASE_VIEW.width / INITIAL_MAP_ZOOM,
+  height: BASE_VIEW.height / INITIAL_MAP_ZOOM
+});
 // Artwork pins are drawn PIN_SCALE times their original size so their numbers are a little larger than
 // room numbers (they grow with the map like room numbers do). Rooms whose pins would overlap are drawn as one
 // "N件" group; tapping a group fans its pins out around it ("spider"), without zooming.
 const PIN_SCALE = 1.3;
 const CLUSTER_DISTANCE = 22;
 // Shared camera viewBox across all floors so switching floors preserves the exact zoom level and visible area.
-const sharedView = {...BASE_VIEW};
+const sharedView = {...INITIAL_MAP_CAMERA_VIEW};
 // Builds the fanned-out pins of a group of the last rendered map (index = data-cluster).
 let spiderBuilders = [];
 

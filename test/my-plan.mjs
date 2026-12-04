@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {indexNavigationGraph, navigationStateFromRoute, buildNavigationView} from '../src/navigation.js';
 import {activePlanMeta, buildTimedRouteWorks, countPaceZones, formatMinutesLabel, moveMyPlanItem, optimizeFloorGroupedWorks, optimizeRemainingWorks, optimizeWorkOrder, paceSummaryFor, planStopEstimates, removeMyPlanItem, routableWorkIds, timeCourseBounds, toggleMyPlan} from '../src/my-plan.js';
 import {BILLING_STORAGE_KEY, FREE_AUDIO_WORK_IDS, FREE_DEFAULT_MINUTES, createBillingService} from '../src/app/billing.js';
-import {createAppStore, STORAGE_KEY} from '../src/app/state.js';
+import {createAppStore, INITIAL_MAP_FLOOR, STORAGE_KEY} from '../src/app/state.js';
 import {createPlanActions} from '../src/app/plan-actions.js';
 import {planTabView} from '../src/views/plan-tab.js';
 import {audioRowsMarkup, catalogAddSheetMarkup} from '../src/views/audio-tab.js';
@@ -195,10 +195,16 @@ const planHtmlWithOptional = planTabView({...ctx, artworkImages: {}, appBase: ne
 assert.match(planHtmlWithOptional, /data-promote-optional/, 'optional work must appear below the route');
 assert.match(planHtmlWithOptional, /plan-optional-divider/, 'optional section must be clearly visually separated from the main plan');
 assert.match(planHtmlWithOptional, /plan-card is-optional/, 'optional cards must have distinct styling from main plan cards');
+assert.equal([...planHtmlWithOptional.matchAll(/data-toggle-viewed=/g)].length, 1, 'only the top next-work pickup may advance viewed progress');
+assert.match(planHtmlWithOptional, /class="done-quick-cta"[^>]*data-toggle-viewed[^>]*>次のルートに進む<\/button>/, 'the top pickup action must use the next-route label');
+const mainPlanCardsHtml = planHtmlWithOptional.slice(planHtmlWithOptional.indexOf('<ol class="plan-list">'), planHtmlWithOptional.indexOf('plan-optional-divider'));
+assert.doesNotMatch(mainPlanCardsHtml, /data-toggle-viewed/, 'main plan cards must not render a duplicate done action');
+assert.match(mainPlanCardsHtml, /plan-card-action-row[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?data-remove-plan-work/, 'main plan card actions must keep play, map, and remove in one equal-width row');
 assert.doesNotMatch(planHtmlWithOptional, /status-pill optional/, 'optional cards must not repeat the redundant optional badge inside the optional section');
 const optionalSectionHtml = planHtmlWithOptional.slice(planHtmlWithOptional.indexOf('plan-optional-list'));
 assert.match(optionalSectionHtml, /<span class="status-pill(?:\s+(?:dest|done))?">/, 'optional cards must always render a single-line status pill matching main plan cards');
-assert.match(optionalSectionHtml, /plan-card-actions is-optional-actions[\s\S]*?plan-card-action-row[\s\S]*?data-toggle-viewed[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?<\/div>\s*<div class="plan-card-action-row">[\s\S]*?data-promote-optional[\s\S]*?data-remove-optional/, 'optional card buttons must stay fixed in a 2-row layout (top: done/play/map, bottom: promote/remove)');
+assert.doesNotMatch(optionalSectionHtml, /data-toggle-viewed/, 'optional cards must not render a duplicate done action');
+assert.match(optionalSectionHtml, /plan-card-actions is-optional-actions[\s\S]*?plan-card-action-row[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?<\/div>\s*<div class="plan-card-action-row">[\s\S]*?data-promote-optional[\s\S]*?data-remove-optional/, 'optional card buttons must stay fixed in a 2-row layout (top: play/map, bottom: promote/remove)');
 for (const w of extraOptionalCandidates) {
   assert.equal(actions.removeOptionalWorkFromActivePlan(w.id), true);
 }
@@ -242,6 +248,7 @@ const restoredStore = createAppStore({
   persistedBoot: JSON.parse(saved.get(STORAGE_KEY)), skipSplashImmediate: true,
   appBase: new URL('../', import.meta.url)
 });
+assert.equal(restoredStore.state.floor, INITIAL_MAP_FLOOR, 'each app session must initially open the map on floor -2 even when another floor was persisted');
 restoredStore.state.routeId = theme.id;
 assert.deepEqual(restoredStore.currentPlan().ids, store.state.routeEdits[theme.id], 'edited routes must survive app reload');
 assert.deepEqual(restoredStore.state.optionalWorkIds[theme.id], [unmappedWork.id], 'optional works must survive app reload');

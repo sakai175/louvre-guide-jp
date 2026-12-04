@@ -9,6 +9,7 @@ import {detectBrowserLang, normalizeLang, setLang} from '../i18n.js';
 
 export const STORAGE_KEY = 'louvre-guide-state-v3';
 export const SESSION_PROGRESS_KEY = 'louvre-route-progress-v2';
+export const INITIAL_MAP_FLOOR = -2;
 
 export function readPersistedState() {
   try {
@@ -105,7 +106,7 @@ export function createAppStore({
     incomingSharedPlan: null,
     shareModal: {open: false, mode: 'export', titleDraft: '', importDraft: '', error: '', scanning: false},
     viewed: new Set(Array.isArray(persistedBoot?.viewed) ? persistedBoot.viewed.filter(id => byId[id]) : []),
-    floor: Number.isFinite(persistedBoot?.floor) ? persistedBoot.floor : -2,
+    floor: INITIAL_MAP_FLOOR,
     selected: persistedBoot?.selected && byId[persistedBoot.selected] ? persistedBoot.selected : null,
     detailWorkId: null,
     detailRoomWorks: [],
@@ -235,6 +236,8 @@ export function createAppStore({
   }
 
   restoreInitialNavigation();
+  // The first map shown in each app session always starts at the Pyramid entrance floor.
+  state.floor = INITIAL_MAP_FLOOR;
   if (!state.selected) {
     state.selected = currentPlan().ids[0] ?? works[0]?.id ?? null;
   }

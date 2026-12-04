@@ -50,6 +50,11 @@ assert.ok(catalogWorks(works, {filter:'top'}).every(work => priorityTierFor(work
 assert.ok(catalogWorks(works, {filter:'famous'}).every(work => priorityTierFor(work).key === 'silver'));
 assert.ok(catalogWorks(works, {filter:'masterpiece'}).every(work => priorityTierFor(work).key === 'bronze'));
 assert.equal(catalogWorks(works, {filter:'myplan', myPlanIds:['mona', 'venus']}).length, 2);
+assert.deepEqual(
+  catalogWorks(works, {filter:'saved', savedWorkIds:new Set(['mona', 'venus'])}).map(work => work.id).sort(),
+  ['mona', 'venus'],
+  'saved filter must return only artworks with offline audio'
+);
 
 const ranked = catalogWorks(works, {sort:'rank-asc'});
 assert.equal(ranked[0].id, 'mona');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, orthogonalizePoints, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
+import {INITIAL_MAP_CAMERA_VIEW, clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, orthogonalizePoints, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
 import {floorGeoData} from '../src/floor-map-geo.js';
 import {buildNavigationView, indexNavigationGraph, navigationStateForSelection, navigationStateFromRoute} from '../src/navigation.js';
 import {advanceOnRouteAudio} from '../src/route-progress.js';
@@ -9,6 +9,10 @@ const works = JSON.parse(await readFile(new URL('../src/works.json', import.meta
 const navigationGraph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
 const navigationIndex = indexNavigationGraph(navigationGraph);
 const layers = ['wings', 'rooms', 'corridors', 'connections', 'doors', 'facilities', 'artworks', 'labels', 'alerts', 'route'];
+const initialViewBox = `${INITIAL_MAP_CAMERA_VIEW.x} ${INITIAL_MAP_CAMERA_VIEW.y} ${INITIAL_MAP_CAMERA_VIEW.width} ${INITIAL_MAP_CAMERA_VIEW.height}`;
+
+assert.deepEqual(getMapCameraView(), INITIAL_MAP_CAMERA_VIEW, 'initial map camera must center the -2F Pyramid entrance');
+assert.equal(getMapZoomPercent(), 160, 'initial map camera must use a readable medium 160% zoom');
 
 function extractPins(svg) {
   return [...svg.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.-]+),([0-9.-]+)"(?: data-pin-dir="([^"]+)")?(?: data-pin-anchor="([0-9.-]+),([0-9.-]+)")?/g)]
@@ -51,7 +55,7 @@ for (const floor of [2, 1, 0, -1, -2]) {
   assert.ok(plan, `floor ${floor} GeoJSON plan must exist`);
   assert.ok(floor === -2 ? plan.rooms.length >= 2 : plan.rooms.length > 10, `floor ${floor} must contain real architectural room polygons`);
   const markup = floorMapMarkup({floor, floorLabel:String(floor), works, selectedId:null});
-  assert.match(markup, /viewBox="0 0 960 600"/, `floor ${floor} needs a stable viewBox`);
+  assert.ok(markup.includes(`viewBox="${initialViewBox}"`), `floor ${floor} needs the shared entrance-centered initial viewBox`);
   assert.match(markup, /role="img"/, `floor ${floor} needs an image role`);
   for (const layer of layers) {
     assert.ok(markup.includes(`data-layer="${layer}"`), `floor ${floor} is missing ${layer} layer`);

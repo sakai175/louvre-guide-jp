@@ -4,6 +4,35 @@ import {SUPPORTED_LANGS, t} from '../i18n.js';
 import {esc, formatRate} from '../app/ui-helpers.js';
 import {startOnboardingTour} from './onboarding-tour.js';
 
+function settingsIconSvg(kind) {
+  const paths = {
+    audio: '<path d="M5 10v4h3l4 3V7l-4 3z"/><path d="M15 9.2c1.5 1.5 1.5 4.1 0 5.6M17.8 6.7c2.9 2.9 2.9 7.7 0 10.6"/>',
+    billing: '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 10h16M8 15h3"/>',
+    account: '<circle cx="12" cy="8" r="3.2"/><path d="M5.5 19c.7-3.4 3-5.2 6.5-5.2s5.8 1.8 6.5 5.2"/>',
+    appearance: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4"/>',
+    offline: '<path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M5 17.5v2h14v-2"/>',
+    support: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 3.3 2.4c-.9.4-1.2 1-1.2 1.8M12 17h.01"/>',
+    info: '<path d="M4 5.5h6.5A3.5 3.5 0 0 1 14 9v10a3.5 3.5 0 0 0-3.5-3.5H4z"/><path d="M20 5.5h-6.5A3.5 3.5 0 0 0 10 9v10a3.5 3.5 0 0 1 3.5-3.5H20z"/>'
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[kind] || paths.info}</svg>`;
+}
+
+function settingsDisclosure({id, title, summary, body, kind = 'info', className = ''}) {
+  return `<section class="settings-disclosure ${className}" data-settings-disclosure>
+    <button type="button" class="settings-disclosure-toggle" data-settings-toggle aria-expanded="false" aria-controls="${id}">
+      <span class="settings-disclosure-icon">${settingsIconSvg(kind)}</span>
+      <span class="settings-disclosure-copy">
+        <strong>${esc(title)}</strong>
+        <small>${esc(summary)}</small>
+      </span>
+      <svg class="settings-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
+    </button>
+    <div class="settings-disclosure-panel" id="${id}" aria-hidden="true" inert>
+      <div class="settings-disclosure-panel-inner">${body}</div>
+    </div>
+  </section>`;
+}
+
 export function settingsTabView(ctx, hasMini) {
   const {state, sources, imageCredits} = ctx;
   const lang = state.lang;
@@ -25,8 +54,7 @@ export function settingsTabView(ctx, hasMini) {
       : auth.pending
         ? tr('auth.syncPending')
         : tr('auth.syncIdle');
-  const accountCard = `<section class="settings-card account-sync-card" aria-label="${esc(tr('auth.sectionTitle'))}">
-      <h2>${esc(tr('auth.sectionTitle'))}</h2>
+  const accountBody = `<div class="account-sync-card" aria-label="${esc(tr('auth.sectionTitle'))}">
       <p class="account-note">${esc(tr('auth.guestNote'))}</p>
       ${!auth.configured
         ? `<p class="account-status-muted">${esc(tr('auth.notConfigured'))}</p>`
@@ -53,7 +81,7 @@ export function settingsTabView(ctx, hasMini) {
               ${auth.message ? `<p class="auth-msg-ok" role="status">${esc(auth.message)}</p>` : ''}
               ${auth.error ? `<p class="room-error" role="alert">${esc(auth.error)}</p>` : ''}
             </div>`}
-    </section>`;
+    </div>`;
 
   const isPaid = ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser);
   const activePlanId = ctx.billing?.getActivePlanId?.() || null;
@@ -73,8 +101,7 @@ export function settingsTabView(ctx, hasMini) {
   const paidTitle = activePlanName
     ? `${tr('settings.billingPaidStatus')} · ${activePlanName}`
     : tr('settings.billingPaidStatus');
-  const billingCard = `<section class="settings-card billing-status-card" aria-label="${esc(tr('settings.billingSectionTitle'))}">
-      <h2>${esc(tr('settings.billingSectionTitle'))}</h2>
+  const billingBody = `<div aria-label="${esc(tr('settings.billingSectionTitle'))}">
       <div class="setting-row">
         <div>
           <strong>${esc(isPaid ? paidTitle : tr('settings.billingFreeStatus'))}</strong>
@@ -85,57 +112,121 @@ export function settingsTabView(ctx, hasMini) {
           <button type="button" class="secondary compact-btn" data-restore-purchase>${esc(tr('paywall.restoreBtn'))}</button>
         </div>
       </div>
-    </section>`;
+    </div>`;
+
+  const languageLabel = SUPPORTED_LANGS.find(item => item.code === lang)?.label || lang.toUpperCase();
+  const themeLabel = state.themeMode === 'light'
+    ? tr('settings.themeLight')
+    : state.themeMode === 'dark'
+      ? tr('settings.themeDark')
+      : tr('settings.themeAuto');
+  const textSizeLabel = state.largeText ? tr('mini.textLarge') : tr('mini.textNormal');
+  const routeLabel = state.preferElevator ? tr('course.elevatorShort') : tr('course.shortest');
+
+  const appearanceBody = `<div class="setting-row">
+      <div>
+        <strong>${esc(tr('app.language'))}</strong>
+        <small>${esc(tr('app.languageDesc'))}</small>
+      </div>
+      <div class="rate-chips" role="group" aria-label="${esc(tr('app.language'))}">
+        ${SUPPORTED_LANGS.map(item => `<button type="button" class="chip ${lang === item.code ? 'active' : ''}" data-set-lang="${item.code}" aria-pressed="${lang === item.code}">${esc(item.label)}</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('settings.themeTitle'))}</strong>
+        <small>${esc(tr('settings.themeSub'))}</small>
+      </div>
+      <div class="rate-chips" role="group" aria-label="${esc(tr('settings.themeTitle'))}">
+        <button type="button" class="chip ${state.themeMode === 'light' ? 'active' : ''}" data-set-theme="light" aria-pressed="${state.themeMode === 'light'}">${esc(tr('settings.themeLight'))}</button>
+        <button type="button" class="chip ${state.themeMode === 'dark' ? 'active' : ''}" data-set-theme="dark" aria-pressed="${state.themeMode === 'dark'}">${esc(tr('settings.themeDark'))}</button>
+        <button type="button" class="chip ${state.themeMode === 'system' ? 'active' : ''}" data-set-theme="system" aria-pressed="${state.themeMode === 'system'}">${esc(tr('settings.themeAuto'))}</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('mini.textSizeTitle'))}</strong>
+        <small>${esc(tr('settings.textSizeSub'))}</small>
+      </div>
+      <div class="rate-chips">
+        <button type="button" class="chip ${!state.largeText ? 'active' : ''}" data-set-large-text="false">${esc(tr('mini.textNormal'))}</button>
+        <button type="button" class="chip ${state.largeText ? 'active' : ''}" data-set-large-text="true">${esc(tr('mini.textLarge'))}</button>
+      </div>
+    </div>`;
+
+  const offlineBody = `<div class="setting-row">
+      <div>
+        <strong>${esc(tr('settings.cacheTitle'))}</strong>
+        <small>${esc(tr('settings.cacheCount', {count: state.downloaded.size}))}</small>
+      </div>
+      <div class="setting-actions">
+        <button type="button" class="primary compact-btn" data-bulk-download ${!items.length || state.bulkDownload.active || allSaved ? 'disabled' : ''}>${esc(saveBtnText)}</button>
+        ${state.downloaded.size ? `<button type="button" class="secondary compact-btn" data-clear-cache>${esc(tr('settings.clearCacheBtn'))}</button>` : ''}
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('course.routePrefLabel'))}</strong>
+        <small>${esc(tr('settings.routePrefSub'))}</small>
+      </div>
+      <div class="route-mode-subtoggle">
+        <button type="button" class="${!state.preferElevator ? 'active' : ''}" data-prefer-elevator="false">${esc(tr('course.shortest'))}</button>
+        <button type="button" class="${state.preferElevator ? 'active' : ''}" data-prefer-elevator="true">${esc(tr('course.elevatorShort'))}</button>
+      </div>
+    </div>`;
+
+  const supportBody = `<div class="setting-row">
+      <div>
+        <strong>${esc(tr('tour.replayTitle'))}</strong>
+        <small>${esc(tr('tour.replaySub'))}</small>
+      </div>
+      <button type="button" class="secondary compact-btn" data-replay-onboarding>${esc(tr('tour.replayBtn'))}</button>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('settings.resetTitle'))}</strong>
+        <small>${esc(tr('settings.resetSub'))}</small>
+      </div>
+      <button type="button" class="secondary compact-btn" data-reset-progress>${esc(tr('settings.resetBtn'))}</button>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('settings.refreshCacheTitle'))}</strong>
+        <small>${esc(tr('settings.refreshCacheSub'))}</small>
+      </div>
+      <button type="button" class="secondary compact-btn" data-force-refresh-app>${esc(tr('settings.refreshCacheBtn'))}</button>
+    </div>`;
+
+  const informationBody = `<div class="visit-note settings-information-body">
+      <ul class="information-list">
+        <li><strong>${esc(tr('settings.infoLocLabel'))}</strong><span>${esc(tr('settings.infoLocBody'))}</span></li>
+        <li><strong>${esc(tr('settings.infoDateLabel'))}</strong><span>${esc(tr('settings.infoDateBody', {date: sources.checkedAt}))}</span></li>
+        <li><strong>${esc(tr('settings.infoMapLabel'))}</strong><a href="${esc(sources.officialMap)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoMapLink'))}</a></li>
+        <li><strong>${esc(tr('settings.infoPlanLabel'))}</strong><a href="${esc(sources.collectionsPlan || 'https://collections.louvre.fr/en/plan')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoPlanLink'))}</a></li>
+        <li><strong>${esc(tr('settings.infoDbLabel'))}</strong><a href="${esc(sources.collections || 'https://collections.louvre.fr/')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoDbLink'))}</a></li>
+        <li><strong>${esc(tr('settings.infoAvailLabel'))}</strong><a href="${esc(sources.availability)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoAvailLink'))}</a></li>
+        <li><strong>${esc(tr('settings.infoPwaLabel'))}</strong><span>${esc(tr('settings.infoPwaBody'))}</span></li>
+        <li><strong>${esc(tr('settings.infoServiceLabel'))}</strong><span>${esc(tr('settings.infoServiceBody'))}</span></li>
+      </ul>
+      <div class="data-scope">
+        <h3>${esc(tr('settings.scopeTitle'))}</h3>
+        <p>${esc(tr('settings.scopeBody'))}</p>
+        <details class="image-credits">
+          <summary>${esc(tr('settings.creditsSummary', {count: imageCredits.length}))}</summary>
+          ${imageCredits.map(c => `<p>${esc(c.file)} · ${esc(c.artist.replace(/<[^>]*>/g, ''))} · ${esc(c.license)} <a target="_blank" rel="noreferrer" href="https://commons.wikimedia.org/wiki/${encodeURIComponent(c.file)}">${esc(tr('settings.creditSource'))}</a></p>`).join('')}
+        </details>
+      </div>
+    </div>`;
 
   return `<main class="tab-screen other-page ${hasMini ? 'has-mini-player' : ''}">
     <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
     <h1>${esc(tr('settings.title'))}</h1>
     <p class="information-lead">${esc(tr('settings.lead'))}</p>
 
-    ${billingCard}
-    ${accountCard}
-
-    <section class="settings-card">
-      <h2>${esc(tr('settings.cardTitle'))}</h2>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('app.language'))}</strong>
-          <small>${esc(tr('app.languageDesc'))}</small>
-        </div>
-        <div class="rate-chips" role="group" aria-label="${esc(tr('app.language'))}">
-          ${SUPPORTED_LANGS.map(item => `<button type="button" class="chip ${lang === item.code ? 'active' : ''}" data-set-lang="${item.code}" aria-pressed="${lang === item.code}">${esc(item.label)}</button>`).join('')}
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.themeTitle'))}</strong>
-          <small>${esc(tr('settings.themeSub'))}</small>
-        </div>
-        <div class="rate-chips" role="group" aria-label="${esc(tr('settings.themeTitle'))}">
-          <button type="button" class="chip ${state.themeMode === 'light' ? 'active' : ''}" data-set-theme="light" aria-pressed="${state.themeMode === 'light'}">${esc(tr('settings.themeLight'))}</button>
-          <button type="button" class="chip ${state.themeMode === 'dark' ? 'active' : ''}" data-set-theme="dark" aria-pressed="${state.themeMode === 'dark'}">${esc(tr('settings.themeDark'))}</button>
-          <button type="button" class="chip ${state.themeMode === 'system' ? 'active' : ''}" data-set-theme="system" aria-pressed="${state.themeMode === 'system'}">${esc(tr('settings.themeAuto'))}</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.cacheTitle'))}</strong>
-          <small>${esc(tr('settings.cacheCount', {count: state.downloaded.size}))}</small>
-        </div>
-        <div class="setting-actions">
-          <button type="button" class="primary compact-btn" data-bulk-download ${!items.length || state.bulkDownload.active || allSaved ? 'disabled' : ''}>${esc(saveBtnText)}</button>
-          ${state.downloaded.size ? `<button type="button" class="secondary compact-btn" data-clear-cache>${esc(tr('settings.clearCacheBtn'))}</button>` : ''}
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('course.routePrefLabel'))}</strong>
-          <small>${esc(tr('settings.routePrefSub'))}</small>
-        </div>
-        <div class="route-mode-subtoggle">
-          <button type="button" class="${!state.preferElevator ? 'active' : ''}" data-prefer-elevator="false">${esc(tr('course.shortest'))}</button>
-          <button type="button" class="${state.preferElevator ? 'active' : ''}" data-prefer-elevator="true">${esc(tr('course.elevatorShort'))}</button>
-        </div>
+    <section class="settings-card settings-audio-quick" aria-label="${esc(tr('mini.settingsTitle'))}">
+      <div class="settings-quick-heading">
+        <span class="settings-disclosure-icon">${settingsIconSvg('audio')}</span>
+        <h2>${esc(tr('mini.settingsTitle'))}</h2>
       </div>
       <div class="setting-row">
         <div>
@@ -153,66 +244,41 @@ export function settingsTabView(ctx, hasMini) {
         </div>
         <button type="button" class="chip ${state.autoPlayNext ? 'active' : ''}" data-toggle-autoplay aria-pressed="${state.autoPlayNext}">${state.autoPlayNext ? 'ON' : 'OFF'}</button>
       </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('mini.textSizeTitle'))}</strong>
-          <small>${esc(tr('settings.textSizeSub'))}</small>
-        </div>
-        <div class="rate-chips">
-          <button type="button" class="chip ${!state.largeText ? 'active' : ''}" data-set-large-text="false">${esc(tr('mini.textNormal'))}</button>
-          <button type="button" class="chip ${state.largeText ? 'active' : ''}" data-set-large-text="true">${esc(tr('mini.textLarge'))}</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('tour.replayTitle'))}</strong>
-          <small>${esc(tr('tour.replaySub'))}</small>
-        </div>
-        <button type="button" class="secondary compact-btn" data-replay-onboarding>${esc(tr('tour.replayBtn'))}</button>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.resetTitle'))}</strong>
-          <small>${esc(tr('settings.resetSub'))}</small>
-        </div>
-        <button type="button" class="secondary compact-btn" data-reset-progress>${esc(tr('settings.resetBtn'))}</button>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.refreshCacheTitle'))}</strong>
-          <small>${esc(tr('settings.refreshCacheSub'))}</small>
-        </div>
-        <button type="button" class="secondary compact-btn" data-force-refresh-app>${esc(tr('settings.refreshCacheBtn'))}</button>
-      </div>
     </section>
 
-    <section class="visit-note">
-      <h2>${esc(tr('settings.infoTitle'))}</h2>
-      <ul class="information-list">
-        <li><strong>${esc(tr('settings.infoLocLabel'))}</strong><span>${esc(tr('settings.infoLocBody'))}</span></li>
-        <li><strong>${esc(tr('settings.infoDateLabel'))}</strong><span>${esc(tr('settings.infoDateBody', {date: sources.checkedAt}))}</span></li>
-        <li><strong>${esc(tr('settings.infoMapLabel'))}</strong><a href="${esc(sources.officialMap)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoMapLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoPlanLabel'))}</strong><a href="${esc(sources.collectionsPlan || 'https://collections.louvre.fr/en/plan')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoPlanLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoDbLabel'))}</strong><a href="${esc(sources.collections || 'https://collections.louvre.fr/')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoDbLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoAvailLabel'))}</strong><a href="${esc(sources.availability)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoAvailLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoPwaLabel'))}</strong><span>${esc(tr('settings.infoPwaBody'))}</span></li>
-        <li><strong>${esc(tr('settings.infoServiceLabel'))}</strong><span>${esc(tr('settings.infoServiceBody'))}</span></li>
-      </ul>
-    </section>
-
-    <section class="data-scope">
-      <h2>${esc(tr('settings.scopeTitle'))}</h2>
-      <p>${esc(tr('settings.scopeBody'))}</p>
-      <details class="image-credits">
-        <summary>${esc(tr('settings.creditsSummary', {count: imageCredits.length}))}</summary>
-        ${imageCredits.map(c => `<p>${esc(c.file)} · ${esc(c.artist.replace(/<[^>]*>/g, ''))} · ${esc(c.license)} <a target="_blank" rel="noreferrer" href="https://commons.wikimedia.org/wiki/${encodeURIComponent(c.file)}">${esc(tr('settings.creditSource'))}</a></p>`).join('')}
-      </details>
-    </section>
+    <div class="settings-accordion-stack">
+      ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: isPaid ? paidTitle : tr('settings.billingFreeStatus'), body: billingBody, kind: 'billing', className: 'billing-status-card'})}
+      ${settingsDisclosure({id: 'settings-account-panel', title: tr('auth.sectionTitle'), summary: auth.user ? (auth.user.email || auth.user.id) : tr('auth.guestSummary'), body: accountBody, kind: 'account'})}
+      ${settingsDisclosure({id: 'settings-appearance-panel', title: tr('settings.appearanceSectionTitle'), summary: `${languageLabel} · ${themeLabel} · ${textSizeLabel}`, body: appearanceBody, kind: 'appearance'})}
+      ${settingsDisclosure({id: 'settings-offline-panel', title: tr('settings.cardTitle'), summary: `${tr('settings.cacheCount', {count: state.downloaded.size})} · ${routeLabel}`, body: offlineBody, kind: 'offline'})}
+      ${settingsDisclosure({id: 'settings-support-panel', title: tr('settings.supportSectionTitle'), summary: tr('settings.supportSectionSummary'), body: supportBody, kind: 'support'})}
+      ${settingsDisclosure({id: 'settings-information-panel', title: tr('settings.infoTitle'), summary: tr('settings.infoDateBody', {date: sources.checkedAt}), body: informationBody, kind: 'info'})}
+    </div>
   </main>`;
 }
 
 export function wireSettingsTab(ctx) {
   const {state, navigationIndex, audio, cloudSync} = ctx;
+
+  const setDisclosureOpen = (section, open) => {
+    const toggle = section.querySelector('[data-settings-toggle]');
+    const panel = section.querySelector('.settings-disclosure-panel');
+    section.classList.toggle('is-open', open);
+    toggle?.setAttribute('aria-expanded', String(open));
+    panel?.setAttribute('aria-hidden', String(!open));
+    if (panel) panel.inert = !open;
+  };
+  document.querySelectorAll('[data-settings-toggle]').forEach(toggle => {
+    toggle.addEventListener('click', () => {
+      const section = toggle.closest('[data-settings-disclosure]');
+      if (!section) return;
+      const nextOpen = toggle.getAttribute('aria-expanded') !== 'true';
+      document.querySelectorAll('[data-settings-disclosure].is-open').forEach(openSection => {
+        if (openSection !== section) setDisclosureOpen(openSection, false);
+      });
+      setDisclosureOpen(section, nextOpen);
+    });
+  });
 
   document.querySelector('[data-open-paywall-settings]')?.addEventListener('click', () => {
     ctx.openPaywallModal?.({reason: 'general'});

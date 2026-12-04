@@ -10,7 +10,7 @@ export const ONBOARDING_STEPS = Object.freeze([
 export const PLAN_ONBOARDING_STEPS = Object.freeze([
   {id: 'plan-add', selector: '[data-open-plan-add]', titleKey: 'tour.planStep1Title', bodyKey: 'tour.planStep1Body', pad: 4},
   {id: 'plan-play', selector: '.plan-card [data-quick-play]', titleKey: 'tour.planStep2Title', bodyKey: 'tour.planStep2Body', pad: 4},
-  {id: 'plan-done', selector: '.plan-card [data-toggle-viewed]', titleKey: 'tour.planStep3Title', bodyKey: 'tour.planStep3Body', pad: 4}
+  {id: 'plan-done', selector: '.progress-next-actions [data-toggle-viewed]', titleKey: 'tour.planStep3Title', bodyKey: 'tour.planStep3Body', pad: 4}
 ]);
 
 function getTourSteps(onboarding) {

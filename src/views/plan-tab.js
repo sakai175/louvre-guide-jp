@@ -112,10 +112,6 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
         </div>
         <div class="plan-card-actions is-optional-actions">
           <div class="plan-card-action-row">
-            <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(id)}" aria-pressed="${isViewed}">
-              <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
-              <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
-            </button>
             ${!hasAudio
               ? `<button type="button" class="action-chip play-chip is-audio-preparing" disabled><span>${esc(tr('audio.preparingBtn'))}</span></button>`
               : `<button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(id)}">${!audioAllowed ? lockIconSvg() : isPlaying ? pauseIconSvg('is-inline') : playIconSvg('is-inline')}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>`}
@@ -264,20 +260,15 @@ export function planTabView(ctx, hasMini) {
           </div>
           <div class="plan-card-actions">
             <div class="plan-card-action-row">
-              <button type="button" class="action-chip done-toggle-btn ${isViewed ? 'is-done' : isDest ? 'is-next-cta' : ''}" data-toggle-viewed="${esc(work.id)}" aria-pressed="${isViewed}">
-                <span class="done-check-dot" aria-hidden="true">${isViewed ? '✓' : ''}</span>
-                <span>${esc(isViewed ? tr('plan.doneShort') : isDest ? tr('plan.markDoneCta') : tr('plan.markDone'))}</span>
-              </button>
               ${!hasAudio
                 ? `<button type="button" class="action-chip play-chip is-audio-preparing" disabled><span>${esc(tr('audio.preparingBtn'))}</span></button>`
                 : `<button type="button" class="action-chip play-chip ${isPlaying ? 'active' : ''} ${audioAllowed ? '' : 'is-audio-locked'}" data-quick-play="${esc(work.id)}">${!audioAllowed ? lockIconSvg() : isPlaying ? pauseIconSvg('is-inline') : playIconSvg('is-inline')}<span>${esc(isPlaying ? tr('plan.stop') : tr('plan.play'))}</span></button>`}
               ${hasMap ? `<button type="button" class="action-chip" data-show-map="${esc(work.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
-              ${!plan.isCustom && !plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
+              ${!plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
             </div>
             ${plan.isCustom ? `<div class="plan-card-action-row">
               <button type="button" class="icon-chip ${canCustomize ? '' : 'is-locked-feature'}" data-move-myplan="${esc(work.id)}" data-delta="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveUpAria'))}">↑</button>
               <button type="button" class="icon-chip ${canCustomize ? '' : 'is-locked-feature'}" data-move-myplan="${esc(work.id)}" data-delta="1" ${index === items.length - 1 ? 'disabled' : ''} aria-label="${esc(tr('plan.moveDownAria'))}">↓</button>
-              ${!plan.isShared ? `<button type="button" class="action-chip danger ${canCustomize ? '' : 'is-locked-feature'}" data-remove-plan-work="${esc(work.id)}" aria-label="${esc(tr('plan.removeAria'))}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeBtn'))}</span></button>` : ''}
             </div>` : ''}
           </div>
         </li>`;

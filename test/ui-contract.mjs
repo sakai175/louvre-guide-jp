@@ -33,6 +33,7 @@ async function loadSplitUiSources() {
 const {combined: main, mapTabFile, splitPaths} = await loadSplitUiSources();
 const splashSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const courseSource = await readFile(new URL('../src/views/course-select.js', import.meta.url), 'utf8');
+const settingsSource = await readFile(new URL('../src/views/settings-tab.js', import.meta.url), 'utf8');
 const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.meta.url), 'utf8'));
 const css = await readFile(new URL('../src/update.css', import.meta.url), 'utf8');
 const support = await readFile(new URL('../src/location-support.js', import.meta.url), 'utf8');
@@ -59,6 +60,13 @@ assert.match(main, /data-facility-filter="cafe"/, 'cafe pickup sub-tab must exis
 assert.match(main, /data-prefer-elevator/, 'route priority toggle (shortest vs elevator) must exist');
 assert.match(main, /setPreferElevator\(!state\.preferElevator\)/, 'stairs/EV toggle must flip regardless of which side is tapped');
 assert.match(main, /data-toggle-autoplay/, 'continuous playback toggle must exist');
+assert.match(settingsSource, /class="settings-card settings-audio-quick"[\s\S]*?data-set-rate=/, 'playback speed must remain directly accessible outside the settings accordion');
+assert.match(settingsSource, /class="settings-card settings-audio-quick"[\s\S]*?data-toggle-autoplay/, 'audio autoplay must remain directly accessible outside the settings accordion');
+assert.equal((settingsSource.match(/\$\{settingsDisclosure\(\{/g) || []).length, 6, 'settings must be grouped into six category accordions');
+assert.match(settingsSource, /aria-expanded="false"[\s\S]*?aria-hidden="true" inert/, 'settings accordions must be collapsed and non-interactive initially');
+assert.match(settingsSource, /data-settings-disclosure\]\.is-open/, 'settings accordion wiring must support exclusive open and close behavior');
+assert.match(css, /\.settings-disclosure-panel\s*\{[^}]*grid-template-rows:\s*0fr[^}]*transition:/s, 'settings accordion must use a lightweight CSS transition');
+assert.match(css, /\.settings-disclosure\.is-open\s+\.settings-disclosure-panel\s*\{[^}]*grid-template-rows:\s*1fr/s, 'open settings accordion must reveal its panel smoothly');
 assert.match(main, /data-set-large-text/, 'text size toggle must exist');
 assert.match(main, /data-set-theme="dark"/, 'settings tab must provide dark mode toggle');
 assert.match(css, /:root\[data-theme="dark"\]/, 'dark mode theme variables and styles must be defined');
@@ -120,6 +128,7 @@ assert.match(main, /data-tour-overlay/, 'coach-mark onboarding overlay must exis
 assert.match(main, /is-pop-bounce/, 'onboarding tour must trigger pop bounce entrance animation');
 assert.match(main, /selectors:\s*\['\.floor-tabs',\s*'\.map-subbar'/, 'onboarding step 2 must highlight both floor tabs and map subbar controls');
 assert.match(main, /PLAN_ONBOARDING_STEPS/, 'plan tab must define its 3-step onboarding tour');
+assert.match(main, /\.progress-next-actions \[data-toggle-viewed\]/, 'plan onboarding must highlight the single top next-route action');
 assert.match(main, /hasSeenPlanOnboarding/, 'plan tab onboarding state must be tracked separately');
 assert.match(main, /computeSpotlightRadius/, 'onboarding spotlight must adapt border-radius to target element');
 assert.match(main, /ResizeObserver/, 'onboarding spotlight must dynamically track layout and resize changes');
@@ -181,8 +190,11 @@ assert.match(css, /\.fac-bg-stairs-down\s*\{\s*fill:\s*#0e9457;/, 'AGENTS.md §3
 assert.match(css, /\.fac-bg-stairs-up\s*\{\s*fill:\s*#1565d8;/, 'AGENTS.md §3-2 stairs-up blue color must be preserved');
 const baseCss = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
 assert.doesNotMatch(baseCss + css + indexHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'external Google Fonts requests must be completely removed for EU/GDPR and offline reliability');
-assert.match(baseCss, /--font-sans:/, 'base CSS must define system sans-serif font stack variable');
-assert.match(baseCss, /--font-serif:/, 'base CSS must define system serif font stack variable');
+assert.match(baseCss, /--font-sans:\s*'Hiragino Kaku Gothic ProN',\s*'Hiragino Sans',\s*'Yu Gothic',\s*'YuGothic',\s*Meiryo,\s*'Noto Sans JP'/, 'Japanese UI must use the requested Gothic system-font priority');
+assert.match(baseCss, /--font-serif:\s*var\(--font-sans\)/, 'legacy heading font variable must resolve to the same Gothic stack');
+assert.doesNotMatch(baseCss + css, /Hiragino Mincho|Yu Mincho|YuMincho|Noto Serif|Georgia|Times New Roman/, 'Mincho and Latin serif fonts must not remain in app UI CSS');
+assert.match(baseCss, /body\s*\{[^}]*line-height:\s*1\.6[^}]*letter-spacing:\s*\.01em/s, 'body typography must balance Japanese and Latin text spacing');
+assert.match(baseCss, /button,\s*input,\s*textarea,\s*select\s*\{[^}]*font:\s*inherit[^}]*letter-spacing:\s*inherit/s, 'all interactive controls must inherit the unified UI font');
 assert.match(main, /data-bulk-download/, 'offline bulk course download must be provided');
 assert.match(main, /createBillingService/, 'billing logic must be centralized in BillingService');
 assert.match(main, /data-store-purchase/, 'multi-platform store purchase trigger must exist on paywall');

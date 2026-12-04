@@ -4,6 +4,19 @@ import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {creatorMeta, esc, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
+export function savedAudioWorkIds(downloaded = []) {
+  const ids = new Set();
+  for (const key of downloaded) {
+    const match = String(key).match(/^(.*)-\d+$/);
+    if (match?.[1]) ids.add(match[1]);
+  }
+  return ids;
+}
+
+function downloadCompleteIconMarkup(className = '') {
+  return `<svg class="${esc(className)}" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.2v8.1m0 0 3-3m-3 3-3-3M4 13.2v2.4h12v-2.4"/><path d="m13.8 4.8 1 1 2-2"/></svg>`;
+}
+
 export function visibleAudioWorks(ctx) {
   const {works, state} = ctx;
   return catalogWorks(works, {
@@ -11,6 +24,7 @@ export function visibleAudioWorks(ctx) {
     sort: state.audioSort,
     filter: state.audioFilter,
     myPlanIds: state.myPlanIds,
+    savedWorkIds: savedAudioWorkIds(state.downloaded),
     lang: state.lang
   });
 }
@@ -55,7 +69,7 @@ export function audioRowsMarkup(ctx, items) {
           <div class="audio-row-meta">
             ${priorityBadgeMarkup(work, lang)}
             <span class="loc-tag ${locClass}">${esc(workStatus(work, lang))}</span>
-            ${saved ? `<span class="download-state saved">${esc(tr('catalog.savedBadge'))}</span>` : ''}
+            ${saved ? `<span class="download-state saved">${downloadCompleteIconMarkup('download-complete-icon')}<span>${esc(tr('catalog.savedBadge'))}</span></span>` : ''}
           </div>
         </div>
       </div>
@@ -88,6 +102,8 @@ export function audioTabView(ctx, hasMini) {
   const famousCount = works.filter(w => priorityTierFor(w, lang).key === 'silver').length;
   const masterpieceCount = works.filter(w => priorityTierFor(w, lang).key === 'bronze').length;
   const mappedCount = works.filter(w => w.locationPrecision === 'room').length;
+  const savedIds = savedAudioWorkIds(state.downloaded);
+  const savedCount = works.filter(w => savedIds.has(w.id)).length;
   const myPlanCount = state.myPlanIds.length;
   const myPlanSummary = myPlanCount > 0
     ? activePlanMeta({
@@ -120,6 +136,7 @@ export function audioTabView(ctx, hasMini) {
         <button type="button" class="filter-chip chip-silver ${state.audioFilter === 'famous' ? 'active' : ''}" data-audio-filter="famous">${esc(tr('catalog.filterFamous', {count: famousCount}))}</button>
         <button type="button" class="filter-chip chip-bronze ${state.audioFilter === 'masterpiece' ? 'active' : ''}" data-audio-filter="masterpiece">${esc(tr('catalog.filterMasterpiece', {count: masterpieceCount}))}</button>
         <button type="button" class="filter-chip ${state.audioFilter === 'mapped' ? 'active' : ''}" data-audio-filter="mapped">${esc(tr('catalog.filterMapped', {count: mappedCount}))}</button>
+        <button type="button" class="filter-chip chip-saved ${state.audioFilter === 'saved' ? 'active' : ''}" data-audio-filter="saved">${downloadCompleteIconMarkup('filter-download-icon')}<span>${esc(tr('catalog.filterSaved', {count: savedCount}))}</span></button>
         <button type="button" class="filter-chip ${state.audioFilter === 'myplan' ? 'active' : ''}" data-audio-filter="myplan">${esc(tr('catalog.filterMyPlan', {count: state.myPlanIds.length}))}</button>
       </div>
       <div class="audio-sort-row">

@@ -348,7 +348,7 @@ export function createCloudSyncClient({
       user_id: uid,
       viewed_ids: Array.isArray(snapshot.viewed) ? snapshot.viewed : [...(snapshot.viewed || [])],
       selected_work_id: snapshot.selected || null,
-      floor: Number.isFinite(snapshot.floor) ? snapshot.floor : 1,
+      floor: Number.isFinite(snapshot.floor) ? snapshot.floor : -2,
       updated_at: nowIso
     };
     const planBody = {

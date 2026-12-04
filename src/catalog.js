@@ -42,9 +42,10 @@ export function normalizeSearchText(value) {
     .replace(/[\s・･\-‐‑‒–—―ー=＝,，.。/／()（）「」『』《》:：;；'’"”]/g, '');
 }
 
-export function catalogWorks(works, {query = '', sort = 'title-asc', filter = 'all', myPlanIds = null, lang = getLang()} = {}) {
+export function catalogWorks(works, {query = '', sort = 'title-asc', filter = 'all', myPlanIds = null, savedWorkIds = null, lang = getLang()} = {}) {
   const needle = normalizeSearchText(query);
   const myPlanSet = myPlanIds instanceof Set ? myPlanIds : Array.isArray(myPlanIds) ? new Set(myPlanIds) : null;
+  const savedWorkSet = savedWorkIds instanceof Set ? savedWorkIds : Array.isArray(savedWorkIds) ? new Set(savedWorkIds) : null;
   const collator = collatorFor(lang);
   const matches = works.filter(work => {
     const tier = priorityTierFor(work, lang);
@@ -54,6 +55,7 @@ export function catalogWorks(works, {query = '', sort = 'title-asc', filter = 'a
     if (filter === 'famous' && tier.key !== 'silver') return false;
     if (filter === 'masterpiece' && tier.key !== 'bronze') return false;
     if (filter === 'myplan' && (!myPlanSet || !myPlanSet.has(work.id))) return false;
+    if (filter === 'saved' && (!savedWorkSet || !savedWorkSet.has(work.id))) return false;
     if (!needle) return true;
     const localized = localizeWork(work, lang);
     const wingJa = getWingName(work.wing, 'ja');
