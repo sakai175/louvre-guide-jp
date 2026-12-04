@@ -107,7 +107,7 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   assert.equal(catalog.find(p => p.id === 'annual').priceString, '$17.99', 'annual pass must display dynamic USD store price');
   assert.equal(catalog.every(p => !p.isFallbackPrice), true, 'live prices must not be marked fallback');
 
-  // Paywall HTML に現地通貨がそのまま表示され、参考価格注記が消えること
+  // Paywall HTML に現地通貨がそのまま表示され、削除対象の補足文が含まれないこと
   const pwHtml = paywallView({
     state: {lang: 'en', selectedBillingPlanId: 'day3', isPaidUser: false},
     iconUrl: './icons/icon-192.png',
@@ -116,7 +116,9 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   assert.match(pwHtml, /\$6\.99/);
   assert.match(pwHtml, /\$11\.99/);
   assert.match(pwHtml, /\$17\.99/);
+  assert.doesNotMatch(pwHtml, /paywall-lead/, 'purchase lead paragraph must stay removed');
   assert.doesNotMatch(pwHtml, /paywall-price-footnote/, 'fallback footnote must disappear when live currency prices are loaded');
+  assert.doesNotMatch(pwHtml, /<small>[^<]*(?:Non-renewing|Auto-renewing)/, 'purchase button must not include a billing subtitle');
 
   const buyRes = await billing.purchasePass({mode: 'store', planId: 'day3'});
   assert.equal(buyRes.ok, true);

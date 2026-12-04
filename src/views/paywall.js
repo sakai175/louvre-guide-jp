@@ -69,7 +69,6 @@ function planCatalogFor(ctx) {
 function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
   const catalog = planCatalogFor(ctx);
   const selectedId = selectedPlanIdFor(ctx);
-  const hasFallback = catalog.some(p => p.isFallbackPrice);
 
   return `<div class="paywall-plan-grid ${compact ? 'is-compact' : ''}" role="radiogroup" aria-label="${esc(tr('paywall.planSelectAria'))}">
     ${catalog.map(plan => {
@@ -83,8 +82,7 @@ function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
         <small class="paywall-plan-note">${esc(copy.note)}</small>
       </button>`;
     }).join('')}
-  </div>
-  ${hasFallback ? `<p class="paywall-price-footnote">${esc(tr('paywall.fallbackPriceFootnote'))}</p>` : ''}`;
+  </div>`;
 }
 
 function storeBuyCopy(ctx, tr) {
@@ -93,18 +91,11 @@ function storeBuyCopy(ctx, tr) {
   const activePlan = catalog.find(p => p.id === selectedId) || catalog[1] || catalog[0];
   const platform = ctx.billing?.getPlatform?.() || 'web';
   const planName = planLabelFor(activePlan.id, tr);
-  const isAutoRenew = activePlan.billingType === 'auto_renewing';
-  const platformLabel = platform === 'ios'
-    ? tr('settings.billingPlatformIos')
-    : platform === 'android'
-      ? tr('settings.billingPlatformAndroid')
-      : tr('settings.billingPlatformWeb');
 
   return {
     platform,
     planId: activePlan.id,
-    title: tr('paywall.storeBuyPlanBtn', {plan: planName, price: activePlan.priceString}),
-    sub: tr(isAutoRenew ? 'paywall.storeBuySubAutoRenew' : 'paywall.storeBuySubNonRenewing', {platform: platformLabel})
+    title: tr('paywall.storeBuyPlanBtn', {plan: planName, price: activePlan.priceString})
   };
 }
 
@@ -191,7 +182,7 @@ export function paywallView(ctx) {
 
   return `<main class="paywall-screen">
     <div class="paywall-top-bar">
-      <button type="button" class="text-back-btn" data-paywall-back-lang>← ${esc(tr('app.splashLangLabel'))}</button>
+      ${!state.hasChosenLang ? `<button type="button" class="text-back-btn" data-paywall-back-lang>← ${esc(tr('app.splashLangLabel'))}</button>` : '<span></span>'}
       <div class="lang-switch-pills" role="group" aria-label="${esc(tr('app.language'))}">
         ${SUPPORTED_LANGS.map(item => `<button type="button" class="lang-pill ${lang === item.code ? 'active' : ''}" data-set-lang="${item.code}" aria-pressed="${lang === item.code}">${esc(item.shortLabel)}</button>`).join('')}
       </div>
@@ -204,7 +195,6 @@ export function paywallView(ctx) {
           <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
         </div>
         <h1>${esc(tr('paywall.title'))}</h1>
-        <p class="paywall-lead">${esc(tr('paywall.lead'))}</p>
       </div>
 
       ${compareTableMarkup(tr)}
@@ -213,7 +203,6 @@ export function paywallView(ctx) {
       <div class="paywall-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
           <span>${esc(storeBuy.title)}</span>
-          <small>${esc(storeBuy.sub)}</small>
         </button>
         <div class="paywall-sub-actions">
           <button type="button" class="paywall-restore-btn" data-restore-purchase>
@@ -310,7 +299,6 @@ export function paywallModalMarkup(ctx) {
       <div class="paywall-modal-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase-modal data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
           <span>${esc(storeBuy.title)}</span>
-          <small>${esc(storeBuy.sub)}</small>
         </button>
         <button type="button" class="secondary paywall-modal-cancel-btn" data-close-paywall-modal>
           ${esc(tr('app.closeBtn'))}

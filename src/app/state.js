@@ -110,6 +110,7 @@ export function createAppStore({
     selected: persistedBoot?.selected && byId[persistedBoot.selected] ? persistedBoot.selected : null,
     detailWorkId: null,
     detailRoomWorks: [],
+    planEditOpen: false,
     planAddOpen: false,
     planAddMode: null,
     planAddQuery: '',
@@ -135,7 +136,8 @@ export function createAppStore({
     undo: null,
     processedArrivalEvents: new Set(),
     support: {open: false, editing: false, room: '', candidates: [], selectedCandidateId: null, error: ''},
-    onboarding: {active: false, tour: 'map', step: 0},
+    onboarding: {active: false, tour: 'demo', step: 0},
+    firstStopPopupWorkId: null,
     auth: {configured: false, user: null, status: 'idle', emailDraft: '', pending: false, lastSyncedAt: null, message: '', error: ''}
   };
 

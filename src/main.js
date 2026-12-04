@@ -19,7 +19,18 @@ import {settingsTabView, wireSettingsTab} from './views/settings-tab.js';
 import {closeWorkDetail, openWorkDetail, workDetailSheetMarkup, wireWorkDetailSheet} from './views/work-detail-sheet.js';
 import {audioSettingsModalMarkup, miniPlayerMarkup, wireAudioSettingsModal, wireMiniPlayer} from './views/mini-player.js';
 import {incomingSharedPopupMarkup, sharePlanModalMarkup, sharedPlanBannerMarkup, stopQrScanner, wireSharedPlanUI} from './views/plan-share-modal.js';
-import {cleanupOnboardingPositioning, finishOnboardingTour, onboardingTourMarkup, wireOnboardingTour} from './views/onboarding-tour.js';
+import {
+  cleanupOnboardingPositioning,
+  createOnboardingDemoContext,
+  ensureOnboardingDemoState,
+  finishOnboardingTour,
+  firstStopPopupMarkup,
+  onboardingDemoBannerMarkup,
+  onboardingTourMarkup,
+  wireFirstStopPopup,
+  wireOnboardingDemoShell,
+  wireOnboardingTour
+} from './views/onboarding-tour.js';
 
 const isLocalHost = typeof location !== 'undefined'
   && ['localhost', '127.0.0.1', '::1', ''].includes(location.hostname);
@@ -350,6 +361,7 @@ function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
   state.isPaidUser = false;
   if (resetSeenPaywall) state.hasSeenPaywall = false;
   state.paywallModal = {open: false, reason: 'general', workId: null};
+  state.planEditOpen = false;
   state.planAddOpen = false;
   state.planAddMode = null;
   state.planAddSelected = [];
@@ -543,6 +555,10 @@ function resolvePostLanguagePhase() {
   return resolvePostPaywallPhase();
 }
 
+function resolveInitialAppPhase() {
+  return ctx.state.hasChosenLang ? resolvePostLanguagePhase() : 'select_language';
+}
+
 function wireShell(root = document) {
   const {state, maxRoutableCount, planActions} = ctx;
 
@@ -558,7 +574,9 @@ function wireShell(root = document) {
       state.draftCount = Math.max(bounds.min, Math.min(bounds.max, plan.ids.length || bounds.recommended));
     }
     state.detailWorkId = null;
+    state.firstStopPopupWorkId = null;
     state.audioSettingsOpen = false;
+    state.planEditOpen = false;
     state.planAddOpen = false;
     state.bulkSaveOpen = false;
     state.paywallModal = {open: false, reason: 'general', workId: null};
@@ -579,15 +597,17 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
       const nextTab = btn.dataset.tab;
-      const hadOverlay = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open);
-      if (state.tab === nextTab && !hadOverlay && !(nextTab === 'plan' && state.planAddOpen)) {
+      const hadOverlay = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open);
+      if (state.tab === nextTab && !hadOverlay && !(nextTab === 'plan' && (state.planAddOpen || state.planEditOpen))) {
         window.scrollTo({top: 0, behavior: 'smooth'});
         return;
       }
       state.tab = nextTab;
-      if (state.tab !== 'plan') state.planAddOpen = false;
+      state.planAddOpen = false;
+      state.planEditOpen = false;
       state.bulkSaveOpen = false;
       state.detailWorkId = null;
+      state.firstStopPopupWorkId = null;
       state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
       state.paywallModal = {open: false, reason: 'general', workId: null};
@@ -687,7 +707,14 @@ function wireLangButtons() {
   });
 }
 
-function wireMain() {
+function wireMain(activeCtx = ctx, isDemoTour = false) {
+  if (isDemoTour) {
+    wireMapTab(activeCtx);
+    wirePlanTab(activeCtx);
+    wireOnboardingDemoShell(ctx, activeCtx);
+    wireOnboardingTour(ctx);
+    return;
+  }
   wireShell();
   wireAudioSettingsModal(ctx);
   wireBulkSaveSheet(ctx);
@@ -701,6 +728,7 @@ function wireMain() {
   wireAudioTab(ctx);
   wireSettingsTab(ctx);
   wireSharedPlanUI(ctx);
+  wireFirstStopPopup(ctx);
   wireOnboardingTour(ctx);
 }
 
@@ -713,7 +741,7 @@ function currentPageMeta(state) {
   if (state.appPhase === 'main') {
     const tabOrder = TAB_ORDER[state.tab] ?? 0;
     const subDepth = state.tab === 'plan'
-      ? (state.planAddOpen ? (state.planAddMode ? 2 : 1) : 0)
+      ? (state.planAddOpen ? (state.planAddMode ? 3 : 2) : (state.planEditOpen ? 1 : 0))
       : 0;
     return {
       key: `main:${state.tab}:${subDepth}`,
@@ -769,6 +797,7 @@ function overlaysMarkup(hasMini) {
     ${paywallModalMarkup(ctx)}
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
+    ${firstStopPopupMarkup(ctx)}
     ${onboardingTourMarkup(ctx)}
     ${noticeMarkup(ctx, hasMini)}
   `;
@@ -783,6 +812,7 @@ function wireOverlayHost(host) {
   wireWorkDetailSheet(ctx);
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
+  wireFirstStopPopup(ctx, host);
   wireOnboardingTour(ctx);
 }
 
@@ -790,9 +820,9 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
   const pageMeta = currentPageMeta(state);
-  const layerKey = [state.detailWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
+  const layerKey = [state.detailWorkId, state.firstStopPopupWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
-  const hasLayer = Boolean(state.detailWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
+  const hasLayer = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
   const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
@@ -844,6 +874,9 @@ function renderContent() {
   const lang = state.lang;
   if (state.appPhase === 'splash') return;
   if (state.appPhase !== 'main') cleanupOnboardingPositioning();
+  if (state.appPhase === 'select_language' && state.hasChosenLang) {
+    state.appPhase = resolvePostLanguagePhase();
+  }
   if (state.appPhase === 'select_language') {
     app.innerHTML = languageSelectView(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     document.querySelectorAll('[data-set-lang]').forEach(btn => {
@@ -855,7 +888,7 @@ function renderContent() {
           const list = document.querySelector('.home-language-list');
           if (list) list.scrollTop = scrollTop;
         };
-        const applied = ctx.setAppLang(next);
+        const applied = ctx.setAppLang(next, {confirm: false});
         ctx.audio.handleLanguageChange();
         const meta = getLangMeta(applied);
         ctx.setNotice(t('app.languageSwitched', {label: meta.label}, applied), false, 2800);
@@ -872,7 +905,7 @@ function renderContent() {
       };
     });
     document.querySelector('[data-language-next]')?.addEventListener('click', () => {
-      ctx.setAppLang(state.lang);
+      ctx.setAppLang(state.lang, {confirm: true});
       state.courseEntry = 'language';
       state.appPhase = resolvePostLanguagePhase();
       render();
@@ -910,30 +943,20 @@ function renderContent() {
   }
 
   if (state.tab === 'map' && state.planMode !== 'shared' && !state.hasSeenOnboarding && !state.onboarding.active && !state.incomingSharedPlan && !state.shareModal?.open) {
-    state.onboarding = {active: true, tour: 'map', step: 0, bounceMode: 'enter'};
-  } else if (
-    state.tab === 'plan'
-    && state.planMode !== 'shared'
-    && !state.hasSeenPlanOnboarding
-    && !state.onboarding.active
-    && !state.planAddOpen
-    && !state.bulkSaveOpen
-    && !state.incomingSharedPlan
-    && !state.shareModal?.open
-    && ctx.planWorks().length > 0
-  ) {
-    state.onboarding = {active: true, tour: 'plan', step: 0, bounceMode: 'enter'};
+    ensureOnboardingDemoState(ctx);
   }
 
-  const plan = ctx.currentPlan();
-  const hasMini = Boolean(ctx.audio.miniPlayerContext());
-  const body = state.tab === 'plan'
-    ? planTabView(ctx, hasMini)
-    : state.tab === 'audio'
-      ? audioTabView(ctx, hasMini)
-      : state.tab === 'settings'
-        ? settingsTabView(ctx, hasMini)
-        : mapTabView(ctx, hasMini);
+  const isDemoTour = Boolean(state.onboarding?.active && state.appPhase === 'main');
+  const activeCtx = isDemoTour ? createOnboardingDemoContext(ctx) : ctx;
+  const plan = activeCtx.currentPlan();
+  const hasMini = Boolean(activeCtx.audio.miniPlayerContext());
+  const body = activeCtx.state.tab === 'plan'
+    ? planTabView(activeCtx, hasMini)
+    : activeCtx.state.tab === 'audio'
+      ? audioTabView(activeCtx, hasMini)
+      : activeCtx.state.tab === 'settings'
+        ? settingsTabView(activeCtx, hasMini)
+        : mapTabView(activeCtx, hasMini);
 
   app.innerHTML = `
     <header class="main-header">
@@ -946,15 +969,15 @@ function renderContent() {
         <button type="button" class="header-audio-btn" data-open-audio-settings aria-label="${esc(t('app.audioSettingsAria', null, lang))}" title="${esc(t('app.audioSettingsTitle', null, lang))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
       </div>
     </header>
-    ${sharedPlanBannerMarkup(ctx)}
+    ${isDemoTour ? onboardingDemoBannerMarkup(ctx) : sharedPlanBannerMarkup(ctx)}
     ${body}
-    ${miniPlayerMarkup(ctx)}
-    ${bottomTabsMarkup(ctx)}
-    ${uatBarMarkup(ctx, {hasBottomNav: true, hasMini})}
+    ${miniPlayerMarkup(activeCtx)}
+    ${bottomTabsMarkup(activeCtx)}
+    ${isDemoTour ? '' : uatBarMarkup(ctx, {hasBottomNav: true, hasMini})}
     <div id="guide-overlay-host">${overlaysMarkup(hasMini)}</div>
   `;
-  wireMain();
-  ctx.audio.syncSeekBars();
+  wireMain(activeCtx, isDemoTour);
+  if (!isDemoTour) ctx.audio.syncSeekBars();
 }
 
 if ('serviceWorker' in navigator) {
@@ -1012,6 +1035,7 @@ window.addEventListener('keydown', event => {
     else if (ctx.state.incomingSharedPlan) { ctx.state.incomingSharedPlan = null; savePendingSharedPlan(null); render({overlayOnly: true}); }
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }
+    else if (ctx.state.firstStopPopupWorkId) { ctx.state.firstStopPopupWorkId = null; render({overlayOnly: true}); }
     else if (ctx.state.audioSettingsOpen) { ctx.state.audioSettingsOpen = false; render({overlayOnly: true}); }
     else if (ctx.state.catalogAddWorkId) { ctx.state.catalogAddWorkId = null; render({overlayOnly: true}); }
     else if (ctx.state.bulkSaveOpen) { ctx.state.bulkSaveOpen = false; ctx.state.bulkSaveSelectedIds = new Set(); render({overlayOnly: true}); }
@@ -1030,7 +1054,7 @@ if (!skipSplashImmediate) {
     splashSkipped = true;
     document.querySelector('.splash')?.classList.add('leaving');
     setTimeout(() => {
-      ctx.state.appPhase = 'select_language';
+      ctx.state.appPhase = resolveInitialAppPhase();
       render();
     }, 460);
   };
@@ -1046,6 +1070,6 @@ if (!skipSplashImmediate) {
   }
 } else {
   await downloadsPromise;
-  ctx.state.appPhase = 'select_language';
+  ctx.state.appPhase = resolveInitialAppPhase();
   render();
 }

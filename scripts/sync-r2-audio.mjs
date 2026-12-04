@@ -45,7 +45,6 @@ function parseCliArgs(argv) {
     manifestPath: DEFAULT_MANIFEST_PATH,
     baseUrl: null,
     dryRun: false,
-    merge: false,
     help: false
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -54,8 +53,6 @@ function parseCliArgs(argv) {
       opts.help = true;
     } else if (arg === '--dry-run') {
       opts.dryRun = true;
-    } else if (arg === '--merge') {
-      opts.merge = true;
     } else if (arg === '--from-file' && argv[i + 1]) {
       opts.fromFile = argv[++i];
     } else if (arg === '--keys' && argv[i + 1]) {
@@ -80,12 +77,11 @@ Louvre Audio Map — Cloudflare R2 音声自動照合・マニフェスト同期
 使い方:
   npm run sync:r2-audio                              # .env の R2 API キーでバケットを直接スキャン
   npm run sync:r2-audio -- --from-file keys.txt      # テキスト/JSON のファイル一覧から照合
-  npm run sync:r2-audio -- --keys "日本語/モナ・リザ.mp3,英語/Mona Lisa.mp3" --merge
+  npm run sync:r2-audio -- --keys "japanese/mona_lisa_ja.mp3,english/mona_lisa_en.mp3"
 
 オプション:
   --from-file <path>   オブジェクトキー一覧のテキスト（1行1キー）または JSON ファイル
   --keys <list>        カンマ/改行区切りでオブジェクトキーを直接指定
-  --merge              既存の src/r2-audio-manifest.json のマッピングを保持しつつ追記・更新
   --dry-run            マニフェストを書き換えずに照合結果のみ表示
   --base-url <url>     R2 公開ベースURLを上書き
   --manifest <path>    出力先マニフェストのパスを指定（既定: src/r2-audio-manifest.json）
@@ -288,7 +284,7 @@ async function main() {
       console.error('エラー: Cloudflare R2 の接続情報が不足しています。');
       console.error('以下のいずれかの方法で実行してください:');
       console.error('  1) .env に R2_ACCOUNT_ID / R2_BUCKET_NAME / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY を設定して実行');
-      console.error('  2) --from-file <一覧ファイル> または --keys "日本語/モナ・リザ.mp3,..." を指定して実行');
+      console.error('  2) --from-file <一覧ファイル> または --keys "japanese/mona_lisa_ja.mp3,..." を指定して実行');
       process.exitCode = 1;
       return;
     }
@@ -308,27 +304,17 @@ async function main() {
     }
   }
 
-  const mergedTracks = {};
-  if (opts.merge && existingManifest?.tracks) {
-    for (const [workId, langMap] of Object.entries(existingManifest.tracks)) {
-      mergedTracks[workId] = {...langMap};
-    }
-  }
-  for (const [workId, langMap] of Object.entries(result.manifest)) {
-    mergedTracks[workId] = {...(mergedTracks[workId] || {}), ...langMap};
-  }
-
   const baseUrl = opts.baseUrl
     || process.env.VITE_R2_AUDIO_BASE_URL
     || existingManifest?.baseUrl
     || DEFAULT_R2_PUBLIC_BASE_URL;
 
   const nextManifest = {
-    version: 1,
+    version: 2,
     baseUrl: String(baseUrl).replace(/\/+$/, ''),
     folders: {...R2_LANG_FOLDERS},
     updatedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    tracks: sortTracks(mergedTracks)
+    tracks: sortTracks(result.manifest)
   };
 
   const countByLang = {en: 0, es: 0, fr: 0, de: 0, it: 0, ja: 0};
@@ -342,9 +328,8 @@ async function main() {
   console.log(`  検出キー数     : ${objectKeys.length}`);
   console.log(`  照合成功       : ${result.matched.length} 件`);
   console.log(`  未一致ファイル : ${result.unmatched.length} 件`);
-  if (result.duplicates.length) {
-    console.log(`  重複検出       : ${result.duplicates.length} 件（フォルダ配下ファイルを優先）`);
-  }
+  console.log(`  曖昧なファイル : ${result.ambiguous.length} 件`);
+  console.log(`  競合スロット   : ${result.conflicts.length} 件`);
   console.log('  言語別登録数   :', Object.entries(countByLang).map(([k, v]) => `${R2_LANG_FOLDERS[k]}(${k})=${v}`).join(' / '));
 
   if (result.matched.length) {
@@ -357,19 +342,41 @@ async function main() {
   }
 
   if (result.unmatched.length) {
-    console.log('\n  [未一致ファイル一覧（作品名との照合を確認してください）]');
+    console.log('\n  [未一致ファイル一覧（自動登録しません）]');
     for (const item of result.unmatched) {
-      console.log(`    - ${item.key}`);
+      console.log(`    - ${item.key} (${item.reason})`);
+    }
+  }
+
+  if (result.ambiguous.length) {
+    console.log('\n  [確認が必要な曖昧ファイル一覧（自動登録しません）]');
+    for (const item of result.ambiguous) {
+      const candidates = (item.candidates || []).map(candidate => `${candidate.workId}: ${candidate.title}`).join(' / ');
+      console.log(`    - ${item.key} (${item.reason})${candidates ? ` -> ${candidates}` : ''}`);
+    }
+  }
+
+  if (result.conflicts.length) {
+    console.log('\n  [確認が必要な重複一覧（同一言語×同一作品を自動登録しません）]');
+    for (const item of result.conflicts) {
+      console.log(`    - [${item.lang}] ${item.workId}: ${item.keys.join(' / ')}`);
     }
   }
 
   if (opts.dryRun) {
     console.log('\n[--dry-run] マニフェストは更新せず終了しました。');
+    if (result.unmatched.length || result.ambiguous.length || result.conflicts.length) {
+      process.exitCode = 2;
+    }
     return;
   }
 
   fs.writeFileSync(opts.manifestPath, `${JSON.stringify(nextManifest, null, 2)}\n`, 'utf8');
   console.log(`\nマニフェストを更新しました: ${path.relative(ROOT_DIR, opts.manifestPath)}`);
+  if (result.unmatched.length || result.ambiguous.length || result.conflicts.length) {
+    console.error('\n確認が必要なファイルがあるため、推測による紐付けは行いませんでした。上記一覧を確認してください。');
+    process.exitCode = 2;
+  }
 }
 
 main().catch(err => {

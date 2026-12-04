@@ -227,7 +227,10 @@ export function mapTabView(ctx, hasMini) {
     <div class="map-toolbar map-toolbar-below">
       <div class="map-toolbar-meta">
         <div class="map-toolbar-head">
-          <strong>${esc(mapPlanLabel)}</strong>
+          <div class="map-toolbar-course-line">
+            <strong>${esc(mapPlanLabel)}</strong>
+            ${destWork && !nav.complete ? `<span class="map-toolbar-next-work"><small>${esc(tr('map.nextWorkBadge'))}</small><b>${esc(destWork.title)}</b></span>` : ''}
+          </div>
           <span class="map-toolbar-pct">${esc(tr('map.viewedCount', {viewed: viewedInPlan, total: planTotal}))}${planTotal ? ` (${planPct}%)` : ''}</span>
         </div>
         ${planTotal ? `<div class="map-mini-progress" aria-hidden="true"><span style="width:${planPct}%"></span></div>` : ''}

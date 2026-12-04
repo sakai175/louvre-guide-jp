@@ -1,10 +1,31 @@
+@font-face {
+  font-family: 'Yu Gothic';
+  src: local('Yu Gothic Medium'), local('YuGothic-Medium');
+  font-weight: 400 500;
+}
+@font-face {
+  font-family: 'Yu Gothic';
+  src: local('Yu Gothic Bold'), local('YuGothic-Bold');
+  font-weight: 600 900;
+}
+@font-face {
+  font-family: 'YuGothic';
+  src: local('Yu Gothic Medium'), local('YuGothic-Medium');
+  font-weight: 400 500;
+}
+@font-face {
+  font-family: 'YuGothic';
+  src: local('Yu Gothic Bold'), local('YuGothic-Bold');
+  font-weight: 600 900;
+}
+
 :root {
   --color-canvas:#F4F0E7;
   --color-surface:#FFFCF6;
   --color-stone:#DED8CE;
   --color-stone-dark:#B8B0A5;
-  --color-ink:#2D2B27;
-  --color-muted:#615D56;
+  --color-ink:#111111;
+  --color-muted:#1f1f1f;
   --color-primary:#225B55;
   --color-primary-dark:#174943;
   --color-primary-soft:#EAF2ED;
@@ -55,7 +76,7 @@
   --border-thumb-ring:#c6a976;
   --border-map-frame:#cebda3;
   --ink-danger:var(--color-destination);
-  --ink-placeholder:var(--color-muted);
+  --ink-placeholder:#555555;
   --mini-ctrl-bg:#c9deda;
   --mini-ctrl-bg-hover:#b5d2cd;
   --mini-ctrl-border:#5f8e88;
@@ -76,7 +97,7 @@
   --optional-pill-bg:#f6e4c6;
   --optional-pill-ink:#7a460b;
   --optional-heading-ink:#6e3f09;
-  --optional-copy-ink:#7a5832;
+  --optional-copy-ink:#2b241c;
   --optional-count-bg:#f2d9b1;
   --optional-divider-ink:#8a5618;
   --myplan-active-bg:#fbf5e8;
@@ -91,7 +112,7 @@
   --share-note-bg:#e6f4ec;
   --share-note-ink:#165c36;
   --loc-offview-bg:#efede8;
-  --loc-offview-ink:#67625c;
+  --loc-offview-ink:#1f1f1f;
   --loc-offview-border:#d9d3c9;
   --loc-loan-bg:#fbf1df;
   --loc-loan-ink:#7e5210;
@@ -135,7 +156,7 @@
   --map-room-num-anchor:#1d2c30;
   --map-room-num-uniform:#1c1917;
   --map-room-num-halo:rgb(255 253 249 / 92%);
-  --map-landmark-fill:#4c463f;
+  --map-landmark-fill:#242220;
   --map-landmark-halo:rgb(255 253 250 / 90%);
   --map-route-casing:rgb(255 253 250 / 85%);
   --map-route-arrow-stroke:#fffdf9;

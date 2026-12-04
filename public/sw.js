@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v133';
+const SHELL = 'louvre-shell-v152';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;

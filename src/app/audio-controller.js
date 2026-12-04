@@ -1,7 +1,7 @@
 import {APP_NAME} from '../app-config.js';
 import {navigationStateForSelection} from '../navigation.js';
 import {advanceOnRouteAudio, playbackModeFor} from '../route-progress.js';
-import {AUDIO_LANGS, audioRelativePath, localizeWork, normalizeLang, t} from '../i18n.js';
+import {localizeWork, normalizeLang, t} from '../i18n.js';
 import {clampRate} from './state.js';
 import {creatorMeta, formatClock, formatRate} from './ui-helpers.js';
 
@@ -494,23 +494,7 @@ export function createAudioController(ctx) {
       syncSeekBars();
     };
     try {
-      try {
-        await player.play();
-      } catch (primaryErr) {
-        if (ctx.state.player.sessionId !== sessionId) throw primaryErr;
-        if (sourceInfo.source === 'r2' && AUDIO_LANGS.includes(targetAudioLang) && ctx.appBase) {
-          const fallbackUrl = new URL(audioRelativePath(id, resolvedLength, targetAudioLang), ctx.appBase).href;
-          if (fallbackUrl && fallbackUrl !== sourceInfo.url) {
-            player.src = fallbackUrl;
-            player.playbackRate = ctx.state.playbackRate;
-            await player.play();
-          } else {
-            throw primaryErr;
-          }
-        } else {
-          throw primaryErr;
-        }
-      }
+      await player.play();
       if (ctx.state.player.sessionId !== sessionId) return;
       ctx.state.player.hasStarted = true;
       ctx.state.playing = id;

@@ -179,6 +179,11 @@ export function planTabView(ctx, hasMini) {
   const availableAudioItems = items.filter(w => !ctx.hasAudioFor || ctx.hasAudioFor(w.id, lang));
   const hasAnyAudio = availableAudioItems.length > 0;
   const allSaved = hasAnyAudio && availableAudioItems.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
+  const routableIds = ctx.routableIds();
+  const currentRouteIndex = state.navigation?.routeComplete
+    ? routableIds.length
+    : routableIds.indexOf(destId);
+  const canStepPrev = currentRouteIndex > 0;
   const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const canPlay = id => !ctx.billing || ctx.billing.canPlayAudio(id);
   const saveBtnText = state.bulkDownload.active
@@ -188,19 +193,39 @@ export function planTabView(ctx, hasMini) {
       : allSaved
         ? tr('plan.allSaved')
         : tr('plan.saveCourseBtn');
+
+  if (state.planEditOpen) {
+    return `<main class="tab-screen plan-edit-screen ${hasMini ? 'has-mini-player' : ''}">
+      <button type="button" class="text-back-btn" data-plan-edit-back>← ${esc(tr('app.close'))}</button>
+      <h1>${esc(tr('plan.editBtn'))}</h1>
+      <p class="plan-edit-subtitle">${esc(plan.label)}</p>
+      <div class="plan-edit-list">
+        ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-optimize-myplan><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.optimizeBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+        ${!plan.isShared ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+        <button type="button" class="plan-edit-card" data-open-share-modal="${items.length ? 'export' : 'import'}"><span class="plan-edit-card-label"><span>${esc(tr('share.shareBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>
+        ${plan.isShared ? `<button type="button" class="plan-edit-card" data-copy-active-shared><span class="plan-edit-card-label"><span>${esc(tr('share.copyToMyPlanBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+        ${items.length ? `<button type="button" class="plan-edit-card ${hasAnyAudio ? '' : 'is-audio-preparing'}" data-bulk-download ${state.bulkDownload.active || allSaved || !hasAnyAudio ? 'disabled' : ''}><span class="plan-edit-card-label"><span>${esc(saveBtnText)}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+      </div>
+    </main>`;
+  }
   return `<main class="tab-screen plan-screen ${hasMini ? 'has-mini-player' : ''}">
     <section class="plan-summary-card ${isAllDone ? 'is-complete' : ''}">
       <div class="plan-summary-top">
         <span class="eyebrow">${esc(plan.isShared ? tr('plan.eyebrowShared') : plan.isCustom ? tr('plan.eyebrowCustom') : plan.kind === 'theme' ? tr('plan.eyebrowTheme') : tr('plan.eyebrowRec'))}</span>
         <div class="plan-progress-badge">${esc(tr('plan.progressBadge', {viewed: viewedInPlan, total: items.length}))}${items.length ? ` (${pct}%)` : ''}${optionalIds.length ? `<span class="plan-optional-summary-pill">${esc(tr('plan.optionalSummaryPill', {count: optionalIds.length}))}</span>` : ''}</div>
       </div>
-      <h1 class="plan-summary-title">${esc(plan.label)}</h1>
-      ${items.length ? `<div class="plan-progress-panel">
-        <div class="plan-progress-foot">
-          ${isAllDone
-            ? `<span class="progress-complete-banner">${esc(tr('plan.completeBanner', {total: items.length}))}</span>`
-            : `<span class="progress-remaining-text">${esc(tr('plan.remainingSummary', {count: remainingCount, minutes: estRemainingMinutes}))}</span>`}
+      <div class="plan-summary-heading-row">
+        <div class="plan-summary-heading-copy">
+          <h1 class="plan-summary-title">${esc(plan.label)}</h1>
+          ${items.length
+            ? isAllDone
+              ? `<span class="progress-complete-banner">${esc(tr('plan.completeBanner', {total: items.length}))}</span>`
+              : `<span class="progress-remaining-text">${esc(tr('plan.remainingSummary', {count: remainingCount, minutes: estRemainingMinutes}))}</span>`
+            : ''}
         </div>
+        <button type="button" class="plan-edit-trigger" data-open-plan-edit>${esc(tr('plan.editBtn'))}<span aria-hidden="true">›</span></button>
+      </div>
+      ${items.length ? `<div class="plan-progress-panel">
         ${!isAllDone && nextWork ? `<div class="progress-next-strip">
           <button type="button" class="progress-next-info" data-open-detail="${esc(nextWork.id)}">
             ${thumbMarkup(ctx, nextWork, 'thumb-sm')}
@@ -211,19 +236,11 @@ export function planTabView(ctx, hasMini) {
             </span>
           </button>
           <div class="progress-next-actions">
+            <button type="button" class="action-chip route-back-cta" data-plan-step-route="-1" ${canStepPrev ? '' : 'disabled'}>${esc(tr('plan.prevRouteCta'))}</button>
             <button type="button" class="done-quick-cta" data-toggle-viewed="${esc(nextWork.id)}">${esc(tr('plan.markDoneCta'))}</button>
-            ${navigationIndex.nodes.has(`work:${nextWork.id}`) ? `<button type="button" class="action-chip" data-show-map="${esc(nextWork.id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
           </div>
         </div>` : ''}
       </div>` : ''}
-
-      <div class="plan-summary-actions">
-        ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="optimize-plan-btn ${canCustomize ? '' : 'is-locked-feature'}" data-optimize-myplan>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.optimizeBtn'))}</span></button>` : ''}
-        ${!plan.isShared ? `<button type="button" class="secondary compact-btn ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></button>` : ''}
-        <button type="button" class="secondary compact-btn" data-open-share-modal="${items.length ? 'export' : 'import'}">${esc(tr('share.shareBtn'))}</button>
-        ${plan.isShared ? `<button type="button" class="secondary compact-btn" data-copy-active-shared>${esc(tr('share.copyToMyPlanBtn'))}</button>` : ''}
-        ${items.length ? `<button type="button" class="secondary compact-btn ${hasAnyAudio ? '' : 'is-audio-preparing'}" data-bulk-download ${state.bulkDownload.active || allSaved || !hasAnyAudio ? 'disabled' : ''}>${esc(saveBtnText)}</button>` : ''}
-      </div>
     </section>
 
     ${!items.length ? `<section class="empty-plan-box">
@@ -318,6 +335,22 @@ export function wireBulkSaveSheet(ctx, root = document) {
 
 export function wirePlanTab(ctx) {
   const {byId, planActions, audio, state} = ctx;
+
+  document.querySelector('[data-open-plan-edit]')?.addEventListener('click', () => {
+    state.bulkSaveOpen = false;
+    state.planEditOpen = true;
+    ctx.render();
+    window.scrollTo({top: 0});
+  });
+  document.querySelector('[data-plan-edit-back]')?.addEventListener('click', () => {
+    state.planEditOpen = false;
+    ctx.render();
+    window.scrollTo({top: 0});
+  });
+
+  document.querySelectorAll('[data-plan-step-route]').forEach(btn => {
+    btn.addEventListener('click', () => planActions.stepMapRoute(Number(btn.dataset.planStepRoute)));
+  });
 
   document.querySelectorAll('[data-open-plan-add]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -423,8 +456,14 @@ export function wirePlanTab(ctx) {
     }
   });
 
-  document.querySelector('[data-copy-active-shared]')?.addEventListener('click', () => planActions.copySharedToMyPlan());
-  document.querySelector('[data-optimize-myplan]')?.addEventListener('click', planActions.handleOptimizeMyPlan);
+  document.querySelector('[data-copy-active-shared]')?.addEventListener('click', () => {
+    state.planEditOpen = false;
+    planActions.copySharedToMyPlan();
+  });
+  document.querySelector('[data-optimize-myplan]')?.addEventListener('click', () => {
+    state.planEditOpen = false;
+    planActions.handleOptimizeMyPlan();
+  });
   document.querySelectorAll('[data-promote-optional]').forEach(btn => {
     btn.onclick = () => planActions.addWorkToActivePlan(btn.dataset.promoteOptional);
   });

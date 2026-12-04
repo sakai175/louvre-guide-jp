@@ -1,316 +1,814 @@
-import {t} from '../i18n.js';
-import {esc} from '../app/ui-helpers.js';
+import {INITIAL_MAP_CAMERA_VIEW, getMapCameraView, setMapCameraView} from '../floor-map.js';
+import {localizeWork, t} from '../i18n.js';
+import {buildNavigationView, navigationStateForSelection, navigationStateFromRoute} from '../navigation.js';
+import {planStopEstimates} from '../my-plan.js';
+import {runWithRouteLoader} from '../app/route-loader.js';
+import {closeIconSvg, creatorMeta, esc, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
-export const ONBOARDING_STEPS = Object.freeze([
-  {id: 'map', selector: '.map-frame', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body', pad: 4},
-  {id: 'floors', selectors: ['.floor-tabs', '.map-subbar', '.floor-next-badge'], titleKey: 'tour.step2Title', bodyKey: 'tour.step2Body', pad: 6},
-  {id: 'plan', selector: '[data-tab="plan"]', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body', pad: 4}
-]);
+export const DEMO_WORK_IDS = Object.freeze(['mona', 'venus']);
+export const DEMO_STEP_COUNT = 7;
 
-export const PLAN_ONBOARDING_STEPS = Object.freeze([
-  {id: 'plan-add', selector: '[data-open-plan-add]', titleKey: 'tour.planStep1Title', bodyKey: 'tour.planStep1Body', pad: 4},
-  {id: 'plan-play', selector: '.plan-card [data-quick-play]', titleKey: 'tour.planStep2Title', bodyKey: 'tour.planStep2Body', pad: 4},
-  {id: 'plan-done', selector: '.progress-next-actions [data-toggle-viewed]', titleKey: 'tour.planStep3Title', bodyKey: 'tour.planStep3Body', pad: 4}
-]);
+const DEMO_FLOOR_1_VIEW = Object.freeze({x: 330, y: 215, width: 560, height: 350});
+const DEMO_FLOOR_0_VIEW = Object.freeze({x: 400, y: 185, width: 560, height: 350});
 
-function getTourSteps(onboarding) {
-  return onboarding?.tour === 'plan' ? PLAN_ONBOARDING_STEPS : ONBOARDING_STEPS;
-}
+let demoAdvanceTimer = null;
+let demoTickTimer = null;
+let demoAudioEl = null;
+let positionCleanup = null;
+let savedUserCamera = null;
 
-function isTourVisibleForState(state) {
-  if (!state.onboarding?.active || state.appPhase !== 'main') return false;
-  if (state.incomingSharedPlan || state.shareModal?.open) return false;
-  const tour = state.onboarding.tour === 'plan' ? 'plan' : 'map';
-  if (tour === 'plan') {
-    if (state.tab !== 'plan' || state.planAddOpen || state.bulkSaveOpen) return false;
-  } else if (state.tab !== 'map') {
-    return false;
+function clearDemoTimers() {
+  if (demoAdvanceTimer) {
+    clearTimeout(demoAdvanceTimer);
+    demoAdvanceTimer = null;
   }
-  return true;
+  if (demoTickTimer) {
+    clearInterval(demoTickTimer);
+    demoTickTimer = null;
+  }
 }
 
-let repositionCleanup = null;
+function stopDemoAudio() {
+  if (demoAudioEl) {
+    try {
+      demoAudioEl.pause();
+      demoAudioEl.src = '';
+    } catch { /* ignore */ }
+    demoAudioEl = null;
+  }
+}
+
+function clearPositionListeners() {
+  if (positionCleanup) {
+    positionCleanup();
+    positionCleanup = null;
+  }
+}
 
 export function cleanupOnboardingPositioning() {
-  if (repositionCleanup) {
-    repositionCleanup();
-    repositionCleanup = null;
+  clearDemoTimers();
+  stopDemoAudio();
+  clearPositionListeners();
+}
+
+function initialDemoNavigation(ctx) {
+  if (ctx?.navigationIndex) {
+    return navigationStateFromRoute(ctx.navigationIndex, [...DEMO_WORK_IDS]);
+  }
+  return {
+    currentNodeId: 'entrance:pyramid:fm2',
+    destinationNodeId: 'work:mona',
+    routeWorkIds: [...DEMO_WORK_IDS],
+    passedNodeIds: [],
+    routeComplete: false,
+    locationMethod: 'confirmed'
+  };
+}
+
+function createDemoSession(ctx) {
+  return {
+    tab: 'map',
+    floor: -2,
+    viewed: [],
+    selected: DEMO_WORK_IDS[0],
+    navigation: initialDemoNavigation(ctx),
+    facilityFilter: 'none',
+    preferElevator: false,
+    playing: null,
+    audioStarted: false,
+    audioTime: 0,
+    audioDuration: 60
+  };
+}
+
+function createOnboardingState(ctx) {
+  return {
+    active: true,
+    tour: 'demo',
+    step: 0,
+    stage: 'location',
+    bounceMode: 'enter',
+    demo: createDemoSession(ctx)
+  };
+}
+
+export function ensureOnboardingDemoState(ctx) {
+  if (!ctx?.state) return null;
+  if (!ctx.state.onboarding?.active || !ctx.state.onboarding?.demo) {
+    savedUserCamera = getMapCameraView();
+    setMapCameraView(INITIAL_MAP_CAMERA_VIEW);
+    ctx.state.onboarding = createOnboardingState(ctx);
+  }
+  return ctx.state.onboarding;
+}
+
+export function startOnboardingTour(ctx) {
+  cleanupOnboardingPositioning();
+  ctx.state.detailWorkId = null;
+  ctx.state.audioSettingsOpen = false;
+  ctx.state.bulkSaveOpen = false;
+  ctx.state.catalogAddWorkId = null;
+  ctx.state.planEditOpen = false;
+  ctx.state.planAddOpen = false;
+  savedUserCamera = getMapCameraView();
+  setMapCameraView(INITIAL_MAP_CAMERA_VIEW);
+  ctx.state.onboarding = createOnboardingState(ctx);
+  ctx.render({skipTransition: true});
+}
+
+function previewImagesForUserPlan(ctx) {
+  if (!ctx?.appBase || !ctx?.artworkImages) return [];
+  const plan = ctx.currentPlan?.();
+  const ids = Array.isArray(plan?.ids) ? plan.ids : [];
+  return [...new Set(ids)]
+    .map(id => ctx.artworkImages?.[id]?.src)
+    .filter(Boolean)
+    .slice(0, 3)
+    .map(src => new URL(src, ctx.appBase).href);
+}
+
+export function finishOnboardingTour(ctx, {withLoader = false, goToPlan = false} = {}) {
+  const {state} = ctx;
+  const apply = () => {
+    cleanupOnboardingPositioning();
+    if (savedUserCamera) {
+      setMapCameraView(savedUserCamera);
+      savedUserCamera = null;
+    }
+    state.onboarding = {active: false, tour: 'demo', step: 0};
+    state.hasSeenOnboarding = true;
+    state.hasSeenPlanOnboarding = true;
+    const firstId = ctx.currentPlan?.()?.ids?.[0] ?? null;
+    if (goToPlan) {
+      state.tab = 'plan';
+      state.planEditOpen = false;
+      state.planAddOpen = false;
+      state.detailWorkId = null;
+      state.audioSettingsOpen = false;
+      state.firstStopPopupWorkId = firstId && ctx.byId?.[firstId] ? firstId : null;
+    } else {
+      state.firstStopPopupWorkId = null;
+    }
+    ctx.persistState();
+
+    const firstWork = firstId && ctx.byId?.[firstId] ? localizeWork(ctx.byId[firstId], state.lang) : null;
+    if (!goToPlan && firstWork?.title && ctx.setNotice) {
+      ctx.setNotice(t('tour.readyNotice', {title: firstWork.title}, state.lang), false, 5200);
+    }
+    ctx.render({skipTransition: true});
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  };
+
+  if (withLoader && typeof document !== 'undefined') {
+    cleanupOnboardingPositioning();
+    runWithRouteLoader({
+      title: t('tour.demoLoadingPlan', null, state.lang),
+      durationMs: 1450,
+      previewImages: previewImagesForUserPlan(ctx)
+    }, apply);
+    return;
+  }
+
+  apply();
+}
+
+function advanceDemo(ctx, patch) {
+  const onboarding = ensureOnboardingDemoState(ctx);
+  if (!onboarding?.active) return;
+  Object.assign(onboarding, patch, {bounceMode: 'step'});
+  ctx.render({skipTransition: true});
+}
+
+function advanceToSecondWorkPlan(ctx) {
+  const onboarding = ensureOnboardingDemoState(ctx);
+  if (!onboarding?.active) return;
+  const demo = onboarding.demo;
+  clearDemoTimers();
+  stopDemoAudio();
+  demo.playing = null;
+  demo.viewed = [DEMO_WORK_IDS[0]];
+  demo.selected = DEMO_WORK_IDS[1];
+  if (ctx.navigationIndex) {
+    const base = navigationStateForSelection(ctx.navigationIndex, [...DEMO_WORK_IDS], DEMO_WORK_IDS[1], {
+      preferElevator: demo.preferElevator,
+      lang: ctx.state.lang
+    });
+    demo.navigation = {
+      ...base,
+      currentNodeId: `work:${DEMO_WORK_IDS[0]}`,
+      destinationNodeId: `work:${DEMO_WORK_IDS[1]}`,
+      routeComplete: false
+    };
+  } else {
+    demo.navigation = {
+      ...demo.navigation,
+      currentNodeId: `work:${DEMO_WORK_IDS[0]}`,
+      destinationNodeId: `work:${DEMO_WORK_IDS[1]}`,
+      routeComplete: false
+    };
+  }
+  demo.tab = 'plan';
+  advanceDemo(ctx, {step: 5, stage: 'plan-updated'});
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
   }
 }
 
-export function startOnboardingTour(ctx, tour = 'map') {
-  const {state} = ctx;
-  const targetTour = tour === 'plan' ? 'plan' : 'map';
-  state.tab = targetTour === 'plan' ? 'plan' : 'map';
-  state.detailWorkId = null;
-  state.audioSettingsOpen = false;
-  state.onboarding = {active: true, tour: targetTour, step: 0, bounceMode: 'enter'};
-  ctx.render();
-  window.scrollTo({top: 0});
+export function showSecondWorkRouteOnMap(ctx) {
+  const onboarding = ensureOnboardingDemoState(ctx);
+  if (!onboarding?.active) return;
+  const demo = onboarding.demo;
+  demo.tab = 'map';
+  demo.floor = 0;
+  setMapCameraView(DEMO_FLOOR_0_VIEW);
+  advanceDemo(ctx, {step: 6, stage: 'complete'});
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
 }
 
-export function finishOnboardingTour(ctx) {
+function startDemoAudioPlayback(ctx) {
+  const onboarding = ensureOnboardingDemoState(ctx);
+  if (!onboarding?.active) return;
+  const demo = onboarding.demo;
+  clearDemoTimers();
+  stopDemoAudio();
+
+  demo.playing = DEMO_WORK_IDS[0];
+  demo.audioStarted = true;
+  demo.audioTime = Math.max(2, demo.audioTime || 2);
+  demo.audioDuration = 60;
+
+  if (typeof Audio !== 'undefined' && typeof ctx.audioSourceFor === 'function') {
+    const src = ctx.audioSourceFor(DEMO_WORK_IDS[0], null, ctx.state.lang);
+    if (src?.available && src.url) {
+      try {
+        demoAudioEl = new Audio(src.url);
+        demoAudioEl.playsInline = true;
+        demoAudioEl.playbackRate = ctx.state.playbackRate || 1;
+        demoAudioEl.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(demoAudioEl?.duration) && demoAudioEl.duration > 0) {
+            demo.audioDuration = Math.round(demoAudioEl.duration);
+          }
+        });
+        demoAudioEl.play().catch(() => { /* fallback to visual timer */ });
+      } catch {
+        demoAudioEl = null;
+      }
+    }
+  }
+
+  advanceDemo(ctx, {step: 3, stage: 'playing'});
+
+  demoTickTimer = setInterval(() => {
+    if (!ctx.state.onboarding?.active || !demo.playing) {
+      clearInterval(demoTickTimer);
+      demoTickTimer = null;
+      return;
+    }
+    const nextTime = demoAudioEl && !demoAudioEl.paused && Number.isFinite(demoAudioEl.currentTime) && demoAudioEl.currentTime > 0
+      ? demoAudioEl.currentTime
+      : Math.min(demo.audioDuration, demo.audioTime + 0.5);
+    demo.audioTime = nextTime;
+    const ratio = demo.audioDuration > 0 ? Math.round((nextTime / demo.audioDuration) * 1000) : 0;
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('[data-seek]').forEach(input => {
+        input.value = String(ratio);
+        input.style.setProperty('--seek-pct', `${(ratio / 10).toFixed(1)}%`);
+      });
+    }
+  }, 300);
+
+  demoAdvanceTimer = setTimeout(() => {
+    demoAdvanceTimer = null;
+    if (ctx.state.onboarding?.active && ctx.state.onboarding.step === 3 && ctx.state.onboarding.stage === 'playing') {
+      advanceDemo(ctx, {step: 4, stage: 'next-route'});
+    }
+  }, 1800);
+}
+
+export function createOnboardingDemoContext(ctx) {
+  const onboarding = ensureOnboardingDemoState(ctx);
+  const demo = onboarding.demo;
+  const lang = ctx.state.lang;
+  const tr = (key, params) => t(key, params, lang);
+  const demoWorkIds = DEMO_WORK_IDS.filter(id => Boolean(ctx.byId?.[id]));
+  const ids = demoWorkIds.length ? demoWorkIds : [...DEMO_WORK_IDS];
+  const routable = ctx.navigationIndex
+    ? ids.filter(id => ctx.navigationIndex.nodes.has(`work:${id}`))
+    : ids;
+
+  const demoPlan = {
+    id: 'onboarding-demo',
+    kind: 'preset',
+    isCustom: false,
+    isShared: false,
+    minutes: 30,
+    estimatedMinutes: 20,
+    label: tr('tour.demoPlanLabel'),
+    ids,
+    routableIds: routable
+  };
+
+  const demoState = {
+    ...ctx.state,
+    tab: demo.tab,
+    floor: demo.floor,
+    viewed: new Set(demo.viewed),
+    selected: demo.selected,
+    navigation: demo.navigation,
+    facilityFilter: demo.facilityFilter,
+    preferElevator: demo.preferElevator,
+    playing: demo.playing,
+    player: {workId: demo.audioStarted || demo.playing ? DEMO_WORK_IDS[0] : null},
+    audio: demoAudioEl,
+    planEditOpen: false,
+    planAddOpen: false,
+    planAddMode: null,
+    bulkSaveOpen: false,
+    bulkDownload: {active: false, done: 0, total: 0},
+    optionalWorkIds: {},
+    support: {open: false, editing: false, room: '', error: '', candidates: [], selectedCandidateId: null},
+    detailWorkId: null,
+    audioSettingsOpen: false,
+    catalogAddWorkId: null,
+    sharedPlan: null,
+    notice: null
+  };
+
+  const demoNavOptions = () => ({preferElevator: demo.preferElevator, lang});
+  const demoPlanWorks = () => demoPlan.ids.map(id => ctx.byId?.[id]).filter(Boolean);
+  const demoNavigationView = () => (ctx.navigationIndex
+    ? buildNavigationView(ctx.navigationIndex, demo.navigation, demoNavOptions())
+    : {available: false, complete: false, transitions: [], activeRouteFloors: []});
+  const demoEstimates = () => (ctx.navigationIndex
+    ? planStopEstimates(demoPlan, ctx.navigationIndex, demoNavOptions())
+    : {});
+
+  const demoAudio = {
+    player: demoAudioEl || {currentTime: demo.audioTime, duration: demo.audioDuration, paused: !demo.playing},
+    miniPlayerContext: () => {
+      if (!demo.audioStarted && !demo.playing) return null;
+      const work = ctx.byId?.[DEMO_WORK_IDS[0]];
+      if (!work) return null;
+      return {
+        work,
+        source: 'plan',
+        ids: demoPlan.ids,
+        index: 0,
+        prevId: null,
+        nextId: demoPlan.ids[1] || null,
+        isLastInPlan: false
+      };
+    },
+    getSavedPosition: () => ({time: demo.audioTime || 0, duration: demo.audioDuration || 60}),
+    syncSeekBars: () => {},
+    toggleAudio: id => {
+      if (id !== DEMO_WORK_IDS[0]) return;
+      if (onboarding.step === 3 && onboarding.stage !== 'playing') {
+        startDemoAudioPlayback(ctx);
+      } else if (demo.playing) {
+        stopDemoAudio();
+        demo.playing = null;
+        ctx.render({skipTransition: true});
+      } else {
+        startDemoAudioPlayback(ctx);
+      }
+    }
+  };
+
+  const demoBilling = {
+    ...(ctx.billing || {}),
+    isPaidUser: () => true,
+    canCustomizePlan: () => true,
+    canPlayAudio: () => true
+  };
+
+  const demoPlanActions = {
+    toggleViewed: workId => {
+      if (workId === DEMO_WORK_IDS[0] && onboarding.step >= 3 && onboarding.step <= 4) {
+        advanceToSecondWorkPlan(ctx);
+      }
+    },
+    stepMapRoute: delta => {
+      if (delta > 0 && onboarding.step === 4) {
+        advanceToSecondWorkPlan(ctx);
+      }
+    },
+    lookupRoom: () => {},
+    confirmLocationCorrection: () => {},
+    setPreferElevator: () => {},
+    selectRouteWork: () => {},
+    handleToggleMyPlan: () => {},
+    handleOptimizeMyPlan: () => {},
+    handleMoveMyPlan: () => {},
+    removeWorkFromActivePlan: () => {},
+    addWorkToActivePlan: () => {},
+    removeOptionalWorkFromActivePlan: () => {},
+    copySharedToMyPlan: () => {}
+  };
+
+  const demoRender = () => {
+    const prevFloor = demo.floor;
+    demo.floor = demoState.floor;
+    demo.facilityFilter = demoState.facilityFilter;
+    if (onboarding.step === 1 && demo.floor === 1 && prevFloor !== 1) {
+      setMapCameraView(DEMO_FLOOR_1_VIEW);
+      advanceDemo(ctx, {step: 2, stage: 'open-plan'});
+      return;
+    }
+    ctx.render({skipTransition: true});
+  };
+
+  return {
+    ...ctx,
+    state: demoState,
+    audio: demoAudio,
+    billing: demoBilling,
+    planActions: demoPlanActions,
+    currentPlan: () => demoPlan,
+    planWorks: demoPlanWorks,
+    optionalIdsFor: () => [],
+    optionalRoutableIds: () => [],
+    routableIds: () => [...demoPlan.routableIds],
+    currentEstimates: demoEstimates,
+    navigationView: demoNavigationView,
+    hasAudioFor: () => true,
+    persistState: () => {},
+    openWorkDetail: () => {},
+    render: demoRender
+  };
+}
+
+export function wireOnboardingDemoShell(ctx, demoCtx) {
+  const onboarding = ctx.state.onboarding;
+  if (!onboarding?.active) return;
+  const demo = onboarding.demo;
+
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.onclick = event => {
+      event.preventDefault();
+      const nextTab = btn.dataset.tab;
+      if (onboarding.step === 2 && nextTab === 'plan') {
+        demo.tab = 'plan';
+        advanceDemo(ctx, {step: 3, stage: 'play'});
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo(0, 0);
+        }
+      } else if (onboarding.step === 5 && nextTab === 'map') {
+        showSecondWorkRouteOnMap(ctx);
+      }
+    };
+  });
+
+  document.querySelectorAll('[data-toggle-viewed]').forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      demoCtx.planActions.toggleViewed(btn.dataset.toggleViewed);
+    };
+  });
+
+  document.querySelectorAll('[data-mini-play]').forEach(btn => {
+    btn.onclick = event => {
+      event.stopPropagation();
+      demoCtx.audio.toggleAudio(btn.dataset.miniPlay);
+    };
+  });
+
+  document.querySelectorAll('[data-change-course], [data-open-audio-settings], [data-show-map], [data-open-detail], [data-remove-plan-work], [data-open-plan-edit], [data-open-plan-add], [data-open-share-modal], [data-bulk-download]').forEach(el => {
+    el.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+  });
+}
+
+function stepSpec(onboarding, tr) {
+  const step = Math.max(0, Math.min(DEMO_STEP_COUNT - 1, Number(onboarding.step) || 0));
+  if (step === 0) {
+    return {
+      step,
+      selector: '.map-frame',
+      allowDockBottom: true,
+      title: tr('tour.demoStep1Title'),
+      body: tr('tour.demoStep1Body'),
+      action: 'confirm-map',
+      actionLabel: tr('tour.demoConfirmLocation')
+    };
+  }
+  if (step === 1) {
+    return {
+      step,
+      selector: '.floor-tabs button[data-floor="1"]',
+      title: tr('tour.demoStep2Title'),
+      body: tr('tour.demoStep2Body')
+    };
+  }
+  if (step === 2) {
+    return {
+      step,
+      selector: '.bottom-tabs button[data-tab="plan"]',
+      title: tr('tour.demoStep3Title'),
+      body: tr('tour.demoStep3Body')
+    };
+  }
+  if (step === 3 && onboarding.stage === 'playing') {
+    return {
+      step,
+      selector: '.mini-player',
+      title: tr('tour.demoPlayingTitle'),
+      body: tr('tour.demoPlayingBody'),
+      action: 'to-next-route',
+      actionLabel: tr('tour.nextBtn')
+    };
+  }
+  if (step === 3) {
+    return {
+      step,
+      selector: '[data-quick-play="mona"]',
+      title: tr('tour.demoStep3PlayTitle'),
+      body: tr('tour.demoStep3PlayBody')
+    };
+  }
+  if (step === 4) {
+    return {
+      step,
+      selector: '.done-quick-cta[data-toggle-viewed="mona"]',
+      title: tr('tour.demoStep4Title'),
+      body: tr('tour.demoStep4Body')
+    };
+  }
+  if (step === 5) {
+    return {
+      step,
+      selector: '.progress-next-strip',
+      title: tr('tour.demoStep4PlanTitle'),
+      body: tr('tour.demoStep4PlanBody'),
+      action: 'show-second-route',
+      actionLabel: tr('tour.demoShowSecondRouteBtn')
+    };
+  }
+  return {
+    step,
+    selector: '.map-frame',
+    allowDockBottom: true,
+    title: tr('tour.demoStep5Title'),
+    body: tr('tour.demoStep5Body'),
+    action: 'complete',
+    actionLabel: tr('tour.demoCompleteBtn')
+  };
+}
+
+export function onboardingDemoBannerMarkup(ctx) {
   const {state} = ctx;
-  const finishedTour = state.onboarding?.tour === 'plan' ? 'plan' : 'map';
-  cleanupOnboardingPositioning();
-  state.onboarding = {active: false, tour: 'map', step: 0};
-  if (finishedTour === 'plan') state.hasSeenPlanOnboarding = true;
-  else state.hasSeenOnboarding = true;
-  ctx.persistState();
-  ctx.render();
+  if (!state.onboarding?.active || state.appPhase !== 'main') return '';
+  const tr = (key, params) => t(key, params, state.lang);
+  return `<aside class="tour-demo-banner" role="status" aria-live="polite">
+    <div class="tour-demo-banner-copy">
+      <span class="tour-demo-banner-badge">${esc(tr('tour.demoBadge'))}</span>
+      <span>${esc(tr('tour.demoBannerText'))}</span>
+    </div>
+    <button type="button" class="tour-skip-btn" data-tour-skip>${esc(tr('tour.skipBtn'))}</button>
+  </aside>`;
+}
+
+export function firstStopPopupMarkup(ctx) {
+  const {state} = ctx;
+  const workId = state.firstStopPopupWorkId;
+  if (!workId || state.appPhase !== 'main' || state.onboarding?.active) return '';
+  const rawWork = ctx.byId?.[workId];
+  if (!rawWork) return '';
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
+  const work = localizeWork(rawWork, lang);
+  const locationText = workStatus(work, lang);
+  const nav = typeof ctx.navigationView === 'function' ? ctx.navigationView() : null;
+  const firstStepHint = nav?.available && !nav?.complete
+    ? (nav.transitions?.[0]?.message || nav.nextAction || '')
+    : '';
+
+  return `<div class="sheet-backdrop first-stop-backdrop" data-first-stop-close></div>
+  <section class="first-stop-dialog" role="dialog" aria-modal="true" aria-label="${esc(tr('tour.firstStopAria'))}">
+    <button type="button" class="first-stop-close-btn" data-first-stop-close aria-label="${esc(tr('app.close'))}">${closeIconSvg()}</button>
+    <span class="first-stop-badge">${esc(tr('tour.firstStopBadge'))}</span>
+    <div class="first-stop-media">
+      ${thumbMarkup(ctx, work, 'thumb-first-stop')}
+    </div>
+    <h2 class="first-stop-title">${esc(work.title)}</h2>
+    ${creatorMeta(work, lang) ? `<p class="first-stop-creator">${esc(creatorMeta(work, lang))}</p>` : ''}
+    <div class="first-stop-dest">
+      <span class="first-stop-dest-label">${esc(tr('tour.firstStopWhereLabel'))}</span>
+      <strong>${esc(locationText)}</strong>
+      ${firstStepHint ? `<small>${esc(firstStepHint)}</small>` : ''}
+    </div>
+    <div class="first-stop-actions">
+      <button type="button" class="primary first-stop-map-btn" data-first-stop-map="${esc(work.id)}">${esc(tr('tour.firstStopMapBtn'))}</button>
+      <button type="button" class="secondary first-stop-plan-btn" data-first-stop-close>${esc(tr('tour.firstStopPlanBtn'))}</button>
+    </div>
+  </section>`;
+}
+
+export function wireFirstStopPopup(ctx, root = document) {
+  if (!ctx?.state?.firstStopPopupWorkId || typeof document === 'undefined') return;
+  const close = () => {
+    ctx.state.firstStopPopupWorkId = null;
+    ctx.render({overlayOnly: true});
+  };
+  root.querySelectorAll('[data-first-stop-close]').forEach(el => {
+    el.addEventListener('click', close);
+  });
+  root.querySelector('[data-first-stop-map]')?.addEventListener('click', () => {
+    const workId = ctx.state.firstStopPopupWorkId;
+    ctx.state.firstStopPopupWorkId = null;
+    if (workId) ctx.planActions?.selectRouteWork?.(workId, {focusFloor: false});
+    ctx.state.tab = 'map';
+    ctx.persistState?.();
+    ctx.render();
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  });
 }
 
 export function onboardingTourMarkup(ctx) {
   const {state} = ctx;
-  if (!isTourVisibleForState(state)) return '';
+  if (!state.onboarding?.active || state.appPhase !== 'main') return '';
+  const tr = (key, params) => t(key, params, state.lang);
+  const onboarding = state.onboarding;
+  const spec = stepSpec(onboarding, tr);
+  const bounceCls = onboarding.bounceMode === 'enter' ? 'is-pop-bounce' : 'is-step-bounce';
 
-  const lang = state.lang;
-  const tr = (key, params) => t(key, params, lang);
-  const steps = getTourSteps(state.onboarding);
-  const idx = Math.max(0, Math.min(steps.length - 1, state.onboarding.step || 0));
-  const step = steps[idx];
-  const isFirst = idx === 0;
-  const isLast = idx === steps.length - 1;
-
-  return `<div class="tour-overlay" data-tour-overlay role="dialog" aria-modal="true" aria-label="${esc(tr('tour.dialogAria'))}">
-    <div class="tour-backdrop" data-tour-backdrop></div>
-    <div class="tour-spotlight" data-tour-spotlight aria-hidden="true"></div>
-    <section class="tour-popover" data-tour-popover>
+  return `<div class="tour-overlay tour-live-overlay" data-tour-overlay data-tour-step="${spec.step}" data-tour-target="${esc(spec.selector)}" role="dialog" aria-modal="false" aria-label="${esc(tr('tour.dialogAria'))}">
+    <div class="tour-mask tour-mask-top" data-tour-mask="top" aria-hidden="true"></div>
+    <div class="tour-mask tour-mask-right" data-tour-mask="right" aria-hidden="true"></div>
+    <div class="tour-mask tour-mask-bottom" data-tour-mask="bottom" aria-hidden="true"></div>
+    <div class="tour-mask tour-mask-left" data-tour-mask="left" aria-hidden="true"></div>
+    <div class="tour-spotlight is-spotlight-pop" data-tour-spotlight aria-hidden="true"></div>
+    <section class="tour-popover ${bounceCls}" data-tour-popover>
       <div class="tour-popover-head">
-        <span class="tour-step-badge">${esc(tr('tour.stepCounter', {current: idx + 1, total: steps.length}))}</span>
+        <span class="tour-step-badge">${esc(tr('tour.stepCounter', {current: spec.step + 1, total: DEMO_STEP_COUNT}))}</span>
         <button type="button" class="tour-skip-btn" data-tour-skip>${esc(tr('tour.skipBtn'))}</button>
       </div>
-      <h2>${esc(tr(step.titleKey))}</h2>
-      <p>${esc(tr(step.bodyKey))}</p>
-      <div class="tour-dots" aria-hidden="true">
-        ${steps.map((item, i) => `<span class="${i === idx ? 'active' : i < idx ? 'done' : ''}"></span>`).join('')}
-      </div>
-      <div class="tour-actions">
-        ${!isFirst ? `<button type="button" class="secondary compact-btn" data-tour-prev>${esc(tr('tour.prevBtn'))}</button>` : '<span></span>'}
-        <button type="button" class="primary compact-btn" data-tour-next>${esc(isLast ? tr('tour.doneBtn') : tr('tour.nextBtn'))}</button>
-      </div>
+      <h2>${esc(spec.title)}</h2>
+      <p>${esc(spec.body)}</p>
+      <div class="tour-dots" aria-hidden="true">${Array.from({length: DEMO_STEP_COUNT}, (_, i) => `<span class="${i === spec.step ? 'active' : i < spec.step ? 'done' : ''}"></span>`).join('')}</div>
+      ${spec.action ? `<div class="tour-actions"><button type="button" class="primary compact-btn tour-demo-confirm" data-demo-action="${esc(spec.action)}">${esc(spec.actionLabel)}</button></div>` : ''}
     </section>
   </div>`;
 }
 
-const SPOTLIGHT_BORDER_PX = 2;
-
-function getTargetElements(step) {
-  const rawEls = Array.isArray(step.selectors)
-    ? step.selectors.flatMap(sel => [...document.querySelectorAll(sel)])
-    : [document.querySelector(step.selector)].filter(Boolean);
-  return rawEls.filter(el => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  });
-}
-
-function getTargetUnionRect(step) {
-  const els = getTargetElements(step);
-  if (!els.length) return null;
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const el of els) {
-    const r = el.getBoundingClientRect();
-    if (r.left < left) left = r.left;
-    if (r.top < top) top = r.top;
-    if (r.right > right) right = r.right;
-    if (r.bottom > bottom) bottom = r.bottom;
-  }
-  return {left, top, right, bottom, width: right - left, height: bottom - top, first: els[0], count: els.length, elements: els};
-}
-
-function computeSpotlightRadius(rect, outset) {
-  if (!rect?.first) return `${12 + outset}px`;
-  if (rect.count > 1) return '16px';
-  const cs = typeof window !== 'undefined' ? window.getComputedStyle(rect.first) : null;
-  const raw = cs?.borderTopLeftRadius || cs?.borderRadius || '';
-  const parsed = parseFloat(raw);
-  const halfShort = Math.min(rect.width, rect.height) / 2;
-  if (!Number.isFinite(parsed) || parsed <= 0) return `${Math.max(8, outset)}px`;
-  if ((raw.includes('%') && parsed >= 50) || parsed >= halfShort - 1) {
-    return '9999px';
-  }
-  const outer = Math.round(parsed + outset);
-  if (outer >= (Math.min(rect.width, rect.height) + outset * 2) / 2 - 2) {
-    return '9999px';
-  }
-  return `${outer}px`;
-}
-
-function positionSpotlightAndPopover(step, {bounceMode = 'none', onReveal = null} = {}) {
-  const spotlight = document.querySelector('[data-tour-spotlight]');
-  const popover = document.querySelector('[data-tour-popover]');
-  const backdrop = document.querySelector('[data-tour-backdrop]');
+function positionSpotlightAndPopover(overlay, spec) {
+  if (!overlay || typeof window === 'undefined') return;
+  const spotlight = overlay.querySelector('[data-tour-spotlight]');
+  const popover = overlay.querySelector('[data-tour-popover]');
+  const masks = {
+    top: overlay.querySelector('[data-tour-mask="top"]'),
+    right: overlay.querySelector('[data-tour-mask="right"]'),
+    bottom: overlay.querySelector('[data-tour-mask="bottom"]'),
+    left: overlay.querySelector('[data-tour-mask="left"]')
+  };
   if (!spotlight || !popover) return;
 
-  const rect = getTargetUnionRect(step);
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 800;
+  const target = spec.selector ? document.querySelector(spec.selector) : null;
 
-  const reveal = () => {
-    if (popover.classList.contains('is-positioned')) return;
-    void popover.offsetWidth;
-    popover.classList.add('is-positioned');
-    if (bounceMode === 'enter') {
-      popover.classList.add('is-pop-bounce');
-      spotlight.classList.add('is-spotlight-pop');
-      backdrop?.classList.add('is-backdrop-fade');
-    } else if (bounceMode === 'step') {
-      popover.classList.add('is-step-bounce');
-    }
-    onReveal?.();
-  };
-
-  if (!rect) {
+  if (!target) {
+    Object.values(masks).forEach(m => { if (m) m.style.display = 'none'; });
     spotlight.style.display = 'none';
-    if (backdrop) backdrop.style.display = 'block';
-    popover.style.left = `${Math.max(12, Math.round((vw - popover.offsetWidth) / 2))}px`;
-    popover.style.top = `${Math.max(16, Math.round((vh - popover.offsetHeight) / 2))}px`;
-    reveal();
+    const popW = Math.min(340, vw - 24);
+    popover.style.left = `${Math.max(12, Math.round((vw - popW) / 2))}px`;
+    popover.style.top = `${Math.max(16, Math.round(vh - (popover.offsetHeight || 190) - 20))}px`;
+    popover.classList.add('is-positioned');
     return;
   }
 
-  const pad = step.pad ?? 4;
-  const outset = pad + SPOTLIGHT_BORDER_PX;
-  const rawLeft = rect.left - outset;
-  const rawTop = rect.top - outset;
-  const rawRight = rect.right + outset;
-  const rawBottom = rect.bottom + outset;
-  const left = Math.max(2, Math.round(rawLeft * 2) / 2);
-  const top = Math.max(2, Math.round(rawTop * 2) / 2);
-  const right = Math.min(vw - 2, Math.round(rawRight * 2) / 2);
-  const bottom = Math.min(vh - 2, Math.round(rawBottom * 2) / 2);
-  const width = Math.max(24, right - left);
-  const height = Math.max(24, bottom - top);
+  const rect = target.getBoundingClientRect();
+  const pad = spec.allowDockBottom ? 4 : 6;
+  const x0 = Math.max(0, Math.floor(rect.left - pad));
+  const y0 = Math.max(0, Math.floor(rect.top - pad));
+  const x1 = Math.min(vw, Math.ceil(rect.right + pad));
+  const y1 = Math.min(vh, Math.ceil(rect.bottom + pad));
+  const w = Math.max(0, x1 - x0);
+  const h = Math.max(0, y1 - y0);
 
-  if (backdrop) backdrop.style.display = 'none';
   spotlight.style.display = 'block';
-  spotlight.style.left = `${left}px`;
-  spotlight.style.top = `${top}px`;
-  spotlight.style.width = `${width}px`;
-  spotlight.style.height = `${height}px`;
-  spotlight.style.borderRadius = computeSpotlightRadius(rect, outset);
+  spotlight.style.left = `${x0}px`;
+  spotlight.style.top = `${y0}px`;
+  spotlight.style.width = `${w}px`;
+  spotlight.style.height = `${h}px`;
 
-  const popW = popover.offsetWidth || Math.min(340, vw - 24);
-  const popH = popover.offsetHeight || 190;
-  const centerX = left + width / 2;
-  const popLeft = Math.max(12, Math.min(vw - popW - 12, Math.round(centerX - popW / 2)));
-
-  const spaceBelow = vh - (top + height);
-  const spaceAbove = top;
-  let popTop;
-  if (spaceBelow >= popH + 16) {
-    popTop = Math.round(top + height + 12);
-  } else if (spaceAbove >= popH + 16) {
-    popTop = Math.round(top - popH - 12);
-  } else {
-    popTop = Math.max(12, Math.min(vh - popH - 12, Math.round((vh - popH) / 2)));
+  if (masks.top) {
+    masks.top.style.display = 'block';
+    masks.top.style.top = '0px';
+    masks.top.style.left = '0px';
+    masks.top.style.width = `${vw}px`;
+    masks.top.style.height = `${y0}px`;
+  }
+  if (masks.bottom) {
+    masks.bottom.style.display = 'block';
+    masks.bottom.style.top = `${y1}px`;
+    masks.bottom.style.left = '0px';
+    masks.bottom.style.width = `${vw}px`;
+    masks.bottom.style.height = `${Math.max(0, vh - y1)}px`;
+  }
+  if (masks.left) {
+    masks.left.style.display = 'block';
+    masks.left.style.top = `${y0}px`;
+    masks.left.style.left = '0px';
+    masks.left.style.width = `${x0}px`;
+    masks.left.style.height = `${h}px`;
+  }
+  if (masks.right) {
+    masks.right.style.display = 'block';
+    masks.right.style.top = `${y0}px`;
+    masks.right.style.left = `${x1}px`;
+    masks.right.style.width = `${Math.max(0, vw - x1)}px`;
+    masks.right.style.height = `${h}px`;
   }
 
-  popover.style.left = `${popLeft}px`;
-  popover.style.top = `${popTop}px`;
-  reveal();
+  const popW = popover.offsetWidth || Math.min(340, vw - 24);
+  const popH = popover.offsetHeight || 170;
+  const margin = 12;
+  const centerX = x0 + w / 2 - popW / 2;
+  const left = Math.max(margin, Math.min(vw - popW - margin, Math.round(centerX)));
+
+  let top;
+  if (spec.allowDockBottom) {
+    const belowSpace = vh - y1 - margin;
+    top = belowSpace >= popH + 8
+      ? Math.round(y1 + 10)
+      : Math.max(margin, Math.round(vh - popH - margin));
+  } else if (vh - y1 >= popH + margin + 10) {
+    top = Math.round(y1 + 10);
+  } else if (y0 >= popH + margin + 10) {
+    top = Math.round(y0 - popH - 10);
+  } else {
+    top = Math.max(margin, Math.round(vh - popH - margin));
+  }
+
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+  popover.classList.add('is-positioned');
 }
 
 export function wireOnboardingTour(ctx) {
-  cleanupOnboardingPositioning();
-  const {state} = ctx;
-  if (!isTourVisibleForState(state)) return;
+  clearPositionListeners();
+  const onboarding = ctx.state.onboarding;
+  if (!onboarding?.active || ctx.state.appPhase !== 'main' || typeof document === 'undefined') return;
 
-  const steps = getTourSteps(state.onboarding);
-  const idx = Math.max(0, Math.min(steps.length - 1, state.onboarding.step || 0));
-  const step = steps[idx];
-  const bounceMode = state.onboarding.bounceMode ?? 'enter';
+  const tr = (key, params) => t(key, params, ctx.state.lang);
+  const spec = stepSpec(onboarding, tr);
 
-  document.querySelector('[data-tour-skip]')?.addEventListener('click', () => finishOnboardingTour(ctx));
-  document.querySelector('[data-tour-prev]')?.addEventListener('click', () => {
-    state.onboarding.step = Math.max(0, idx - 1);
-    state.onboarding.bounceMode = 'step';
-    ctx.render();
-  });
-  document.querySelector('[data-tour-next]')?.addEventListener('click', () => {
-    if (idx >= steps.length - 1) {
-      finishOnboardingTour(ctx);
-    } else {
-      state.onboarding.step = idx + 1;
-      state.onboarding.bounceMode = 'step';
-      ctx.render();
-    }
+  document.querySelectorAll('[data-tour-skip]').forEach(btn => {
+    btn.addEventListener('click', () => finishOnboardingTour(ctx, {withLoader: false, goToPlan: false}));
   });
 
-  const initialRect = getTargetUnionRect(step);
-  if (initialRect && (initialRect.top < 56 || initialRect.bottom > window.innerHeight - 64)) {
-    initialRect.first.scrollIntoView({block: 'center', behavior: 'auto'});
-  }
-
-  let active = true;
-  let syncRafId = 0;
-  let trackRafId = 0;
-  const sync = () => {
-    if (!active) return;
-    positionSpotlightAndPopover(step);
-  };
-  const scheduleSync = () => {
-    if (!active || syncRafId) return;
-    syncRafId = requestAnimationFrame(() => {
-      syncRafId = 0;
-      sync();
-    });
-  };
-
-  // Track layout settlement across screen slide-in transitions (~300ms) so the spotlight never lags behind.
-  const startedAt = performance.now();
-  const trackEntrance = () => {
-    if (!active) return;
-    sync();
-    if (performance.now() - startedAt < 400) {
-      trackRafId = requestAnimationFrame(trackEntrance);
-    }
-  };
-
-  const rafId = requestAnimationFrame(() => {
-    if (!active) return;
-    positionSpotlightAndPopover(step, {
-      bounceMode,
-      onReveal: () => {
-        if (state.onboarding) state.onboarding.bounceMode = 'none';
+  document.querySelectorAll('[data-demo-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.demoAction;
+      if (action === 'confirm-map') {
+        advanceDemo(ctx, {step: 1, stage: 'floor-switch'});
+      } else if (action === 'to-next-route') {
+        clearDemoTimers();
+        advanceDemo(ctx, {step: 4, stage: 'next-route'});
+      } else if (action === 'show-second-route') {
+        showSecondWorkRouteOnMap(ctx);
+      } else if (action === 'complete') {
+        finishOnboardingTour(ctx, {withLoader: true, goToPlan: true});
       }
     });
-    trackRafId = requestAnimationFrame(trackEntrance);
   });
 
-  const screenEl = document.querySelector('.tab-screen');
-  screenEl?.addEventListener('animationend', scheduleSync, {passive: true});
-  screenEl?.addEventListener('transitionend', scheduleSync, {passive: true});
-  window.addEventListener('resize', scheduleSync, {passive: true});
-  window.addEventListener('scroll', scheduleSync, {passive: true, capture: true});
-  window.visualViewport?.addEventListener('resize', scheduleSync, {passive: true});
-  window.visualViewport?.addEventListener('scroll', scheduleSync, {passive: true});
+  const overlay = document.querySelector('[data-tour-overlay]');
+  if (!overlay) return;
 
-  let resizeObserver = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(scheduleSync);
-    if (document.body) resizeObserver.observe(document.body);
-    for (const el of getTargetElements(step)) {
-      resizeObserver.observe(el);
+  const target = spec.selector ? document.querySelector(spec.selector) : null;
+  if (target && !spec.allowDockBottom && typeof target.scrollIntoView === 'function') {
+    const rect = target.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    if (rect.top < 72 || rect.bottom > vh - 24) {
+      target.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'auto'});
     }
   }
-  document.fonts?.ready?.then(scheduleSync).catch(() => {});
 
-  repositionCleanup = () => {
-    active = false;
-    cancelAnimationFrame(rafId);
-    cancelAnimationFrame(syncRafId);
-    cancelAnimationFrame(trackRafId);
-    screenEl?.removeEventListener('animationend', scheduleSync);
-    screenEl?.removeEventListener('transitionend', scheduleSync);
-    window.removeEventListener('resize', scheduleSync);
-    window.removeEventListener('scroll', scheduleSync, true);
-    window.visualViewport?.removeEventListener('resize', scheduleSync);
-    window.visualViewport?.removeEventListener('scroll', scheduleSync);
-    resizeObserver?.disconnect();
-  };
+  const update = () => positionSpotlightAndPopover(overlay, spec);
+  update();
+  const raf1 = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(update) : null;
+  const settleTimer = setTimeout(update, 180);
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', update, {passive: true});
+    window.addEventListener('scroll', update, {passive: true});
+    window.addEventListener('orientationchange', update, {passive: true});
+    positionCleanup = () => {
+      if (raf1 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf1);
+      clearTimeout(settleTimer);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }
 }

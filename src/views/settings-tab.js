@@ -23,7 +23,7 @@ function settingsDisclosure({id, title, summary, body, kind = 'info', className 
       <span class="settings-disclosure-icon">${settingsIconSvg(kind)}</span>
       <span class="settings-disclosure-copy">
         <strong>${esc(title)}</strong>
-        <small>${esc(summary)}</small>
+        ${summary ? `<small>${esc(summary)}</small>` : ''}
       </span>
       <svg class="settings-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
     </button>
@@ -55,7 +55,6 @@ export function settingsTabView(ctx, hasMini) {
         ? tr('auth.syncPending')
         : tr('auth.syncIdle');
   const accountBody = `<div class="account-sync-card" aria-label="${esc(tr('auth.sectionTitle'))}">
-      <p class="account-note">${esc(tr('auth.guestNote'))}</p>
       ${!auth.configured
         ? `<p class="account-status-muted">${esc(tr('auth.notConfigured'))}</p>`
         : auth.user
@@ -92,12 +91,6 @@ export function settingsTabView(ctx, hasMini) {
       : activePlanId === 'day3'
         ? tr('paywall.plan3DayTitle')
         : '';
-  const billingPlatform = ctx.billing ? ctx.billing.getPlatform() : 'web';
-  const billingPlatformLabel = billingPlatform === 'ios'
-    ? tr('settings.billingPlatformIos')
-    : billingPlatform === 'android'
-      ? tr('settings.billingPlatformAndroid')
-      : tr('settings.billingPlatformWeb');
   const paidTitle = activePlanName
     ? `${tr('settings.billingPaidStatus')} · ${activePlanName}`
     : tr('settings.billingPaidStatus');
@@ -105,7 +98,6 @@ export function settingsTabView(ctx, hasMini) {
       <div class="setting-row">
         <div>
           <strong>${esc(isPaid ? paidTitle : tr('settings.billingFreeStatus'))}</strong>
-          <small>${esc(isPaid ? tr('settings.billingPaidSub', {platform: billingPlatformLabel}) : tr('settings.billingFreeSub', {platform: billingPlatformLabel}))}</small>
         </div>
         <div class="setting-actions">
           ${!isPaid ? `<button type="button" class="primary compact-btn" data-open-paywall-settings>${esc(tr('settings.billingUpgradeBtn'))}</button>` : ''}
@@ -123,10 +115,24 @@ export function settingsTabView(ctx, hasMini) {
   const textSizeLabel = state.largeText ? tr('mini.textLarge') : tr('mini.textNormal');
   const routeLabel = state.preferElevator ? tr('course.elevatorShort') : tr('course.shortest');
 
+  const audioBody = `<div class="setting-row">
+      <div>
+        <strong>${esc(tr('settings.speedTitlePrefix'))}<span data-rate-readout>${formatRate(state.playbackRate)}</span>${esc(tr('settings.speedTitleSuffix'))}</strong>
+      </div>
+      <div class="rate-chips">
+        ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${formatRate(r)}</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <strong>${esc(tr('mini.autoPlayTitle'))}</strong>
+      </div>
+      <button type="button" class="chip ${state.autoPlayNext ? 'active' : ''}" data-toggle-autoplay aria-pressed="${state.autoPlayNext}">${state.autoPlayNext ? 'ON' : 'OFF'}</button>
+    </div>`;
+
   const appearanceBody = `<div class="setting-row">
       <div>
         <strong>${esc(tr('app.language'))}</strong>
-        <small>${esc(tr('app.languageDesc'))}</small>
       </div>
       <div class="rate-chips" role="group" aria-label="${esc(tr('app.language'))}">
         ${SUPPORTED_LANGS.map(item => `<button type="button" class="chip ${lang === item.code ? 'active' : ''}" data-set-lang="${item.code}" aria-pressed="${lang === item.code}">${esc(item.label)}</button>`).join('')}
@@ -135,7 +141,6 @@ export function settingsTabView(ctx, hasMini) {
     <div class="setting-row">
       <div>
         <strong>${esc(tr('settings.themeTitle'))}</strong>
-        <small>${esc(tr('settings.themeSub'))}</small>
       </div>
       <div class="rate-chips" role="group" aria-label="${esc(tr('settings.themeTitle'))}">
         <button type="button" class="chip ${state.themeMode === 'light' ? 'active' : ''}" data-set-theme="light" aria-pressed="${state.themeMode === 'light'}">${esc(tr('settings.themeLight'))}</button>
@@ -146,7 +151,6 @@ export function settingsTabView(ctx, hasMini) {
     <div class="setting-row">
       <div>
         <strong>${esc(tr('mini.textSizeTitle'))}</strong>
-        <small>${esc(tr('settings.textSizeSub'))}</small>
       </div>
       <div class="rate-chips">
         <button type="button" class="chip ${!state.largeText ? 'active' : ''}" data-set-large-text="false">${esc(tr('mini.textNormal'))}</button>
@@ -167,7 +171,6 @@ export function settingsTabView(ctx, hasMini) {
     <div class="setting-row">
       <div>
         <strong>${esc(tr('course.routePrefLabel'))}</strong>
-        <small>${esc(tr('settings.routePrefSub'))}</small>
       </div>
       <div class="route-mode-subtoggle">
         <button type="button" class="${!state.preferElevator ? 'active' : ''}" data-prefer-elevator="false">${esc(tr('course.shortest'))}</button>
@@ -178,21 +181,18 @@ export function settingsTabView(ctx, hasMini) {
   const supportBody = `<div class="setting-row">
       <div>
         <strong>${esc(tr('tour.replayTitle'))}</strong>
-        <small>${esc(tr('tour.replaySub'))}</small>
       </div>
       <button type="button" class="secondary compact-btn" data-replay-onboarding>${esc(tr('tour.replayBtn'))}</button>
     </div>
     <div class="setting-row">
       <div>
         <strong>${esc(tr('settings.resetTitle'))}</strong>
-        <small>${esc(tr('settings.resetSub'))}</small>
       </div>
       <button type="button" class="secondary compact-btn" data-reset-progress>${esc(tr('settings.resetBtn'))}</button>
     </div>
     <div class="setting-row">
       <div>
         <strong>${esc(tr('settings.refreshCacheTitle'))}</strong>
-        <small>${esc(tr('settings.refreshCacheSub'))}</small>
       </div>
       <button type="button" class="secondary compact-btn" data-force-refresh-app>${esc(tr('settings.refreshCacheBtn'))}</button>
     </div>`;
@@ -221,37 +221,14 @@ export function settingsTabView(ctx, hasMini) {
   return `<main class="tab-screen other-page ${hasMini ? 'has-mini-player' : ''}">
     <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
     <h1>${esc(tr('settings.title'))}</h1>
-    <p class="information-lead">${esc(tr('settings.lead'))}</p>
-
-    <section class="settings-card settings-audio-quick" aria-label="${esc(tr('mini.settingsTitle'))}">
-      <div class="settings-quick-heading">
-        <span class="settings-disclosure-icon">${settingsIconSvg('audio')}</span>
-        <h2>${esc(tr('mini.settingsTitle'))}</h2>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('settings.speedTitlePrefix'))}<span data-rate-readout>${formatRate(state.playbackRate)}</span>${esc(tr('settings.speedTitleSuffix'))}</strong>
-          <small>${esc(tr('settings.speedSub'))}</small>
-        </div>
-        <div class="rate-chips">
-          ${PLAYBACK_RATES.map(r => `<button type="button" class="chip ${Math.abs(state.playbackRate - r) < 0.01 ? 'active' : ''}" data-set-rate="${r}">${formatRate(r)}</button>`).join('')}
-        </div>
-      </div>
-      <div class="setting-row">
-        <div>
-          <strong>${esc(tr('mini.autoPlayTitle'))}</strong>
-          <small>${esc(tr('settings.autoPlaySub'))}</small>
-        </div>
-        <button type="button" class="chip ${state.autoPlayNext ? 'active' : ''}" data-toggle-autoplay aria-pressed="${state.autoPlayNext}">${state.autoPlayNext ? 'ON' : 'OFF'}</button>
-      </div>
-    </section>
 
     <div class="settings-accordion-stack">
+      ${settingsDisclosure({id: 'settings-audio-panel', title: tr('mini.settingsTitle'), summary: `${formatRate(state.playbackRate)} · ${tr('mini.autoPlayTitle')} ${state.autoPlayNext ? 'ON' : 'OFF'}`, body: audioBody, kind: 'audio'})}
       ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: isPaid ? paidTitle : tr('settings.billingFreeStatus'), body: billingBody, kind: 'billing', className: 'billing-status-card'})}
       ${settingsDisclosure({id: 'settings-account-panel', title: tr('auth.sectionTitle'), summary: auth.user ? (auth.user.email || auth.user.id) : tr('auth.guestSummary'), body: accountBody, kind: 'account'})}
       ${settingsDisclosure({id: 'settings-appearance-panel', title: tr('settings.appearanceSectionTitle'), summary: `${languageLabel} · ${themeLabel} · ${textSizeLabel}`, body: appearanceBody, kind: 'appearance'})}
       ${settingsDisclosure({id: 'settings-offline-panel', title: tr('settings.cardTitle'), summary: `${tr('settings.cacheCount', {count: state.downloaded.size})} · ${routeLabel}`, body: offlineBody, kind: 'offline'})}
-      ${settingsDisclosure({id: 'settings-support-panel', title: tr('settings.supportSectionTitle'), summary: tr('settings.supportSectionSummary'), body: supportBody, kind: 'support'})}
+      ${settingsDisclosure({id: 'settings-support-panel', title: tr('settings.supportSectionTitle'), summary: '', body: supportBody, kind: 'support'})}
       ${settingsDisclosure({id: 'settings-information-panel', title: tr('settings.infoTitle'), summary: tr('settings.infoDateBody', {date: sources.checkedAt}), body: informationBody, kind: 'info'})}
     </div>
   </main>`;

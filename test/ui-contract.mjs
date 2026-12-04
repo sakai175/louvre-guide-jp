@@ -4,6 +4,15 @@ import {mapTabView} from '../src/views/map-tab.js';
 import {languageSelectView} from '../src/views/course-select.js';
 import {PLAYBACK_RATES} from '../src/app-config.js';
 import {clampRate} from '../src/app/state.js';
+import {
+  createOnboardingDemoContext,
+  finishOnboardingTour,
+  firstStopPopupMarkup,
+  onboardingDemoBannerMarkup,
+  onboardingTourMarkup,
+  showSecondWorkRouteOnMap,
+  startOnboardingTour
+} from '../src/views/onboarding-tour.js';
 
 async function loadSplitUiSources() {
   const appFiles = (await readdir(new URL('../src/app/', import.meta.url))).filter(f => f.endsWith('.js')).sort();
@@ -32,6 +41,7 @@ async function loadSplitUiSources() {
 
 const {combined: main, mapTabFile, splitPaths} = await loadSplitUiSources();
 const splashSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const planSource = await readFile(new URL('../src/views/plan-tab.js', import.meta.url), 'utf8');
 const courseSource = await readFile(new URL('../src/views/course-select.js', import.meta.url), 'utf8');
 const settingsSource = await readFile(new URL('../src/views/settings-tab.js', import.meta.url), 'utf8');
 const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.meta.url), 'utf8'));
@@ -60,9 +70,11 @@ assert.match(main, /data-facility-filter="cafe"/, 'cafe pickup sub-tab must exis
 assert.match(main, /data-prefer-elevator/, 'route priority toggle (shortest vs elevator) must exist');
 assert.match(main, /setPreferElevator\(!state\.preferElevator\)/, 'stairs/EV toggle must flip regardless of which side is tapped');
 assert.match(main, /data-toggle-autoplay/, 'continuous playback toggle must exist');
-assert.match(settingsSource, /class="settings-card settings-audio-quick"[\s\S]*?data-set-rate=/, 'playback speed must remain directly accessible outside the settings accordion');
-assert.match(settingsSource, /class="settings-card settings-audio-quick"[\s\S]*?data-toggle-autoplay/, 'audio autoplay must remain directly accessible outside the settings accordion');
-assert.equal((settingsSource.match(/\$\{settingsDisclosure\(\{/g) || []).length, 6, 'settings must be grouped into six category accordions');
+assert.match(settingsSource, /settingsDisclosure\(\{id: 'settings-audio-panel'[\s\S]*?body: audioBody/, 'playback speed and autoplay must be grouped in the audio accordion');
+assert.match(settingsSource, /const audioBody = `[\s\S]*?data-set-rate=[\s\S]*?data-toggle-autoplay/, 'audio accordion must retain playback speed and autoplay controls');
+assert.doesNotMatch(settingsSource, /settings-audio-quick/, 'audio settings must no longer render as an always-visible card');
+assert.doesNotMatch(settingsSource, /settings\.(?:lead|speedSub|autoPlaySub|themeSub|textSizeSub|routePrefSub|resetSub|refreshCacheSub|billingPaidSub|billingFreeSub)|app\.languageDesc|tour\.replaySub|auth\.guestNote/, 'settings must not render redundant explanatory copy');
+assert.equal((settingsSource.match(/\$\{settingsDisclosure\(\{/g) || []).length, 7, 'settings must be grouped into seven category accordions');
 assert.match(settingsSource, /aria-expanded="false"[\s\S]*?aria-hidden="true" inert/, 'settings accordions must be collapsed and non-interactive initially');
 assert.match(settingsSource, /data-settings-disclosure\]\.is-open/, 'settings accordion wiring must support exclusive open and close behavior');
 assert.match(css, /\.settings-disclosure-panel\s*\{[^}]*grid-template-rows:\s*0fr[^}]*transition:/s, 'settings accordion must use a lightweight CSS transition');
@@ -115,25 +127,42 @@ assert.doesNotMatch(splashSource, /data-splash-lang|data-splash-start/, 'splash 
 const languageMarkup = languageSelectView({state: {lang: 'ja'}});
 assert.match(languageMarkup, /class="home-language-list"/, 'language page must offer a scrollable list');
 const renderedLangOrder = [...languageMarkup.matchAll(/data-set-lang="([^"]+)"/g)].map(m => m[1]);
-assert.deepEqual(renderedLangOrder, ['en', 'es', 'fr', 'de', 'it', 'ja'], 'language page must list English, Spanish, French, German, Italian, Japanese in exact order');
+assert.deepEqual(renderedLangOrder, ['ja', 'en', 'es', 'fr', 'de', 'it'], 'language page must list Japanese first, followed by English, Spanish, French, German, Italian');
 assert.match(languageMarkup, /data-language-next/, 'language page must have a next button');
 assert.doesNotMatch(courseSource.split('export function courseSelectView')[1].split('export function wireCourseSelect')[0], /home-language-list|data-set-lang/, 'route page must not repeat language selection');
-assert.match(splashSource, /appPhase = 'select_language'/, 'splash must lead to the language page');
+assert.match(splashSource, /function resolveInitialAppPhase\(\)\s*\{\s*return ctx\.state\.hasChosenLang \? resolvePostLanguagePhase\(\) : 'select_language';\s*\}/, 'language screen must show only once before initial selection and never again afterward');
+assert.match(splashSource, /appPhase = resolveInitialAppPhase\(\)/, 'splash must resolve initial phase via resolveInitialAppPhase');
+assert.match(splashSource, /if \(state\.appPhase === 'select_language' && state\.hasChosenLang\)/, 'renderContent must guard against reopening language selection after confirmation');
 assert.match(css, /\.home-language-list\s*\{[^}]*overflow-y:\s*auto/s, 'language list must scroll vertically');
 assert.match(css, /\.course-brand-icon\s*\{[^}]*width:\s*\d+px/s, 'auth gate brand icon must have explicit dimensions');
 assert.match(css, /\.lang-pill\s*\{/, 'auth gate language switcher pills must be styled');
 assert.match(main, /data-change-course/);
 assert.match(main, /data-replay-onboarding/, 'settings tab must offer replay trigger for onboarding tour');
 assert.match(main, /data-tour-overlay/, 'coach-mark onboarding overlay must exist');
-assert.match(main, /is-pop-bounce/, 'onboarding tour must trigger pop bounce entrance animation');
-assert.match(main, /selectors:\s*\['\.floor-tabs',\s*'\.map-subbar'/, 'onboarding step 2 must highlight both floor tabs and map subbar controls');
-assert.match(main, /PLAN_ONBOARDING_STEPS/, 'plan tab must define its 3-step onboarding tour');
-assert.match(main, /\.progress-next-actions \[data-toggle-viewed\]/, 'plan onboarding must highlight the single top next-route action');
-assert.match(main, /hasSeenPlanOnboarding/, 'plan tab onboarding state must be tracked separately');
-assert.match(main, /computeSpotlightRadius/, 'onboarding spotlight must adapt border-radius to target element');
-assert.match(main, /ResizeObserver/, 'onboarding spotlight must dynamically track layout and resize changes');
-assert.match(css, /@keyframes\s+tour-pop-bounce/, 'onboarding tour pop bounce keyframes must be defined');
+assert.match(main, /DEMO_WORK_IDS = Object\.freeze\(\['mona', 'venus'\]\)/, 'onboarding must use only the isolated Mona Lisa and Venus de Milo demo plan');
+assert.match(main, /DEMO_STEP_COUNT = 7/, 'interactive live demo must contain seven numbered steps');
+assert.match(main, /createOnboardingDemoContext/, 'onboarding must render the real screens through an isolated demo context');
+assert.match(main, /selector:\s*'\.map-frame'/, 'map steps must spotlight the real floor map');
+assert.match(main, /selector:\s*'\.floor-tabs button\[data-floor="1"\]'/, 'floor step must spotlight the real Level 1 button');
+assert.match(main, /selector:\s*'\.bottom-tabs button\[data-tab="plan"\]'/, 'tab step must spotlight the real Plan tab');
+assert.match(main, /selector:\s*'\[data-quick-play="mona"\]'/, 'audio step must spotlight the real Play button for Mona Lisa');
+assert.match(main, /selector:\s*'\.done-quick-cta\[data-toggle-viewed="mona"\]'/, 'next-route step must spotlight the real Continue to Next Route button');
+assert.match(main, /selector:\s*'\.progress-next-strip'/, 'after pressing next route, demo must show the plan view updated to artwork 2');
+assert.match(main, /action:\s*'show-second-route'/, 'updated plan step must transition to the second artwork route on the map');
+assert.match(main, /action:\s*'complete'/, 'final step must provide a dedicated completion action');
+assert.match(main, /runWithRouteLoader\(/, 'completing the walkthrough must transition to the user plan via the route loader');
+assert.match(css, /\.tour-live-overlay \.tour-spotlight/, 'live demo targets must use a visible coach-mark spotlight');
+assert.match(css, /\.tour-mask\s*\{/, 'live demo must mask outside the spotlight while keeping the target interactive');
+assert.match(css, /\.tour-demo-banner\s*\{[^}]*background:\s*#ffffff;[^}]*color:\s*#111111/s, 'live demo banner must use crisp black text on white background');
+assert.match(css, /\.tour-popover\s*\{[^}]*background:\s*#ffffff;[^}]*color:\s*#111111/s, 'tour popover must use crisp black text on white background');
+assert.match(css, /\.tour-popover p\s*\{[^}]*color:\s*#111111/s, 'tour popover body text must use plain black color for legibility');
 assert.match(main, /progress-next-strip/, 'plan tab progress area must surface next-stop quick action strip');
+assert.match(mapTabFile, /class="map-toolbar-next-work"[\s\S]*?map\.nextWorkBadge[\s\S]*?destWork\.title/, 'map toolbar must show the next artwork title beside the course name');
+assert.doesNotMatch(planSource, /<details class="plan-edit-menu"|class="plan-edit-popover"/, 'plan edit must navigate to a dedicated screen instead of a pull-down menu');
+assert.match(planSource, /data-open-plan-edit/, 'plan summary must provide a button to open the plan edit screen');
+assert.match(planSource, /class="tab-screen plan-edit-screen[\s\S]*?data-plan-edit-back[\s\S]*?class="plan-edit-list"[\s\S]*?data-open-plan-add[\s\S]*?data-open-share-modal[\s\S]*?data-bulk-download/, 'plan edit screen must present add, share, and bulk audio save actions in order');
+assert.match(planSource, /class="progress-next-actions"[\s\S]*?data-plan-step-route="-1"[\s\S]*?data-toggle-viewed=/, 'route actions must show previous route before next route');
+assert.doesNotMatch(planSource.match(/class="progress-next-actions"[\s\S]*?<\/div>/)?.[0] || '', /data-show-map/, 'route actions must not include the map button');
 assert.match(sw, /serveAudioWithRange/, 'Service Worker must support HTTP 206 Range responses for offline audio seeking');
 assert.match(sw, /const AUDIO = 'louvre-audio-v3';/, 'AUDIO cache name must stay stable so saved user audio is not wiped');
 for (const code of ['en', 'es', 'fr']) {
@@ -150,7 +179,8 @@ assert.match(mapTabSection, /class="floor-next-badge"/, 'floor tab must display 
 assert.match(css, /\.floor-tabs button\.has-destination/, 'destination floor tab highlight style must exist');
 assert.match(css, /\.floor-tabs button\.has-destination\s*\{[^}]*background:\s*var\(--color-surface\)/s, 'destination floor tab must keep standard button background without tinted fill');
 assert.match(css, /\.floor-tabs button\.has-route\s*\{[^}]*background:\s*var\(--color-surface\)/s, 'route floor tab must keep standard button background without tinted fill');
-assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{\s*\.floor-tabs button\s*\{[^}]*min-height:\s*66px/s, 'mobile floor tabs must be 1.5x taller (66px)');
+assert.match(css, /\.floor-tabs button\s*\{[^}]*min-height:\s*35px/s, 'desktop floor tabs must use 0.8x height (35px)');
+assert.match(css, /@media\s*\(max-width:\s*640px\)\s*\{\s*\.floor-tabs button\s*\{[^}]*min-height:\s*53px/s, 'mobile floor tabs must use 0.8x height (53px)');
 assert.match(css, /\.floor-next-badge/, 'destination floor badge style must exist');
 assert.match(main, /data-mini-prev/, 'Spotify-style player must provide ⏮ previous control');
 assert.match(main, /data-mini-play/, 'Spotify-style player must provide ▶/⏸ toggle');
@@ -192,6 +222,9 @@ const baseCss = await readFile(new URL('../src/style.css', import.meta.url), 'ut
 assert.doesNotMatch(baseCss + css + indexHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'external Google Fonts requests must be completely removed for EU/GDPR and offline reliability');
 assert.match(baseCss, /--font-sans:\s*'Hiragino Kaku Gothic ProN',\s*'Hiragino Sans',\s*'Yu Gothic',\s*'YuGothic',\s*Meiryo,\s*'Noto Sans JP'/, 'Japanese UI must use the requested Gothic system-font priority');
 assert.match(baseCss, /--font-serif:\s*var\(--font-sans\)/, 'legacy heading font variable must resolve to the same Gothic stack');
+assert.match(baseCss, /local\('Yu Gothic Medium'\)/, 'Windows Yu Gothic normal weight must map to Medium instead of faint thin Regular');
+assert.match(baseCss, /--color-ink:\s*#111111;/, 'primary text ink must use crisp dark black');
+assert.match(baseCss, /--color-muted:\s*#1f1f1f;/, 'secondary text must use legible dark ink instead of faint washed-out gray');
 assert.doesNotMatch(baseCss + css, /Hiragino Mincho|Yu Mincho|YuMincho|Noto Serif|Georgia|Times New Roman/, 'Mincho and Latin serif fonts must not remain in app UI CSS');
 assert.match(baseCss, /body\s*\{[^}]*line-height:\s*1\.6[^}]*letter-spacing:\s*\.01em/s, 'body typography must balance Japanese and Latin text spacing');
 assert.match(baseCss, /button,\s*input,\s*textarea,\s*select\s*\{[^}]*font:\s*inherit[^}]*letter-spacing:\s*inherit/s, 'all interactive controls must inherit the unified UI font');
@@ -277,6 +310,142 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.match(htmlComplete, /route-complete-celebration/, 'completed route must display the upgraded gallery celebration card');
   assert.match(htmlComplete, /complete-emblem/, 'completed route celebration card must include the gallery crest emblem');
   assert.match(htmlComplete, /おめでとうございます/, 'completed route celebration card must display a congratulatory message');
+}
+
+// Dynamic check: the tutorial demo must never mutate the user's real plan or progress.
+{
+  const state = {
+    appPhase: 'main',
+    lang: 'ja',
+    tab: 'map',
+    planMode: 'preset',
+    routeId: 'preset-45',
+    selected: 'venus',
+    viewed: new Set(['victory']),
+    navigation: {currentNodeId: 'work:victory', destinationNodeId: 'work:venus'},
+    myPlanIds: ['liberty'],
+    routeEdits: {'preset-45': ['victory', 'venus']},
+    optionalWorkIds: {'preset-45': ['mona']},
+    detailWorkId: 'mona',
+    audioSettingsOpen: true,
+    hasSeenOnboarding: false,
+    hasSeenPlanOnboarding: false,
+    onboarding: {active: false, tour: 'demo', step: 0}
+  };
+  const criticalSnapshot = () => JSON.stringify({
+    planMode: state.planMode,
+    routeId: state.routeId,
+    selected: state.selected,
+    viewed: [...state.viewed],
+    navigation: state.navigation,
+    myPlanIds: state.myPlanIds,
+    routeEdits: state.routeEdits,
+    optionalWorkIds: state.optionalWorkIds
+  });
+  const before = criticalSnapshot();
+  let persisted = 0;
+  let rendered = 0;
+  let notice = '';
+  const demoCtx = {
+    state,
+    appBase: new URL('../', import.meta.url),
+    artworkImages: {
+      venus: {src: 'images/venus.jpg'}
+    },
+    byId: {
+      mona: {id: 'mona', title: 'モナ・リザ', floor: 1, wing: 'ドゥノン翼', room: '711', locationPrecision: 'room'},
+      venus: {id: 'venus', title: 'ミロのヴィーナス', floor: 0, wing: 'シュリー翼', room: '345', locationPrecision: 'room'}
+    },
+    currentPlan: () => ({ids: ['venus', 'mona']}),
+    persistState: () => { persisted += 1; },
+    render: () => { rendered += 1; },
+    setNotice: message => { notice = message; }
+  };
+
+  startOnboardingTour(demoCtx);
+  assert.equal(criticalSnapshot(), before, 'starting the demo must not mutate real plan or progress state');
+  assert.equal(state.onboarding.active, true);
+  assert.equal(state.onboarding.step, 0);
+  const virtualCtx = createOnboardingDemoContext(demoCtx);
+  assert.deepEqual(virtualCtx.currentPlan().ids, ['mona', 'venus'], 'demo context must use isolated 2-work demo plan');
+  assert.equal(virtualCtx.state.floor, -2, 'demo must start on level -2');
+  assert.match(onboardingDemoBannerMarkup(demoCtx), /data-tour-skip/, 'demo banner must provide skip button');
+
+  let demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /tour-live-overlay/, 'tour must overlay the real app screen rather than a fake popup');
+  assert.doesNotMatch(demoHtml, /tour-demo-map-canvas|tour-demo-work-card/, 'fake popup demo screen must not be rendered');
+  assert.match(demoHtml, /data-tour-target="\.map-frame"/);
+  assert.match(demoHtml, /data-demo-action="confirm-map"/);
+
+  // Step 2: real floor 1 button tap advances to Step 3
+  state.onboarding.step = 1;
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.floor-tabs button\[data-floor=&quot;1&quot;\]"/);
+  const step2Ctx = createOnboardingDemoContext(demoCtx);
+  step2Ctx.state.floor = 1;
+  step2Ctx.render();
+  assert.equal(state.onboarding.step, 2, 'switching to floor 1 must advance demo to open-plan step');
+  assert.equal(state.onboarding.demo.floor, 1);
+
+  // Step 3: spotlight bottom Plan tab
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.bottom-tabs button\[data-tab=&quot;plan&quot;\]"/);
+
+  // Step 4: real Mona Lisa play button triggers playback state
+  state.onboarding.step = 3;
+  state.onboarding.stage = 'play';
+  state.onboarding.demo.tab = 'plan';
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\[data-quick-play=&quot;mona&quot;\]"/);
+  createOnboardingDemoContext(demoCtx).audio.toggleAudio('mona');
+  assert.equal(state.onboarding.stage, 'playing');
+  assert.equal(state.onboarding.demo.playing, 'mona');
+  assert.match(onboardingTourMarkup(demoCtx), /data-tour-target="\.mini-player"/);
+
+  // Step 5: real Next Route button updates the Plan screen to show 2nd work (Venus de Milo) first
+  state.onboarding.step = 4;
+  state.onboarding.stage = 'next-route';
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.done-quick-cta\[data-toggle-viewed=&quot;mona&quot;\]"/);
+  createOnboardingDemoContext(demoCtx).planActions.toggleViewed('mona');
+  assert.equal(state.onboarding.step, 5, 'advancing from Mona Lisa must first show the Plan screen updated to artwork 2');
+  assert.equal(state.onboarding.stage, 'plan-updated');
+  assert.equal(state.onboarding.demo.tab, 'plan', 'demo must stay on the Plan tab so the user sees artwork 2 selected');
+  assert.deepEqual(state.onboarding.demo.viewed, ['mona']);
+  assert.equal(state.onboarding.demo.selected, 'venus');
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.progress-next-strip"/);
+  assert.match(demoHtml, /data-demo-action="show-second-route"/);
+  assert.match(demoHtml, /ミロのヴィーナス/);
+
+  // Step 6: transitioning from the updated Plan view displays 2nd work route on real map (floor 0)
+  showSecondWorkRouteOnMap(demoCtx);
+  assert.equal(state.onboarding.step, 6, 'advancing from the updated Plan step must display 2nd work route and complete step');
+  assert.equal(state.onboarding.demo.tab, 'map');
+  assert.equal(state.onboarding.demo.floor, 0);
+  assert.equal(state.onboarding.demo.selected, 'venus');
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-demo-action="complete"/);
+  assert.match(demoHtml, /ミロのヴィーナス/);
+  assert.match(demoHtml, /操作案内は完了です/);
+
+  // Completion returns to the user's own plan tab without mutating their plan or progress,
+  // and surfaces the 1st artwork popup with its photo and destination location.
+  finishOnboardingTour(demoCtx, {withLoader: false, goToPlan: true});
+  assert.equal(criticalSnapshot(), before, 'finishing the demo must leave real plan and progress state untouched');
+  assert.equal(state.tab, 'plan', 'completing the walkthrough must transition to the user plan tab');
+  assert.equal(state.firstStopPopupWorkId, 'venus', 'completing the walkthrough must open the 1st artwork destination popup');
+  const firstStopHtml = firstStopPopupMarkup(demoCtx);
+  assert.match(firstStopHtml, /class="first-stop-dialog"/, '1st artwork popup dialog must render');
+  assert.match(firstStopHtml, /images\/venus\.jpg/, '1st artwork popup must display the artwork photo');
+  assert.match(firstStopHtml, /ミロのヴィーナス/, '1st artwork popup must show the 1st artwork title');
+  assert.match(firstStopHtml, /345室/, '1st artwork popup must show where to head first');
+  assert.match(firstStopHtml, /data-first-stop-map="venus"/, '1st artwork popup must offer a direct button to view route on map');
+  assert.equal(state.onboarding.active, false);
+  assert.equal(state.hasSeenOnboarding, true);
+  assert.equal(state.hasSeenPlanOnboarding, true);
+  assert.equal(persisted, 1, 'only completion flags should be persisted after the demo');
+  assert.ok(rendered >= 2);
 }
 
 console.log('support and information UI contract: passed');

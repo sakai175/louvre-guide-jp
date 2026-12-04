@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {INITIAL_MAP_CAMERA_VIEW, clusterSpiderMarkup, floorMapMarkup, getMapCameraView, getMapZoomPercent, orthogonalizePoints, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
+import {INITIAL_MAP_CAMERA_VIEW, clusterSpiderMarkup, computeHudViewportTransform, floorMapMarkup, getMapCameraView, getMapZoomPercent, orthogonalizePoints, resetMapCameraView, setMapCameraView} from '../src/floor-map.js';
 import {floorGeoData} from '../src/floor-map-geo.js';
 import {buildNavigationView, indexNavigationGraph, navigationStateForSelection, navigationStateFromRoute} from '../src/navigation.js';
 import {advanceOnRouteAudio} from '../src/route-progress.js';
@@ -10,9 +10,15 @@ const navigationGraph = JSON.parse(await readFile(new URL('../src/navigation-gra
 const navigationIndex = indexNavigationGraph(navigationGraph);
 const layers = ['wings', 'rooms', 'corridors', 'connections', 'doors', 'facilities', 'artworks', 'labels', 'alerts', 'route'];
 const initialViewBox = `${INITIAL_MAP_CAMERA_VIEW.x} ${INITIAL_MAP_CAMERA_VIEW.y} ${INITIAL_MAP_CAMERA_VIEW.width} ${INITIAL_MAP_CAMERA_VIEW.height}`;
+const floorMapSource = await readFile(new URL('../src/floor-map.js', import.meta.url), 'utf8');
 
 assert.deepEqual(getMapCameraView(), INITIAL_MAP_CAMERA_VIEW, 'initial map camera must center the -2F Pyramid entrance');
 assert.equal(getMapZoomPercent(), 160, 'initial map camera must use a readable medium 160% zoom');
+assert.match(floorMapSource, /desiredWidthPx = Math\.min\(190, Math\.max\(132, rectWidth \* 0\.24\)\)/, 'map HUD must keep a responsive fixed visual size');
+assert.match(floorMapSource, /hud\.setAttribute\('transform',[\s\S]*?translateX[\s\S]*?scale/, 'map HUD must be pinned to the visible viewport while panning and zooming');
+assert.doesNotMatch(floorMapSource, /svg\.hudPassed|svg\.hudViewed|hud-line-passed|hud-dot-viewed/, 'map HUD must not explain passed or viewed states');
+assert.match(floorMapSource, /class="hud-pin hud-pin-dest"[\s\S]*?class="hud-pin hud-pin-route"/, 'destination and planned artwork legend symbols must use map pin shapes');
+assert.doesNotMatch(floorMapSource, /hud-dot-dest|hud-dot-route/, 'destination and planned artwork legend symbols must not use misleading dots');
 
 function extractPins(svg) {
   return [...svg.matchAll(/data-pin-kind="([^"]+)" data-pin-pos="([0-9.-]+),([0-9.-]+)"(?: data-pin-dir="([^"]+)")?(?: data-pin-anchor="([0-9.-]+),([0-9.-]+)")?/g)]
@@ -161,6 +167,9 @@ for (const floor of [2, 1, 0, -1, -2]) {
     assert.match(markup, /エスカレーター/, 'floor 1 HUD must label escalator');
     assert.equal(floorGeoData.verticalLinks?.length, 38, 'all 38 verified -2F..2F vertical links (14 EV + 1 escalator + 23 stairs) must be recorded');
     const routed1F = floorMapMarkup({floor: 1, floorLabel: '1階', works, selectedId: 'mona', routeWorkIds: ['victory', 'mona', 'liberty', 'scribe'], viewedIds: ['victory']});
+    assert.doesNotMatch(routed1F, /is-cluster-catalog|pin-catalog|is-catalog-work/, 'floor map must not render yellow off-plan catalog pins or catalog clusters');
+    const emptyPlan1F = floorMapMarkup({floor: 1, floorLabel: '1階', works, selectedId: null, routeWorkIds: [], viewedIds: []});
+    assert.doesNotMatch(emptyPlan1F, /is-cluster-catalog|pin-catalog|artwork-marker/, 'empty explicit plan must not render off-plan yellow catalog markers');
     const labels1 = [...routed1F.matchAll(/data-room-label="([^"]+)" x="([0-9.]+)" y="([0-9.]+)"/g)]
       .map(m => ({num: m[1], x0: Number(m[2]) - 11, y0: Number(m[3]) - 8, x1: Number(m[2]) + 11, y1: Number(m[3]) + 2}));
     const pins1 = extractPins(routed1F);
@@ -204,6 +213,27 @@ for (const floor of [2, 1, 0, -1, -2]) {
   assert.ok(hudMatch, `floor ${floor} must render top-left SVG map HUD`);
   const [hx, hy, hw, hh] = hudMatch.slice(1).map(Number);
   assert.ok(hx + hw <= 202 && hy + hh <= 440, `floor ${floor} HUD (${hx},${hy},${hw}x${hh}) must stay inside the empty top-left void`);
+  for (const scenario of [
+    {label: 'desktop wide 100%', rectWidth: 1400, rectHeight: 600, view: {x: 0, y: 0, width: 960, height: 600}},
+    {label: 'mobile portrait 100%', rectWidth: 360, rectHeight: 380, view: {x: 0, y: 0, width: 960, height: 600}},
+    {label: 'desktop wide 160%', rectWidth: 1400, rectHeight: 600, view: INITIAL_MAP_CAMERA_VIEW},
+    {label: 'mobile portrait 160%', rectWidth: 360, rectHeight: 380, view: INITIAL_MAP_CAMERA_VIEW}
+  ]) {
+    const fit = computeHudViewportTransform({
+      rectWidth: scenario.rectWidth,
+      rectHeight: scenario.rectHeight,
+      view: scenario.view,
+      hudBounds: [hx, hy, hw, hh],
+      marginPx: 10
+    });
+    assert.ok(fit, `HUD viewport transform must compute for ${scenario.label}`);
+    const letterboxX = (scenario.rectWidth - scenario.view.width * fit.pxPerUnit) / 2;
+    const letterboxY = (scenario.rectHeight - scenario.view.height * fit.pxPerUnit) / 2;
+    const screenLeft = letterboxX + ((hx * fit.scale + fit.translateX) - scenario.view.x) * fit.pxPerUnit;
+    const screenTop = letterboxY + ((hy * fit.scale + fit.translateY) - scenario.view.y) * fit.pxPerUnit;
+    assert.ok(Math.abs(screenLeft - 10) < 0.01, `${scenario.label}: HUD must pin to left=10px (got ${screenLeft})`);
+    assert.ok(Math.abs(screenTop - 10) < 0.01, `${scenario.label}: HUD must pin to top=10px (got ${screenTop})`);
+  }
   for (const poly of floorGeoData.footprintPolys) {
     for (const pt of poly.split(' ')) {
       const [px, py] = pt.split(',').map(Number);

@@ -43,6 +43,31 @@ export function setMapCameraView(nextView) {
 export function resetMapCameraView() {
   Object.assign(sharedView, BASE_VIEW);
 }
+
+// Map the SVG HUD to the true top-left of the .map-frame viewport on both wide desktop and tall mobile screens,
+// compensating for preserveAspectRatio="xMidYMid meet" letterboxing.
+export function computeHudViewportTransform({rectWidth, rectHeight, view, hudBounds, marginPx = 10}) {
+  if (!rectWidth || !rectHeight || !view?.width || !view?.height) return null;
+  if (!Array.isArray(hudBounds) || hudBounds.length !== 4 || hudBounds.some(v => !Number.isFinite(v))) return null;
+  const [hudX, hudY, hudWidth, hudHeight] = hudBounds;
+  if (hudWidth <= 0 || hudHeight <= 0) return null;
+  const pxPerUnit = Math.min(rectWidth / view.width, rectHeight / view.height);
+  if (!Number.isFinite(pxPerUnit) || pxPerUnit <= 0) return null;
+  const letterboxX = (rectWidth - view.width * pxPerUnit) / 2;
+  const letterboxY = (rectHeight - view.height * pxPerUnit) / 2;
+  const visibleLeft = view.x - letterboxX / pxPerUnit;
+  const visibleTop = view.y - letterboxY / pxPerUnit;
+  const desiredWidthPx = Math.min(190, Math.max(132, rectWidth * 0.24));
+  const maxHeightPx = Math.max(96, rectHeight - marginPx * 2);
+  const scale = Math.min(
+    desiredWidthPx / (hudWidth * pxPerUnit),
+    maxHeightPx / (hudHeight * pxPerUnit)
+  );
+  const marginUnit = marginPx / pxPerUnit;
+  const translateX = visibleLeft + marginUnit - hudX * scale;
+  const translateY = visibleTop + marginUnit - hudY * scale;
+  return {translateX, translateY, scale, pxPerUnit, visibleLeft, visibleTop};
+}
 const floorName = (floor, lang = getLang()) => getFloorName(floor, lang);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 
@@ -381,9 +406,10 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
       if (!routeOrder.has(id)) optionalOrder.set(id, idx + 1);
     });
   }
-  const routeSet = routeOrder.size ? new Set(routeWorkIds) : null;
-  const optionalSet = optionalOrder.size ? new Set(optionalOrder.keys()) : null;
-  const combinedRouteIds = (routeSet || optionalSet)
+  const hasExplicitPlan = Array.isArray(routeWorkIds) || Array.isArray(optionalWorkIds);
+  const routeSet = Array.isArray(routeWorkIds) ? new Set(routeWorkIds) : null;
+  const optionalSet = Array.isArray(optionalWorkIds) ? new Set(optionalOrder.keys()) : null;
+  const combinedRouteIds = hasExplicitPlan
     ? [...(Array.isArray(routeWorkIds) ? routeWorkIds : []), ...optionalOrder.keys()]
     : routeWorkIds;
   const parts = [];
@@ -395,16 +421,20 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
   });
 
   const items = [];
-  for (const [roomNum, roomWorks] of sortedEntries) {
+  for (const [roomNum, rawRoomWorks] of sortedEntries) {
     const anchor = anchors[roomNum];
-    if (!anchor || !roomWorks.length) continue;
+    if (!anchor || !rawRoomWorks.length) continue;
+    const roomWorks = hasExplicitPlan
+      ? rawRoomWorks.filter(work => work.id === selectedId || routeSet?.has(work.id) || optionalSet?.has(work.id))
+      : rawRoomWorks;
+    if (!roomWorks.length) continue;
     const primary = pickPrimaryWork(roomWorks, selectedId, combinedRouteIds);
     const destination = primary.id === selectedId;
-    const onMainRoute = !routeSet || roomWorks.some(work => routeSet.has(work.id));
+    const onMainRoute = !hasExplicitPlan || Boolean(routeSet && roomWorks.some(work => routeSet.has(work.id)));
     const onOptionalRoute = Boolean(optionalSet && roomWorks.some(work => optionalSet.has(work.id)));
     const onRoute = onMainRoute || onOptionalRoute;
     const isOptionalOnly = !onMainRoute && onOptionalRoute;
-    const routeWorksInRoom = (routeSet || optionalSet)
+    const routeWorksInRoom = hasExplicitPlan
       ? roomWorks.filter(w => (routeSet?.has(w.id) || optionalSet?.has(w.id)))
       : roomWorks;
     const allViewed = viewedSet && routeWorksInRoom.length > 0 && routeWorksInRoom.every(w => viewedSet.has(w.id));
@@ -412,6 +442,7 @@ function artworkMarkup(anchors, worksByRoom, selectedId, routeWorkIds, viewedSet
     const optOrderNum = optionalOrder.get(primary.id) || (routeWorksInRoom.find(w => optionalOrder.has(w.id)) ? optionalOrder.get(routeWorksInRoom.find(w => optionalOrder.has(w.id)).id) : null);
     const orderLabel = mainOrderNum ? String(mainOrderNum) : (optOrderNum ? `+${optOrderNum}` : null);
     const kind = destination ? 'dest' : (onRoute && allViewed) ? 'viewed' : onRoute ? 'route' : 'catalog';
+    if (kind === 'catalog') continue;
     items.push({roomNum, roomWorks, anchor, primary, destination, onRoute, isOptionalOnly, allViewed, orderLabel, kind});
   }
 
@@ -1032,12 +1063,13 @@ function mapHudMarkup({floorLabel, continuationFloors, routeTargetNumber = null,
   if (hasRestArea) extraItems.push({cls: 'hud-swatch-rest', label: t('svg.hudRest', null, lang)});
   if (hasExhibition) extraItems.push({cls: 'hud-swatch-exhibition', label: t('svg.hudExhibition', null, lang)});
   const extraRight = extraItems[0]
-    ? `<rect class="${extraItems[0].cls}" x="${col2}" y="${cursorY + 29}" width="16" height="10" rx="2.5"/><text class="hud-legend-text" x="${col2 + 22}" y="${cursorY + 38}">${escapeHtml(extraItems[0].label)}</text>`
+    ? `<rect class="${extraItems[0].cls}" x="${col2}" y="${cursorY + 10}" width="16" height="10" rx="2.5"/><text class="hud-legend-text" x="${col2 + 22}" y="${cursorY + 19}">${escapeHtml(extraItems[0].label)}</text>`
     : '';
-  const extraRow = extraItems[1]
-    ? `<rect class="${extraItems[1].cls}" x="${col1}" y="${cursorY + 48}" width="16" height="10" rx="2.5"/><text class="hud-legend-text" x="${col1 + 22}" y="${cursorY + 57}">${escapeHtml(extraItems[1].label)}</text>`
-    : '';
-  let bottomY = cursorY + (extraItems.length > 1 ? 57 : 38);
+  const extraRow = extraItems.slice(1, 3).map((item, index) => {
+    const xPos = index === 0 ? col1 : col2;
+    return `<rect class="${item.cls}" x="${xPos}" y="${cursorY + 29}" width="16" height="10" rx="2.5"/><text class="hud-legend-text" x="${xPos + 22}" y="${cursorY + 38}">${escapeHtml(item.label)}</text>`;
+  }).join('');
+  let bottomY = cursorY + (extraItems.length > 1 ? 38 : 19);
 
   const facLegendSpecs = [
     {type: 'elevator', label: t('svg.fac.elevator', null, lang)},
@@ -1063,28 +1095,29 @@ function mapHudMarkup({floorLabel, continuationFloors, routeTargetNumber = null,
       const r = Math.floor(idx / 2);
       const c = idx % 2;
       const fx = cols[c];
-      const ry = divY + 16 + r * 18;
-      return `<g class="facility-badge hud-fac-badge facility-${escapeHtml(spec.type)}" transform="translate(${fx + 5.5} ${ry - 3.5}) scale(0.76)">${facilityBadgeGraphic(spec.type)}</g><text class="hud-legend-text hud-fac-label" x="${fx + 13.5}" y="${ry}">${escapeHtml(spec.label)}</text>`;
+      const ry = divY + 15 + r * 16;
+      return `<g class="facility-badge hud-fac-badge facility-${escapeHtml(spec.type)}" transform="translate(${fx + 5.5} ${ry - 3.5}) scale(0.7)">${facilityBadgeGraphic(spec.type)}</g><text class="hud-legend-text hud-fac-label" x="${fx + 13.5}" y="${ry}">${escapeHtml(spec.label)}</text>`;
     }).join('');
     const numRows = Math.ceil(facLegendSpecs.length / 2);
     facRow = `<line class="hud-divider" x1="${padX}" y1="${divY}" x2="${x + width - 11}" y2="${divY}"/>${itemsSvg}`;
-    bottomY = divY + 16 + (numRows - 1) * 18;
+    bottomY = divY + 15 + (numRows - 1) * 16;
   }
 
   parts.push(`
     <g class="hud-legend" aria-label="${escapeHtml(t('svg.legendAria', null, lang))}">
-      <circle class="hud-dot hud-dot-dest" cx="${col1 + 5}" cy="${cursorY - 3.5}" r="4.8"/>
+      <g class="hud-pin hud-pin-dest" transform="translate(${col1 + 5} ${cursorY + 3}) scale(0.65)">
+        <path d="M0 0 C-6.2 -7 -9.2 -12 -9.2 -17 A9.2 9.2 0 1 1 9.2 -17 C9.2 -12 6.2 -7 0 0 Z"/>
+        <circle class="hud-pin-core" cx="0" cy="-17" r="4.8"/>
+      </g>
       <text class="hud-legend-text" x="${col1 + 15}" y="${cursorY}">${escapeHtml(t('svg.hudDest', null, lang))}</text>
       <line class="hud-line-active" x1="${col2}" y1="${cursorY - 3.5}" x2="${col2 + 16}" y2="${cursorY - 3.5}"/>
       <text class="hud-legend-text" x="${col2 + 22}" y="${cursorY}">${escapeHtml(routeTargetLabel)}</text>
 
-      <circle class="hud-dot hud-dot-route" cx="${col1 + 5}" cy="${cursorY + 15.5}" r="4.8"/>
+      <g class="hud-pin hud-pin-route" transform="translate(${col1 + 5} ${cursorY + 22}) scale(0.65)">
+        <path d="M0 0 C-6.2 -7 -9.2 -12 -9.2 -17 A9.2 9.2 0 1 1 9.2 -17 C9.2 -12 6.2 -7 0 0 Z"/>
+        <circle class="hud-pin-core" cx="0" cy="-17" r="4.8"/>
+      </g>
       <text class="hud-legend-text" x="${col1 + 15}" y="${cursorY + 19}">${escapeHtml(t('svg.hudPlanned', null, lang))}</text>
-      <line class="hud-line-passed" x1="${col2}" y1="${cursorY + 15.5}" x2="${col2 + 16}" y2="${cursorY + 15.5}"/>
-      <text class="hud-legend-text" x="${col2 + 22}" y="${cursorY + 19}">${escapeHtml(t('svg.hudPassed', null, lang))}</text>
-
-      <circle class="hud-dot hud-dot-viewed" cx="${col1 + 5}" cy="${cursorY + 34.5}" r="4.8"/>
-      <text class="hud-legend-text" x="${col1 + 15}" y="${cursorY + 38}">${escapeHtml(t('svg.hudViewed', null, lang))}</text>
       ${extraRight}
       ${extraRow}
       ${facRow}
@@ -1347,11 +1380,37 @@ export function wireFloorMap({onWorkSelect}) {
     }
   };
   const status = frame.querySelector('[data-map-status]');
+  const hud = svg.querySelector('.map-hud');
+  const hudBounds = (hud?.dataset.hudBounds || '').split(',').map(Number);
+  const pinHudToViewport = () => {
+    if (!hud) return;
+    const rect = svg.getBoundingClientRect();
+    const fit = computeHudViewportTransform({
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+      view,
+      hudBounds,
+      marginPx: 10
+    });
+    if (!fit) return;
+    hud.setAttribute('transform', `translate(${fit.translateX} ${fit.translateY}) scale(${fit.scale})`);
+  };
+  const hudResizeObserver = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(() => {
+        if (!svg.isConnected) {
+          hudResizeObserver.disconnect();
+          return;
+        }
+        pinHudToViewport();
+      })
+    : null;
+  hudResizeObserver?.observe(frame);
   const applyView = () => {
     clampView(view);
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.width} ${view.height}`);
     const zoom = BASE_VIEW.width / view.width;
     svg.style.setProperty('--callout-scale', String(calloutScaleForView(view)));
+    pinHudToViewport();
     if (status) status.textContent = `${Math.round(zoom * 100)}%`;
     Object.assign(sharedView, view);
   };
@@ -1554,4 +1613,7 @@ export function wireFloorMap({onWorkSelect}) {
   });
   wireMarkers();
   applyView();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => { if (svg.isConnected) pinHudToViewport(); });
+  }
 }

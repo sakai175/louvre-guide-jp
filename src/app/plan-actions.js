@@ -349,6 +349,7 @@ export function createPlanActions(ctx) {
       reoptimizeActiveOptionalWorks(ctx.currentPlan());
       rebuildNavigationFromCurrent(ctx.routableIds(), anchor);
       ctx.state.undo = null;
+      ctx.state.planEditOpen = false;
       ctx.state.planAddOpen = false;
       ctx.state.planAddMode = null;
       ctx.state.planAddQuery = '';
@@ -429,6 +430,7 @@ export function createPlanActions(ctx) {
       if (freshList.some(id => ctx.navigationIndex.nodes.has(`work:${id}`))) {
         rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
       }
+      ctx.state.planEditOpen = false;
       ctx.state.planAddOpen = false;
       ctx.state.planAddMode = null;
       ctx.state.planAddQuery = '';

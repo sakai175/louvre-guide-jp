@@ -11,12 +11,12 @@ export const AUDIO_LANGS = Object.freeze(['en', 'es', 'fr', 'ja']);
 export const WORK_LOCALE_LANGS = Object.freeze(['en', 'es', 'fr']);
 
 export const SUPPORTED_LANGS = Object.freeze([
+  {code: 'ja', label: '日本語', shortLabel: '日本語'},
   {code: 'en', label: 'English', shortLabel: 'EN'},
   {code: 'es', label: 'Español', shortLabel: 'ES'},
   {code: 'fr', label: 'Français', shortLabel: 'FR'},
   {code: 'de', label: 'Deutsch', shortLabel: 'DE'},
-  {code: 'it', label: 'Italiano', shortLabel: 'IT'},
-  {code: 'ja', label: '日本語', shortLabel: '日本語'}
+  {code: 'it', label: 'Italiano', shortLabel: 'IT'}
 ]);
 
 const DICTIONARIES = Object.freeze({en, es, fr, de, it, ja});

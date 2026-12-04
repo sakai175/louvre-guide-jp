@@ -25,7 +25,9 @@ export function courseSelectView(ctx) {
   const themeRoutes = routes.filter(item => item.kind === 'theme').map(item => localizeRoute(item, lang));
   const returnButton = state.courseEntry === 'main'
     ? `<button class="text-back-btn" type="button" data-cancel-course>${esc(tr('course.backBtn'))}</button>`
-    : `<button class="text-back-btn" type="button" data-back-language>← ${esc(tr('app.splashLangLabel'))}</button>`;
+    : (!state.hasChosenLang
+        ? `<button class="text-back-btn" type="button" data-back-language>← ${esc(tr('app.splashLangLabel'))}</button>`
+        : '');
   const isThemeActive = state.hasChosenCourse && state.planMode === 'preset' && themeRoutes.some(r => r.id === state.routeId);
   const billing = ctx.billing;
   const isPaid = billing ? billing.isPaidUser() : Boolean(state.isPaidUser);

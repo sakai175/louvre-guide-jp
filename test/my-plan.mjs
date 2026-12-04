@@ -199,12 +199,12 @@ assert.equal([...planHtmlWithOptional.matchAll(/data-toggle-viewed=/g)].length, 
 assert.match(planHtmlWithOptional, /class="done-quick-cta"[^>]*data-toggle-viewed[^>]*>次のルートに進む<\/button>/, 'the top pickup action must use the next-route label');
 const mainPlanCardsHtml = planHtmlWithOptional.slice(planHtmlWithOptional.indexOf('<ol class="plan-list">'), planHtmlWithOptional.indexOf('plan-optional-divider'));
 assert.doesNotMatch(mainPlanCardsHtml, /data-toggle-viewed/, 'main plan cards must not render a duplicate done action');
-assert.match(mainPlanCardsHtml, /plan-card-action-row[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?data-remove-plan-work/, 'main plan card actions must keep play, map, and remove in one equal-width row');
+assert.match(mainPlanCardsHtml, /plan-card-action-row[\s\S]*?(?:data-quick-play|is-audio-preparing)[\s\S]*?data-show-map[\s\S]*?data-remove-plan-work/, 'main plan card actions must keep play/preparing, map, and remove in one equal-width row');
 assert.doesNotMatch(planHtmlWithOptional, /status-pill optional/, 'optional cards must not repeat the redundant optional badge inside the optional section');
 const optionalSectionHtml = planHtmlWithOptional.slice(planHtmlWithOptional.indexOf('plan-optional-list'));
 assert.match(optionalSectionHtml, /<span class="status-pill(?:\s+(?:dest|done))?">/, 'optional cards must always render a single-line status pill matching main plan cards');
 assert.doesNotMatch(optionalSectionHtml, /data-toggle-viewed/, 'optional cards must not render a duplicate done action');
-assert.match(optionalSectionHtml, /plan-card-actions is-optional-actions[\s\S]*?plan-card-action-row[\s\S]*?data-quick-play[\s\S]*?data-show-map[\s\S]*?<\/div>\s*<div class="plan-card-action-row">[\s\S]*?data-promote-optional[\s\S]*?data-remove-optional/, 'optional card buttons must stay fixed in a 2-row layout (top: play/map, bottom: promote/remove)');
+assert.match(optionalSectionHtml, /plan-card-actions is-optional-actions[\s\S]*?plan-card-action-row[\s\S]*?(?:data-quick-play|is-audio-preparing)[\s\S]*?data-show-map[\s\S]*?<\/div>\s*<div class="plan-card-action-row">[\s\S]*?data-promote-optional[\s\S]*?data-remove-optional/, 'optional card buttons must stay fixed in a 2-row layout (top: play/preparing and map, bottom: promote/remove)');
 for (const w of extraOptionalCandidates) {
   assert.equal(actions.removeOptionalWorkFromActivePlan(w.id), true);
 }
@@ -235,7 +235,10 @@ const optionalPicker = planTabView(ctx, false);
 assert.ok(!optionalPicker.includes(`data-add-optional-work="${unmappedWork.id}"`), 'saved optional works must be hidden');
 assert.match(optionalPicker, /data-add-optional-work=/);
 store.state.planAddOpen = false;
-assert.match(planTabView(ctx, false), /data-open-plan-add/, 'edited theme plans must keep an add-work control');
+assert.match(planTabView(ctx, false), /data-open-plan-edit/, 'edited theme plans must show plan edit screen button');
+store.state.planEditOpen = true;
+assert.match(planTabView(ctx, false), /data-open-plan-add/, 'plan edit screen for edited theme plans must keep an add-work control');
+store.state.planEditOpen = false;
 assert.match(planTabView(ctx, false), /data-remove-plan-work=/, 'plan list cards must expose a remove button for editable plans');
 const countBeforeRemove = ctx.currentPlan().ids.length;
 assert.equal(actions.removeWorkFromActivePlan(extraWork.id), true, 'removing a work from an editable preset/theme plan must succeed');
@@ -255,7 +258,9 @@ assert.deepEqual(restoredStore.state.optionalWorkIds[theme.id], [unmappedWork.id
 store.state.planMode = 'myplan';
 store.state.myPlanIds = [unmappedWork.id, 'mona'];
 const myPlanBefore = [...store.state.myPlanIds];
-assert.match(planTabView(ctx, false), /data-open-plan-add/, 'my plan must offer the same add flow');
+store.state.planEditOpen = true;
+assert.match(planTabView(ctx, false), /data-open-plan-add/, 'my plan edit screen must offer the same add flow');
+store.state.planEditOpen = false;
 assert.equal(actions.addWorkToActivePlan(extraWork.id), true);
 assert.deepEqual(store.state.myPlanIds, optimizeWorkOrder(index, [...myPlanBefore, extraWork.id]).ids, 'my plan additions must be optimized instead of appended');
 assert.ok(!store.state.navigation.routeWorkIds.includes(unmappedWork.id), 'unmapped saved works must not become navigation stops');
@@ -281,7 +286,9 @@ store.state.planMode = 'shared';
 const routeEditsBeforeShared = JSON.stringify(store.state.routeEdits);
 assert.equal(actions.addWorksToActivePlan([extraWork.id]), false, 'batch add must be rejected while viewing shared plan');
 assert.equal(JSON.stringify(store.state.routeEdits), routeEditsBeforeShared, 'shared plan guard must not corrupt routeEdits');
-assert.ok(!planTabView(ctx, false).includes('data-open-plan-add'), 'shared plan view must hide add-work button');
+store.state.planEditOpen = true;
+assert.ok(!planTabView(ctx, false).includes('data-open-plan-add'), 'shared plan edit screen must hide add-work button');
+store.state.planEditOpen = false;
 assert.ok(!planTabView(ctx, false).includes('data-remove-plan-work'), 'shared plan view must hide remove-work button');
 assert.equal(actions.removeWorkFromActivePlan('mona'), false, 'removing a work must be rejected while viewing shared plan');
 globalThis.window = {scrollTo() {}};
@@ -384,7 +391,7 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
     const outsideWork = works.find(w => !activeIds.includes(w.id));
     assert.equal(billing.canPlayAudio(outsideWork.id), false, `free 45-min (${targetCount} works) must lock audio for non-plan work ${outsideWork.id}`);
     const lastIncludedWork = works.find(w => w.id === activeIds.at(-1));
-    const sampleAudioHtml = audioRowsMarkup({...billedCtx, preferredLengthFor: () => 60}, [lastIncludedWork, outsideWork]);
+    const sampleAudioHtml = audioRowsMarkup({...billedCtx, preferredLengthFor: () => 60, hasAudioFor: () => true}, [lastIncludedWork, outsideWork]);
     assert.match(sampleAudioHtml, new RegExp(`class="play-btn\\s*"[^>]*data-audio-play="${lastIncludedWork.id}"`), `included work (${lastIncludedWork.id}) must render unlocked play button`);
     assert.match(sampleAudioHtml, new RegExp(`class="play-btn[^"]*is-audio-locked"[^>]*data-audio-play="${outsideWork.id}"`), `non-plan work (${outsideWork.id}) must render locked play button`);
   }

@@ -32,7 +32,7 @@ const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.me
 const graph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
 const index = indexNavigationGraph(graph);
 
-const EXPECTED_LANGS = ['en', 'es', 'fr', 'de', 'it', 'ja'];
+const EXPECTED_LANGS = ['ja', 'en', 'es', 'fr', 'de', 'it'];
 const EXPECTED_AUDIO_LANGS = ['en', 'es', 'fr', 'ja'];
 
 // 1. Dictionary parity across all 6 supported languages (keys + placeholders)
