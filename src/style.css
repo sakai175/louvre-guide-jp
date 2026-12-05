@@ -168,8 +168,13 @@
   --complete-badge-border:rgb(170 124 57 / 42%);
   --complete-badge-ink:var(--color-primary-dark);
   --complete-frame-glow:inset 0 0 0 1px rgb(170 124 57 / 22%), 0 10px 26px rgb(65 48 26 / 10%);
-  --font-sans:'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'YuGothic', Meiryo, 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-serif:var(--font-sans);
+  --font-sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+  --font-serif:'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif JP', 'Hiragino Mincho ProN', YuMincho, serif;
+  --body-line-height:1.7;
+  --body-letter-spacing:.025em;
+  --heading-letter-spacing:.04em;
+  --commentary-line-height:1.9;
+  --commentary-letter-spacing:.025em;
   --radius-sm:8px;
   --radius-md:12px;
   --radius-lg:18px;
@@ -180,10 +185,27 @@
   font-kerning:normal;
 }
 
+:root:lang(ja) {
+  --body-line-height:1.7;
+  --body-letter-spacing:.025em;
+  --heading-letter-spacing:.04em;
+  --commentary-line-height:1.9;
+  --commentary-letter-spacing:.025em;
+}
+
+:root:lang(en),
+:root:lang(fr) {
+  --body-line-height:1.55;
+  --body-letter-spacing:.005em;
+  --heading-letter-spacing:.015em;
+  --commentary-line-height:1.72;
+  --commentary-letter-spacing:.005em;
+}
+
 * { box-sizing:border-box; }
 html { background:var(--color-canvas); overflow-x:hidden; }
-body { margin:0; min-width:320px; overflow-x:hidden; line-height:1.6; letter-spacing:.01em; font-weight:400; background:var(--bg-body); }
-button, input, textarea, select { font:inherit; letter-spacing:inherit; }
+body { margin:0; min-width:320px; overflow-x:hidden; font-family:var(--font-sans); line-height:var(--body-line-height); letter-spacing:var(--body-letter-spacing); font-weight:400; background:var(--bg-body); }
+button, input, textarea, select { font:inherit; font-family:var(--font-sans); letter-spacing:inherit; }
 button { cursor:pointer; }
 button:focus-visible, a:focus-visible, [role='button']:focus-visible { outline:3px solid var(--color-focus); outline-offset:3px; }
 a { color:var(--color-primary-dark); }

@@ -139,6 +139,17 @@ export function createAppStore({
     onboarding: {active: false, tour: 'demo', step: 0},
     firstStopPopupWorkId: null,
     pendingFirstStopOnMap: false,
+    lastCompletedRoute: persistedBoot?.lastCompletedRoute && typeof persistedBoot.lastCompletedRoute === 'object'
+      ? {...persistedBoot.lastCompletedRoute}
+      : null,
+    planCompletePopup: null,
+    courseCreateMode: 'new',
+    courseStartMode: 'last-room',
+    courseStartNodeId: null,
+    courseStartRoomQuery: '',
+    courseStartRoomCandidates: [],
+    courseStartRoomError: '',
+    courseStartCustomLabel: '',
     auth: {configured: false, user: null, status: 'idle', emailDraft: '', pending: false, lastSyncedAt: null, message: '', error: ''}
   };
 
@@ -288,6 +299,7 @@ export function createAppStore({
         playbackRate: state.playbackRate,
         audioPositions: state.audioPositions,
         navigation: state.navigation,
+        lastCompletedRoute: state.lastCompletedRoute,
         sessionProgress
       }));
     } catch { /* localStorage optional */ }

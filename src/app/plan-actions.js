@@ -180,7 +180,160 @@ export function createPlanActions(ctx) {
     }
   }
 
-  function choosePresetCourse(routeIdOrMinutes, {goMap = true, animate = true} = {}) {
+  function resolveStartNodeId(candidateId = null) {
+    if (candidateId && ctx.navigationIndex.nodes.has(candidateId)) return candidateId;
+    return 'entrance:pyramid:fm2';
+  }
+
+  function buildCompletedRouteRecord(lastWorkId = null) {
+    const plan = ctx.currentPlan();
+    const fallbackWorkId = plan?.routableIds?.at(-1) || plan?.ids?.at(-1) || null;
+    const workId = lastWorkId && ctx.byId?.[lastWorkId] ? lastWorkId : fallbackWorkId;
+    const work = workId ? ctx.byId?.[workId] : null;
+    const workNodeId = workId && ctx.navigationIndex.nodes.has(`work:${workId}`) ? `work:${workId}` : null;
+    const curNodeId = ctx.state.navigation?.currentNodeId && ctx.navigationIndex.nodes.has(ctx.state.navigation.currentNodeId)
+      ? ctx.state.navigation.currentNodeId
+      : null;
+    const lastNodeId = workNodeId || curNodeId || 'entrance:pyramid:fm2';
+    const node = ctx.navigationIndex.nodes.get(lastNodeId);
+    return {
+      planId: plan?.id || ctx.state.routeId || 'preset-45',
+      planLabel: plan?.label || '',
+      completedCount: plan?.ids?.length || 0,
+      lastWorkId: workId,
+      lastNodeId,
+      lastRoom: work?.room != null ? String(work.room) : (node?.room != null ? String(node.room) : null),
+      lastFloor: Number.isFinite(work?.floor) ? work.floor : (Number.isFinite(node?.floor) ? node.floor : null),
+      lastWing: work?.wing || node?.wing || null,
+      completedAt: Date.now()
+    };
+  }
+
+  function handlePlanCompleted(lastWorkId = null) {
+    const record = buildCompletedRouteRecord(lastWorkId);
+    ctx.state.lastCompletedRoute = record;
+    ctx.state.firstStopPopupWorkId = null;
+    ctx.state.pendingFirstStopOnMap = false;
+    ctx.state.planCompletePopup = {
+      open: true,
+      planId: record.planId,
+      completedCount: record.completedCount,
+      lastWorkId: record.lastWorkId
+    };
+    return record;
+  }
+
+  function openCourseSelectForContinue({preferLastRoom = true} = {}) {
+    if (!ctx.state.lastCompletedRoute && ctx.state.navigation?.routeComplete) {
+      ctx.state.lastCompletedRoute = buildCompletedRouteRecord(ctx.state.selected);
+    }
+    const last = ctx.state.lastCompletedRoute;
+    const hasLastRoom = Boolean(
+      last?.lastNodeId
+      && last.lastNodeId !== 'entrance:pyramid:fm2'
+      && ctx.navigationIndex.nodes.has(last.lastNodeId)
+    );
+    const unviewedRoutableCount = ctx.works.filter(
+      w => w && w.locationPrecision === 'room' && ctx.navigationIndex.nodes.has(`work:${w.id}`) && !ctx.state.viewed.has(w.id)
+    ).length;
+    const targetMin = ctx.billing && !ctx.billing.canUseDuration(ctx.state.draftMinutes || ctx.state.minutes)
+      ? FREE_DEFAULT_MINUTES
+      : (ctx.state.draftMinutes || ctx.state.minutes || FREE_DEFAULT_MINUTES);
+    const baseBounds = timeCourseBounds(targetMin, Math.max(1, unviewedRoutableCount || ctx.maxRoutableCount));
+    const bounds = ctx.billing ? ctx.billing.resolveDurationBounds(targetMin, baseBounds) : baseBounds;
+    const maxAllowed = unviewedRoutableCount > 0 ? Math.min(bounds.max, unviewedRoutableCount) : bounds.max;
+    const minAllowed = unviewedRoutableCount > 0 ? Math.min(bounds.min, maxAllowed) : bounds.min;
+
+    ctx.state.draftMinutes = bounds.minutes;
+    ctx.state.draftCount = Math.max(minAllowed, Math.min(maxAllowed, ctx.state.draftCount || bounds.recommended));
+    ctx.state.planCompletePopup = null;
+    ctx.state.detailWorkId = null;
+    ctx.state.firstStopPopupWorkId = null;
+    ctx.state.audioSettingsOpen = false;
+    ctx.state.planEditOpen = false;
+    ctx.state.planAddOpen = false;
+    ctx.state.bulkSaveOpen = false;
+    ctx.state.paywallModal = {open: false, reason: 'general', workId: null};
+    ctx.state.courseCreateMode = 'continue';
+    ctx.state.courseStartMode = preferLastRoom && hasLastRoom ? 'last-room' : 'entrance';
+    ctx.state.courseStartNodeId = preferLastRoom && hasLastRoom ? last.lastNodeId : 'entrance:pyramid:fm2';
+    ctx.state.courseStartRoomQuery = '';
+    ctx.state.courseStartRoomCandidates = [];
+    ctx.state.courseStartRoomError = '';
+    ctx.state.courseStartCustomLabel = '';
+    ctx.state.courseEntry = 'main';
+    ctx.state.appPhase = 'select_time';
+    ctx.render();
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({top: 0});
+    }
+  }
+
+  function startOptionalWorksRoute({animate = true} = {}) {
+    const plan = ctx.currentPlan();
+    const allOptional = ctx.optionalIdsFor
+      ? ctx.optionalIdsFor(plan)
+      : (ctx.state.optionalWorkIds?.[plan.id] || []).filter(id => ctx.byId[id]);
+    if (!allOptional.length) {
+      ctx.state.planCompletePopup = null;
+      ctx.setNotice(tr('completePopup.noOptionalNotice'), false, 3200);
+      ctx.render();
+      return false;
+    }
+    const unviewedOptional = allOptional.filter(id => !ctx.state.viewed.has(id));
+    const targetIds = unviewedOptional.length ? unviewedOptional : allOptional;
+    const startNodeId = resolveStartNodeId(ctx.state.lastCompletedRoute?.lastNodeId || activeStartNodeId());
+    const opt = optimizeFloorGroupedWorks(ctx.navigationIndex, targetIds, unviewedOptional.length ? ctx.state.viewed : null, {
+      preferElevator: ctx.state.preferElevator,
+      startNodeId
+    });
+    const orderedIds = opt.ids.length ? opt.ids : targetIds;
+
+    const apply = () => {
+      ctx.clearProgressNotice();
+      if (!unviewedOptional.length) {
+        orderedIds.forEach(id => ctx.state.viewed.delete(id));
+      }
+      if (ctx.state.planMode === 'myplan') {
+        ctx.state.myPlanIds = [...orderedIds];
+        delete ctx.state.optionalWorkIds.myplan;
+      } else {
+        ctx.state.planMode = 'preset';
+        ctx.state.routeId = plan.id;
+        ctx.state.routeEdits[plan.id] = [...orderedIds];
+        ctx.state.customTimedIds = null;
+        ctx.state.customTimedMinutes = null;
+        delete ctx.state.optionalWorkIds[plan.id];
+      }
+      ctx.state.planCompletePopup = null;
+      const rIds = ctx.routableIds();
+      ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, rIds, {startNodeId});
+      ctx.state.selected = rIds[0] ?? orderedIds[0] ?? null;
+      ctx.state.floor = floorForCurrentLocation(-2);
+      ctx.state.appPhase = 'main';
+      ctx.state.tab = 'map';
+      markPlanUpdatedForMapPickup({openNowIfMap: true});
+      ctx.persistState();
+      ctx.setNotice(tr('completePopup.optionalStartedNotice', {count: orderedIds.length}), false, 3800);
+      ctx.render();
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({top: 0});
+      }
+    };
+
+    if (!animate) {
+      apply();
+      return true;
+    }
+    runWithRouteLoader({
+      title: tr('loader.simpleTitle'),
+      durationMs: 1650,
+      previewImages: previewImagesFor(orderedIds)
+    }, apply);
+    return true;
+  }
+
+  function choosePresetCourse(routeIdOrMinutes, {goMap = true, animate = true, excludeViewed = false, startNodeId = null} = {}) {
     const target = typeof routeIdOrMinutes === 'string'
       ? ctx.routes.find(item => item.id === routeIdOrMinutes)
       : ctx.routes.find(item => item.kind !== 'theme' && item.minutes === routeIdOrMinutes);
@@ -189,28 +342,42 @@ export function createPlanActions(ctx) {
       if (chosen.kind === 'theme' && !ctx.billing.canUseThemeCourse()) {
         ctx.openPaywallModal?.({
           reason: 'theme',
-          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate})
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, startNodeId})
         });
         return;
       }
       if (chosen.kind !== 'theme' && !ctx.billing.canUseDuration(chosen.minutes)) {
         ctx.openPaywallModal?.({
           reason: 'duration',
-          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate})
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, startNodeId})
         });
         return;
       }
     }
+    const resolvedStart = resolveStartNodeId(startNodeId);
     const apply = () => {
       ctx.clearProgressNotice();
+      ctx.state.planCompletePopup = null;
       ctx.state.planMode = 'preset';
       ctx.state.routeId = chosen.id;
       ctx.state.minutes = chosen.minutes;
       ctx.state.customTimedIds = null;
       ctx.state.customTimedMinutes = null;
       ctx.state.hasChosenCourse = true;
+      if (excludeViewed) {
+        const baseIds = [...(chosen.ids || [])];
+        const unviewedIds = baseIds.filter(id => !ctx.state.viewed.has(id));
+        const pool = unviewedIds.length ? unviewedIds : baseIds;
+        const opt = optimizeWorkOrder(ctx.navigationIndex, pool, {
+          preferElevator: ctx.state.preferElevator,
+          startNodeId: resolvedStart
+        });
+        ctx.state.routeEdits[chosen.id] = opt.ids;
+      } else {
+        delete ctx.state.routeEdits[chosen.id];
+      }
       const ids = ctx.routableIds();
-      ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids);
+      ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids, {startNodeId: resolvedStart});
       ctx.state.selected = ids[0] ?? null;
       ctx.state.floor = floorForCurrentLocation(-2);
       ctx.state.appPhase = 'main';
@@ -218,7 +385,9 @@ export function createPlanActions(ctx) {
       markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
-      window.scrollTo({top: 0});
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({top: 0});
+      }
     };
     if (!animate) {
       apply();
@@ -231,19 +400,28 @@ export function createPlanActions(ctx) {
     }, apply);
   }
 
-  function chooseTimedCourse(minutes, count, {goMap = true, animate = true} = {}) {
+  function chooseTimedCourse(minutes, count, {goMap = true, animate = true, excludeViewed = false, startNodeId = null} = {}) {
     const billing = ctx.billing;
     const effectiveMinutes = !billing || billing.canUseDuration(minutes) ? minutes : FREE_DEFAULT_MINUTES;
     const baseBounds = timeCourseBounds(effectiveMinutes, ctx.maxRoutableCount);
     const bounds = billing ? billing.resolveDurationBounds(effectiveMinutes, baseBounds) : baseBounds;
-    const safeCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
+    const safeCount = Math.max(1, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
+    const resolvedStart = resolveStartNodeId(startNodeId);
     const built = buildTimedRouteWorks(ctx.works, ctx.navigationIndex, {
       minutes: bounds.minutes,
       count: safeCount,
-      preferElevator: ctx.state.preferElevator
+      preferElevator: ctx.state.preferElevator,
+      excludeIds: excludeViewed ? ctx.state.viewed : null,
+      startNodeId: resolvedStart
     });
+    if (!built.ids.length) {
+      ctx.setNotice(tr('course.noUnviewedNotice'), false, 4000);
+      ctx.render();
+      return;
+    }
     const apply = () => {
       ctx.clearProgressNotice();
+      ctx.state.planCompletePopup = null;
       ctx.state.planMode = 'preset';
       ctx.state.routeId = `preset-${built.minutes}`;
       ctx.state.minutes = built.minutes;
@@ -255,7 +433,7 @@ export function createPlanActions(ctx) {
       ctx.state.draftCount = built.count;
       ctx.state.hasChosenCourse = true;
       const ids = ctx.routableIds();
-      ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids);
+      ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids, {startNodeId: resolvedStart});
       ctx.state.selected = ids[0] ?? null;
       ctx.state.floor = floorForCurrentLocation(-2);
       ctx.state.appPhase = 'main';
@@ -263,7 +441,9 @@ export function createPlanActions(ctx) {
       markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
-      window.scrollTo({top: 0});
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({top: 0});
+      }
     };
     if (!animate) {
       apply();
@@ -276,22 +456,24 @@ export function createPlanActions(ctx) {
     }, apply);
   }
 
-  function chooseMyPlan({goMap = false, animate = true} = {}) {
+  function chooseMyPlan({goMap = false, animate = true, startNodeId = null} = {}) {
     if (ctx.billing && !ctx.billing.canCreateCustomPlan()) {
       ctx.openPaywallModal?.({
         reason: 'myplan',
-        onUnlocked: () => chooseMyPlan({goMap, animate})
+        onUnlocked: () => chooseMyPlan({goMap, animate, startNodeId})
       });
       return;
     }
-    const alreadyMyPlan = ctx.state.planMode === 'myplan' && ctx.state.hasChosenCourse;
+    const resolvedStart = startNodeId ? resolveStartNodeId(startNodeId) : null;
+    const alreadyMyPlan = ctx.state.planMode === 'myplan' && ctx.state.hasChosenCourse && !resolvedStart;
     const apply = () => {
       ctx.clearProgressNotice();
+      ctx.state.planCompletePopup = null;
       ctx.state.planMode = 'myplan';
       ctx.state.hasChosenCourse = true;
       const ids = ctx.routableIds();
       if (!alreadyMyPlan) {
-        rebuildNavigationFromCurrent(ids);
+        rebuildNavigationFromCurrent(ids, resolvedStart);
         ctx.state.floor = floorForCurrentLocation(-2);
       }
       ctx.state.appPhase = 'main';
@@ -299,7 +481,9 @@ export function createPlanActions(ctx) {
       markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
-      window.scrollTo({top: 0});
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({top: 0});
+      }
     };
     if (!animate || alreadyMyPlan || !ctx.state.myPlanIds.length) {
       apply();
@@ -643,6 +827,7 @@ export function createPlanActions(ctx) {
         routeComplete: true
       };
       ctx.state.selected = workId;
+      handlePlanCompleted(workId);
       ctx.persistState();
       ctx.setNotice(tr('notice.viewedComplete', {title}), true, 5800);
       ctx.render();
@@ -687,6 +872,7 @@ export function createPlanActions(ctx) {
           routeComplete: true
         };
         ctx.state.selected = currentDestId;
+        handlePlanCompleted(currentDestId);
       }
       ctx.persistState();
       ctx.render();
@@ -724,6 +910,9 @@ export function createPlanActions(ctx) {
     ctx.state.navigation = result.navigation;
     ctx.state.selected = result.nextWorkId ?? workId;
     ctx.state.viewed.add(workId);
+    if (result.navigation?.routeComplete) {
+      handlePlanCompleted(workId);
+    }
     ctx.persistState();
     const roomText = ctx.byId[workId]?.room
       ? tr('location.room', {room: ctx.byId[workId].room})
@@ -743,6 +932,7 @@ export function createPlanActions(ctx) {
     ctx.state.selected = snapshot.selected;
     if (Number.isFinite(snapshot.floor)) ctx.state.floor = snapshot.floor;
     if (snapshot.viewedWorkId) ctx.state.viewed.delete(snapshot.viewedWorkId);
+    ctx.state.planCompletePopup = null;
     ctx.state.undo = null;
     ctx.persistState();
     ctx.setNotice(tr('notice.arrivalUndone'), false, 3200);
@@ -897,6 +1087,9 @@ export function createPlanActions(ctx) {
 
   return {
     setPreferElevator,
+    handlePlanCompleted,
+    openCourseSelectForContinue,
+    startOptionalWorksRoute,
     choosePresetCourse,
     chooseTimedCourse,
     chooseMyPlan,

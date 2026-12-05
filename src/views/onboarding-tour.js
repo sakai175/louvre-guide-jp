@@ -6,7 +6,7 @@ import {runWithRouteLoader} from '../app/route-loader.js';
 import {closeIconSvg, creatorMeta, esc, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export const DEMO_WORK_IDS = Object.freeze(['mona', 'venus']);
-export const DEMO_STEP_COUNT = 9;
+export const DEMO_STEP_COUNT = 11;
 
 const DEMO_FLOOR_M2_VIEW = Object.freeze({x: 340, y: 170, width: 520, height: 325});
 const DEMO_FLOOR_M1_VIEW = Object.freeze({x: 340, y: 165, width: 520, height: 325});
@@ -76,7 +76,7 @@ function createDemoSession(ctx) {
     selected: DEMO_WORK_IDS[0],
     navigation: initialDemoNavigation(ctx),
     facilityFilter: 'none',
-    preferElevator: false,
+    preferElevator: Boolean(ctx?.state?.preferElevator),
     playing: null,
     audioStarted: false,
     audioTime: 0,
@@ -212,7 +212,7 @@ function advanceToSecondWorkPlan(ctx) {
     };
   }
   demo.tab = 'plan';
-  advanceDemo(ctx, {step: 7, stage: 'plan-updated'});
+  advanceDemo(ctx, {step: 9, stage: 'plan-updated'});
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo(0, 0);
   }
@@ -225,7 +225,7 @@ export function showSecondWorkRouteOnMap(ctx) {
   demo.tab = 'map';
   demo.floor = 0;
   setMapCameraView(DEMO_FLOOR_0_VIEW);
-  advanceDemo(ctx, {step: 8, stage: 'complete'});
+  advanceDemo(ctx, {step: 10, stage: 'complete'});
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo(0, 0);
   }
@@ -262,7 +262,7 @@ function startDemoAudioPlayback(ctx) {
     }
   }
 
-  advanceDemo(ctx, {step: 5, stage: 'playing'});
+  advanceDemo(ctx, {step: 7, stage: 'playing'});
 
   demoTickTimer = setInterval(() => {
     if (!ctx.state.onboarding?.active || !demo.playing) {
@@ -285,8 +285,8 @@ function startDemoAudioPlayback(ctx) {
 
   demoAdvanceTimer = setTimeout(() => {
     demoAdvanceTimer = null;
-    if (ctx.state.onboarding?.active && ctx.state.onboarding.step === 5 && ctx.state.onboarding.stage === 'playing') {
-      advanceDemo(ctx, {step: 6, stage: 'next-route'});
+    if (ctx.state.onboarding?.active && ctx.state.onboarding.step === 7 && ctx.state.onboarding.stage === 'playing') {
+      advanceDemo(ctx, {step: 8, stage: 'next-route'});
     }
   }, 1800);
 }
@@ -323,7 +323,7 @@ export function createOnboardingDemoContext(ctx) {
     navigation: demo.navigation,
     facilityFilter: demo.facilityFilter,
     preferElevator: demo.preferElevator,
-    highlightVerticalAccess: onboarding.step <= 4,
+    highlightVerticalAccess: onboarding.step <= 6,
     playing: demo.playing,
     player: {workId: demo.audioStarted || demo.playing ? DEMO_WORK_IDS[0] : null},
     audio: demoAudioEl,
@@ -370,7 +370,7 @@ export function createOnboardingDemoContext(ctx) {
     syncSeekBars: () => {},
     toggleAudio: id => {
       if (id !== DEMO_WORK_IDS[0]) return;
-      if (onboarding.step === 5 && onboarding.stage !== 'playing') {
+      if (onboarding.step === 7 && onboarding.stage !== 'playing') {
         startDemoAudioPlayback(ctx);
       } else if (demo.playing) {
         stopDemoAudio();
@@ -391,12 +391,12 @@ export function createOnboardingDemoContext(ctx) {
 
   const demoPlanActions = {
     toggleViewed: workId => {
-      if (workId === DEMO_WORK_IDS[0] && onboarding.step >= 5 && onboarding.step <= 6) {
+      if (workId === DEMO_WORK_IDS[0] && onboarding.step >= 7 && onboarding.step <= 8) {
         advanceToSecondWorkPlan(ctx);
       }
     },
     stepMapRoute: delta => {
-      if (delta > 0 && onboarding.step === 6) {
+      if (delta > 0 && onboarding.step === 8) {
         advanceToSecondWorkPlan(ctx);
       }
     },
@@ -419,17 +419,17 @@ export function createOnboardingDemoContext(ctx) {
     demo.facilityFilter = demoState.facilityFilter;
     if (onboarding.step === 1 && demo.floor === -1 && prevFloor !== -1) {
       setMapCameraView(DEMO_FLOOR_M1_VIEW);
-      advanceDemo(ctx, {step: 2, stage: 'floor-to-0'});
+      advanceDemo(ctx, {step: 2, stage: 'map-m1'});
       return;
     }
-    if (onboarding.step === 2 && demo.floor === 0 && prevFloor !== 0) {
+    if (onboarding.step === 3 && demo.floor === 0 && prevFloor !== 0) {
       setMapCameraView(DEMO_FLOOR_0_TRANSFER_VIEW);
-      advanceDemo(ctx, {step: 3, stage: 'floor-to-1'});
+      advanceDemo(ctx, {step: 4, stage: 'map-0'});
       return;
     }
-    if (onboarding.step === 3 && demo.floor === 1 && prevFloor !== 1) {
+    if (onboarding.step === 5 && demo.floor === 1 && prevFloor !== 1) {
       setMapCameraView(DEMO_FLOOR_1_VIEW);
-      advanceDemo(ctx, {step: 4, stage: 'open-plan'});
+      advanceDemo(ctx, {step: 6, stage: 'open-plan'});
       return;
     }
     ctx.render({skipTransition: true});
@@ -464,13 +464,13 @@ export function wireOnboardingDemoShell(ctx, demoCtx) {
     btn.onclick = event => {
       event.preventDefault();
       const nextTab = btn.dataset.tab;
-      if (onboarding.step === 4 && nextTab === 'plan') {
+      if (onboarding.step === 6 && nextTab === 'plan') {
         demo.tab = 'plan';
-        advanceDemo(ctx, {step: 5, stage: 'play'});
+        advanceDemo(ctx, {step: 7, stage: 'play'});
         if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
           window.scrollTo(0, 0);
         }
-      } else if (onboarding.step === 7 && nextTab === 'map') {
+      } else if (onboarding.step === 9 && nextTab === 'map') {
         showSecondWorkRouteOnMap(ctx);
       }
     };
@@ -522,12 +522,34 @@ function stepSpec(onboarding, tr) {
   if (step === 2) {
     return {
       step,
+      selector: '.map-frame',
+      allowDockBottom: true,
+      title: tr('tour.demoStepMapM1Title'),
+      body: tr('tour.demoStepMapM1Body'),
+      action: 'confirm-map-m1',
+      actionLabel: tr('tour.demoConfirmLocation')
+    };
+  }
+  if (step === 3) {
+    return {
+      step,
       selector: '.floor-tabs button[data-floor="0"]',
       title: tr('tour.demoStepFloor0Title'),
       body: tr('tour.demoStepFloor0Body')
     };
   }
-  if (step === 3) {
+  if (step === 4) {
+    return {
+      step,
+      selector: '.map-frame',
+      allowDockBottom: true,
+      title: tr('tour.demoStepMap0Title'),
+      body: tr('tour.demoStepMap0Body'),
+      action: 'confirm-map-0',
+      actionLabel: tr('tour.demoConfirmLocation')
+    };
+  }
+  if (step === 5) {
     return {
       step,
       selector: '.floor-tabs button[data-floor="1"]',
@@ -535,7 +557,7 @@ function stepSpec(onboarding, tr) {
       body: tr('tour.demoStep2Body')
     };
   }
-  if (step === 4) {
+  if (step === 6) {
     return {
       step,
       selector: '.bottom-tabs button[data-tab="plan"]',
@@ -543,7 +565,7 @@ function stepSpec(onboarding, tr) {
       body: tr('tour.demoStep3Body')
     };
   }
-  if (step === 5 && onboarding.stage === 'playing') {
+  if (step === 7 && onboarding.stage === 'playing') {
     return {
       step,
       selector: '.mini-player',
@@ -553,7 +575,7 @@ function stepSpec(onboarding, tr) {
       actionLabel: tr('tour.nextBtn')
     };
   }
-  if (step === 5) {
+  if (step === 7) {
     return {
       step,
       selector: '[data-quick-play="mona"]',
@@ -561,7 +583,7 @@ function stepSpec(onboarding, tr) {
       body: tr('tour.demoStep3PlayBody')
     };
   }
-  if (step === 6) {
+  if (step === 8) {
     return {
       step,
       selector: '.done-quick-cta[data-toggle-viewed="mona"]',
@@ -569,7 +591,7 @@ function stepSpec(onboarding, tr) {
       body: tr('tour.demoStep4Body')
     };
   }
-  if (step === 7) {
+  if (step === 9) {
     return {
       step,
       selector: '.progress-next-strip',
@@ -811,9 +833,13 @@ export function wireOnboardingTour(ctx) {
       const action = button.dataset.demoAction;
       if (action === 'confirm-map') {
         advanceDemo(ctx, {step: 1, stage: 'floor-to-m1'});
+      } else if (action === 'confirm-map-m1') {
+        advanceDemo(ctx, {step: 3, stage: 'floor-to-0'});
+      } else if (action === 'confirm-map-0') {
+        advanceDemo(ctx, {step: 5, stage: 'floor-to-1'});
       } else if (action === 'to-next-route') {
         clearDemoTimers();
-        advanceDemo(ctx, {step: 6, stage: 'next-route'});
+        advanceDemo(ctx, {step: 8, stage: 'next-route'});
       } else if (action === 'show-second-route') {
         showSecondWorkRouteOnMap(ctx);
       } else if (action === 'complete') {

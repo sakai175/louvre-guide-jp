@@ -99,8 +99,9 @@ export function parseR2AudioKey(objectKey) {
 
   if (parts.length >= 2) {
     const first = parts[0];
-    if (FOLDER_TO_LANG[first]) {
-      lang = FOLDER_TO_LANG[first];
+    const lowerFirst = first.toLowerCase();
+    if (FOLDER_TO_LANG[lowerFirst]) {
+      lang = FOLDER_TO_LANG[lowerFirst];
       folder = first;
     }
   }
@@ -114,6 +115,8 @@ function cleanStemForMatch(stem) {
   return String(stem ?? '')
     // 先頭の連番プレフィックス（例: "001_", "12-", "03 "）を除去
     .replace(/^\d{1,3}[\s._-]+/, '')
+    // 末尾のダウンロード連番サフィックス（例: " (1)", " (2)"）を除去
+    .replace(/\s*\(\d+\)\s*$/g, '')
     // 末尾の言語コードや長さサフィックス（例: "_ja", "-60", "_en_1m"）を除去
     .replace(/(?:[_-](?:en|es|fr|de|it|ja|jp|60|40|120|audio|guide))+$/ig, '')
     // R2ファイル名で単語区切りに使われるアンダースコアを空白として扱う

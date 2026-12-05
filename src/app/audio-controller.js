@@ -285,6 +285,7 @@ export function createAudioController(ctx) {
           saveCurrentPosition({persist: true});
           player.pause();
           ctx.state.playing = null;
+          ctx.planActions?.handlePlanCompleted?.(currentWork.id);
           ctx.persistState();
           ctx.setNotice(tr('audio.completedAllNotice', {current: localizeWork(currentWork, ctx.state.lang).title}), false, 4500);
           ctx.render();

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {readdir, readFile} from 'node:fs/promises';
 import {mapTabView} from '../src/views/map-tab.js';
-import {languageSelectView} from '../src/views/course-select.js';
+import {courseSelectView, languageSelectView} from '../src/views/course-select.js';
+import {planCompletePopupMarkup} from '../src/views/plan-complete-popup.js';
+import {createPlanActions} from '../src/app/plan-actions.js';
 import {PLAYBACK_RATES} from '../src/app-config.js';
 import {SUPPORTED_LANGS} from '../src/i18n.js';
+import {indexNavigationGraph} from '../src/navigation.js';
 import {clampRate} from '../src/app/state.js';
 import {
   createOnboardingDemoContext,
@@ -144,7 +147,7 @@ assert.match(main, /data-change-course/);
 assert.match(main, /data-replay-onboarding/, 'settings tab must offer replay trigger for onboarding tour');
 assert.match(main, /data-tour-overlay/, 'coach-mark onboarding overlay must exist');
 assert.match(main, /DEMO_WORK_IDS = Object\.freeze\(\['mona', 'venus'\]\)/, 'onboarding must use only the isolated Mona Lisa and Venus de Milo demo plan');
-assert.match(main, /DEMO_STEP_COUNT = 9/, 'interactive live demo must contain nine numbered steps covering every floor transition');
+assert.match(main, /DEMO_STEP_COUNT = 11/, 'interactive live demo must contain eleven numbered steps including map reference on Level -1 and Level 0');
 assert.match(main, /createOnboardingDemoContext/, 'onboarding must render the real screens through an isolated demo context');
 assert.match(main, /selector:\s*'\.map-frame'/, 'map steps must spotlight the real floor map');
 assert.match(main, /selector:\s*'\.floor-tabs button\[data-floor="-1"\]'/, 'floor step must spotlight Level -1 button');
@@ -225,15 +228,16 @@ assert.match(css, /\.fac-bg-elevator\s*\{\s*fill:\s*#7c3aed;/, 'AGENTS.md §3-2 
 assert.match(css, /\.fac-bg-stairs-down\s*\{\s*fill:\s*#0e9457;/, 'AGENTS.md §3-2 stairs-down green color must be preserved');
 assert.match(css, /\.fac-bg-stairs-up\s*\{\s*fill:\s*#1565d8;/, 'AGENTS.md §3-2 stairs-up blue color must be preserved');
 const baseCss = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
-assert.doesNotMatch(baseCss + css + indexHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'external Google Fonts requests must be completely removed for EU/GDPR and offline reliability');
-assert.match(baseCss, /--font-sans:\s*'Hiragino Kaku Gothic ProN',\s*'Hiragino Sans',\s*'Yu Gothic',\s*'YuGothic',\s*Meiryo,\s*'Noto Sans JP'/, 'Japanese UI must use the requested Gothic system-font priority');
-assert.match(baseCss, /--font-serif:\s*var\(--font-sans\)/, 'legacy heading font variable must resolve to the same Gothic stack');
-assert.match(baseCss, /local\('Yu Gothic Medium'\)/, 'Windows Yu Gothic normal weight must map to Medium instead of faint thin Regular');
+assert.match(indexHtml, /fonts\.googleapis\.com\/css2\?family=Cormorant\+Garamond:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Noto\+Sans\+JP:wght@400;500;600;700&family=Noto\+Serif\+JP:wght@400;600;700&subset=latin,latin-ext&display=swap/, 'Google Fonts must load Inter, Noto Sans JP, Cormorant Garamond, and Noto Serif JP with latin-ext and 400/600/700 weights');
+assert.match(baseCss, /--font-sans:\s*'Inter',\s*-apple-system,\s*BlinkMacSystemFont,\s*'Segoe UI',\s*Roboto,\s*'Noto Sans JP',\s*'Hiragino Kaku Gothic ProN',\s*'Hiragino Sans',\s*Meiryo,\s*sans-serif;/, 'sans-serif stack must prioritize Latin Inter/system fonts before Japanese Gothic fallback');
+assert.match(baseCss, /--font-serif:\s*'Cormorant Garamond',\s*Georgia,\s*'Times New Roman',\s*'Noto Serif JP',\s*'Hiragino Mincho ProN',\s*YuMincho,\s*serif;/, 'serif stack must prioritize Latin Cormorant Garamond/Georgia before Japanese Mincho fallback');
+assert.match(baseCss, /:root:lang\(ja\)\s*\{[^}]*--body-line-height:/s, 'Japanese lang attribute must tune body typography variables');
+assert.match(baseCss, /:root:lang\(en\),\s*:root:lang\(fr\)\s*\{[^}]*--body-line-height:/s, 'English and French lang attributes must tune Latin typography variables');
 assert.match(baseCss, /--color-ink:\s*#111111;/, 'primary text ink must use crisp dark black');
 assert.match(baseCss, /--color-muted:\s*#1f1f1f;/, 'secondary text must use legible dark ink instead of faint washed-out gray');
-assert.doesNotMatch(baseCss + css, /Hiragino Mincho|Yu Mincho|YuMincho|Noto Serif|Georgia|Times New Roman/, 'Mincho and Latin serif fonts must not remain in app UI CSS');
-assert.match(baseCss, /body\s*\{[^}]*line-height:\s*1\.6[^}]*letter-spacing:\s*\.01em/s, 'body typography must balance Japanese and Latin text spacing');
-assert.match(baseCss, /button,\s*input,\s*textarea,\s*select\s*\{[^}]*font:\s*inherit[^}]*letter-spacing:\s*inherit/s, 'all interactive controls must inherit the unified UI font');
+assert.match(css, /\.detail-text-section p\s*\{[^}]*font-family:\s*var\(--font-sans\)/s, 'long-form artwork commentary text must explicitly use sans-serif for readability');
+assert.match(baseCss, /body\s*\{[^}]*line-height:\s*var\(--body-line-height\)[^}]*letter-spacing:\s*var\(--body-letter-spacing\)/s, 'body typography must apply language-aware line-height and letter-spacing');
+assert.match(baseCss, /button,\s*input,\s*textarea,\s*select\s*\{[^}]*font-family:\s*var\(--font-sans\)[^}]*letter-spacing:\s*inherit/s, 'all interactive controls must use readable sans-serif UI font');
 assert.match(main, /data-bulk-download/, 'offline bulk course download must be provided');
 assert.match(main, /createBillingService/, 'billing logic must be centralized in BillingService');
 assert.match(main, /data-store-purchase/, 'multi-platform store purchase trigger must exist on paywall');
@@ -356,11 +360,13 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
     {id: 'mona', title: 'モナ・リザ', floor: 1, wing: 'ドゥノン翼', room: '711', locationPrecision: 'room'},
     {id: 'venus', title: 'ミロのヴィーナス', floor: 0, wing: 'シュリー翼', room: '345', locationPrecision: 'room'}
   ];
+  const realNavigationGraph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
   const demoCtx = {
     state,
     appBase: new URL('../', import.meta.url),
     works: demoWorks,
-    navigationGraph: {roomNotices: []},
+    navigationGraph: realNavigationGraph,
+    navigationIndex: indexNavigationGraph(realNavigationGraph),
     artworkImages: {
       venus: {src: 'images/venus.jpg'}
     },
@@ -388,48 +394,87 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.doesNotMatch(demoHtml, /tour-demo-map-canvas|tour-demo-work-card/, 'fake popup demo screen must not be rendered');
   assert.match(demoHtml, /data-tour-target="\.map-frame"/);
   assert.match(demoHtml, /data-demo-action="confirm-map"/);
-  assert.equal(virtualCtx.state.highlightVerticalAccess, true, 'onboarding floor traversal must highlight escalators, elevators, and floor transitions');
+  assert.equal(virtualCtx.state.highlightVerticalAccess, true, 'onboarding floor traversal must highlight route vertical access');
   const demoMapM2 = mapTabView(virtualCtx, false);
   assert.match(demoMapM2, /is-tour-vertical-highlight/, 'demo map must enable vertical access highlight mode');
-  assert.match(demoMapM2, /is-tour-vertical-pickup/, 'demo map must pick up elevator/escalator markers with motion');
-  assert.match(demoMapM2, /tour-vertical-pulse-ring/, 'demo map must render animated pulse rings on vertical access markers');
+  assert.match(demoMapM2, /tour-transition-pulse-ring/, 'floor -2 demo map must pulse the route stairs transition marker');
+  assert.doesNotMatch(demoMapM2, /data-tour-vertical-pickup="true"/, 'floor -2 demo map must not animate unused elevators or escalators off the route');
 
-  // Step 2: real floor -1 button tap advances to floor 0 step (no floor omitted)
+  // Step 2: real floor -1 button tap advances to floor -1 map reference step
   state.onboarding.step = 1;
   demoHtml = onboardingTourMarkup(demoCtx);
   assert.match(demoHtml, /data-tour-target="\.floor-tabs button\[data-floor=&quot;-1&quot;\]"/);
   const stepM1Ctx = createOnboardingDemoContext(demoCtx);
   stepM1Ctx.state.floor = -1;
   stepM1Ctx.render();
-  assert.equal(state.onboarding.step, 2, 'switching to floor -1 must advance demo to floor 0 step');
+  assert.equal(state.onboarding.step, 2, 'switching to floor -1 must advance demo to floor -1 map reference step');
+  assert.equal(state.onboarding.stage, 'map-m1');
   assert.equal(state.onboarding.demo.floor, -1);
 
-  // Step 3: real floor 0 button tap advances to floor 1 step (ES/EV motion pickup active)
+  // Step 3: floor -1 map reference step spotlights .map-frame and animates ONLY route-used vertical access
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.map-frame"/, 'floor -1 step must spotlight the map');
+  assert.match(demoHtml, /data-demo-action="confirm-map-m1"/);
+  const stepM1MapCtx = createOnboardingDemoContext(demoCtx);
+  const demoMapM1 = mapTabView(stepM1MapCtx, false);
+  assert.match(demoMapM1, /tour-transition-pulse-ring/, 'floor -1 demo map must pulse the active route transition marker');
+  assert.doesNotMatch(demoMapM1, /data-tour-vertical-pickup="true"/, 'when demo route uses stairs on floor -1, unused elevators and escalators must not animate');
+
+  // When elevator-preferred routing uses an elevator on floor -1, ONLY route-used elevators animate (never unused escalators/elevators)
+  state.onboarding.demo.preferElevator = true;
+  const demoMapM1Ev = mapTabView(createOnboardingDemoContext(demoCtx), false);
+  const m1EvPicked = demoMapM1Ev.match(/data-tour-vertical-pickup="true"/g) || [];
+  assert.equal(m1EvPicked.length, 2, 'elevator-preferred floor -1 route must animate only its arriving and departing route elevators');
+  assert.match(demoMapM1Ev, /data-vertical-link="ev-denon-center-w" data-tour-vertical-pickup="true"/);
+  assert.match(demoMapM1Ev, /data-vertical-link="ev-hall-napoleon-east" data-tour-vertical-pickup="true"/);
+  assert.doesNotMatch(demoMapM1Ev, /facility-escalator[^"]*is-tour-vertical-pickup/, 'unused Richelieu escalator on floor -1 must not animate');
+  state.onboarding.demo.preferElevator = false;
+
+  // Step 4: real floor 0 button tap advances to floor 0 map reference step
+  state.onboarding.step = 3;
+  state.onboarding.stage = 'floor-to-0';
   demoHtml = onboardingTourMarkup(demoCtx);
   assert.match(demoHtml, /data-tour-target="\.floor-tabs button\[data-floor=&quot;0&quot;\]"/);
   const step0Ctx = createOnboardingDemoContext(demoCtx);
-  const demoMapM1 = mapTabView(step0Ctx, false);
-  assert.match(demoMapM1, /facility-escalator[^"]*is-tour-vertical-pickup/, 'floor -1 demo map must highlight escalator with motion');
   step0Ctx.state.floor = 0;
   step0Ctx.render();
-  assert.equal(state.onboarding.step, 3, 'switching to floor 0 must advance demo to floor 1 step');
+  assert.equal(state.onboarding.step, 4, 'switching to floor 0 must advance demo to floor 0 map reference step');
+  assert.equal(state.onboarding.stage, 'map-0');
   assert.equal(state.onboarding.demo.floor, 0);
 
-  // Step 4: real floor 1 button tap advances to open-plan step
+  // Step 5: floor 0 map reference step spotlights .map-frame and animates ONLY route-used vertical access
+  demoHtml = onboardingTourMarkup(demoCtx);
+  assert.match(demoHtml, /data-tour-target="\.map-frame"/, 'floor 0 step must spotlight the map');
+  assert.match(demoHtml, /data-demo-action="confirm-map-0"/);
+  const step0MapCtx = createOnboardingDemoContext(demoCtx);
+  const demoMap0 = mapTabView(step0MapCtx, false);
+  assert.match(demoMap0, /tour-transition-pulse-ring/, 'floor 0 demo map must pulse the active route transition marker');
+  assert.doesNotMatch(demoMap0, /data-tour-vertical-pickup="true"/, 'when demo route uses stairs on floor 0, unused elevators and escalators must not animate');
+
+  state.onboarding.demo.preferElevator = true;
+  const demoMap0Ev = mapTabView(createOnboardingDemoContext(demoCtx), false);
+  const f0EvPicked = demoMap0Ev.match(/data-tour-vertical-pickup="true"/g) || [];
+  assert.equal(f0EvPicked.length, 1, 'elevator-preferred floor 0 route must animate only the single route-used elevator');
+  assert.match(demoMap0Ev, /data-vertical-link="ev-denon-center-w" data-tour-vertical-pickup="true"/);
+  state.onboarding.demo.preferElevator = false;
+
+  // Step 6: real floor 1 button tap advances to open-plan step
+  state.onboarding.step = 5;
+  state.onboarding.stage = 'floor-to-1';
   demoHtml = onboardingTourMarkup(demoCtx);
   assert.match(demoHtml, /data-tour-target="\.floor-tabs button\[data-floor=&quot;1&quot;\]"/);
   const step1Ctx = createOnboardingDemoContext(demoCtx);
   step1Ctx.state.floor = 1;
   step1Ctx.render();
-  assert.equal(state.onboarding.step, 4, 'switching to floor 1 must advance demo to open-plan step');
+  assert.equal(state.onboarding.step, 6, 'switching to floor 1 must advance demo to open-plan step');
   assert.equal(state.onboarding.demo.floor, 1);
 
-  // Step 5: spotlight bottom Plan tab
+  // Step 7: spotlight bottom Plan tab
   demoHtml = onboardingTourMarkup(demoCtx);
   assert.match(demoHtml, /data-tour-target="\.bottom-tabs button\[data-tab=&quot;plan&quot;\]"/);
 
-  // Step 6: real Mona Lisa play button triggers playback state
-  state.onboarding.step = 5;
+  // Step 8: real Mona Lisa play button triggers playback state
+  state.onboarding.step = 7;
   state.onboarding.stage = 'play';
   state.onboarding.demo.tab = 'plan';
   demoHtml = onboardingTourMarkup(demoCtx);
@@ -439,13 +484,13 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.equal(state.onboarding.demo.playing, 'mona');
   assert.match(onboardingTourMarkup(demoCtx), /data-tour-target="\.mini-player"/);
 
-  // Step 7: real Next Route button updates the Plan screen to show 2nd work (Venus de Milo) first
-  state.onboarding.step = 6;
+  // Step 9: real Next Route button updates the Plan screen to show 2nd work (Venus de Milo) first
+  state.onboarding.step = 8;
   state.onboarding.stage = 'next-route';
   demoHtml = onboardingTourMarkup(demoCtx);
   assert.match(demoHtml, /data-tour-target="\.done-quick-cta\[data-toggle-viewed=&quot;mona&quot;\]"/);
   createOnboardingDemoContext(demoCtx).planActions.toggleViewed('mona');
-  assert.equal(state.onboarding.step, 7, 'advancing from Mona Lisa must first show the Plan screen updated to artwork 2');
+  assert.equal(state.onboarding.step, 9, 'advancing from Mona Lisa must first show the Plan screen updated to artwork 2');
   assert.equal(state.onboarding.stage, 'plan-updated');
   assert.equal(state.onboarding.demo.tab, 'plan', 'demo must stay on the Plan tab so the user sees artwork 2 selected');
   assert.deepEqual(state.onboarding.demo.viewed, ['mona']);
@@ -455,9 +500,9 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.match(demoHtml, /data-demo-action="show-second-route"/);
   assert.match(demoHtml, /ミロのヴィーナス/);
 
-  // Step 8: transitioning from the updated Plan view displays 2nd work route on real map (floor 0)
+  // Step 10: transitioning from the updated Plan view displays 2nd work route on real map (floor 0)
   showSecondWorkRouteOnMap(demoCtx);
-  assert.equal(state.onboarding.step, 8, 'advancing from the updated Plan step must display 2nd work route and complete step');
+  assert.equal(state.onboarding.step, 10, 'advancing from the updated Plan step must display 2nd work route and complete step');
   assert.equal(state.onboarding.demo.tab, 'map');
   assert.equal(state.onboarding.demo.floor, 0);
   assert.equal(state.onboarding.demo.selected, 'venus');
@@ -496,6 +541,164 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.equal(state.hasSeenPlanOnboarding, true);
   assert.equal(persisted, 1, 'only completion flags should be persisted after the demo');
   assert.ok(rendered >= 2);
+}
+
+// Plan completion celebration popup + optional works continuation + 2nd+ route start-point selection
+{
+  const realWorks = JSON.parse(await readFile(new URL('../src/works.json', import.meta.url), 'utf8'));
+  const realRoutes = JSON.parse(await readFile(new URL('../src/routes.json', import.meta.url), 'utf8'));
+  const realGraph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
+  const navIndex = indexNavigationGraph(realGraph);
+  const byId = Object.fromEntries(realWorks.map(w => [w.id, w]));
+
+  const cState = {
+    lang: 'ja',
+    appPhase: 'main',
+    tab: 'plan',
+    hasSeenOnboarding: true,
+    hasChosenCourse: true,
+    planMode: 'preset',
+    routeId: 'preset-45',
+    minutes: 45,
+    customTimedIds: ['venus', 'mona'],
+    customTimedMinutes: 45,
+    routeEdits: {},
+    optionalWorkIds: {'preset-45': ['victory', 'liberty']},
+    myPlanIds: [],
+    sharedPlan: null,
+    viewed: new Set(['venus']),
+    selected: 'mona',
+    floor: 1,
+    preferElevator: false,
+    draftMinutes: 45,
+    draftCount: 4,
+    isPaidUser: true,
+    navigation: {
+      journeyStartNodeId: 'entrance:pyramid:fm2',
+      currentNodeId: 'work:venus',
+      destinationNodeId: 'work:mona',
+      routeWorkIds: ['venus', 'mona'],
+      passedNodeIds: ['entrance:pyramid:fm2', 'work:venus'],
+      passedNodeGroups: [['entrance:pyramid:fm2', 'work:venus']],
+      routeComplete: false
+    },
+    onboarding: {active: false, tour: 'demo', step: 0},
+    firstStopPopupWorkId: null,
+    pendingFirstStopOnMap: false,
+    lastCompletedRoute: null,
+    planCompletePopup: null,
+    courseCreateMode: 'new',
+    courseStartMode: 'last-room',
+    courseStartNodeId: null,
+    courseStartRoomQuery: '',
+    courseStartRoomCandidates: [],
+    courseStartRoomError: '',
+    courseStartCustomLabel: '',
+    courseEntry: 'main',
+    processedArrivalEvents: new Set(),
+    support: {open: false, editing: false, room: '', candidates: [], selectedCandidateId: null, error: ''},
+    undo: null
+  };
+
+  const cCtx = {
+    state: cState,
+    works: realWorks,
+    routes: realRoutes,
+    byId,
+    navigationGraph: realGraph,
+    navigationIndex: navIndex,
+    maxRoutableCount: realWorks.filter(w => w.locationPrecision === 'room' && navIndex.nodes.has(`work:${w.id}`)).length,
+    navOptions: () => ({preferElevator: cState.preferElevator, lang: cState.lang}),
+    currentPlan: () => {
+      const ids = cState.routeEdits['preset-45'] || cState.customTimedIds || [];
+      return {
+        mode: 'preset',
+        id: 'preset-45',
+        kind: 'time',
+        label: '45分コース',
+        minutes: 45,
+        ids,
+        routableIds: ids.filter(id => navIndex.nodes.has(`work:${id}`)),
+        isCustom: false,
+        isShared: false
+      };
+    },
+    routableIds: () => cCtx.currentPlan().routableIds,
+    optionalIdsFor: plan => (cState.optionalWorkIds[plan.id] || []).filter(id => byId[id]),
+    clearProgressNotice: () => {},
+    persistState: () => {},
+    setNotice: () => {},
+    render: () => {}
+  };
+  const actions = createPlanActions(cCtx);
+
+  // Completing the final artwork triggers celebration popup, gold completed-route map styling, and records 1st route's final room
+  actions.toggleViewed('mona');
+  assert.equal(cState.navigation.routeComplete, true, 'final toggleViewed must mark routeComplete');
+  assert.equal(cState.planCompletePopup?.open, true, 'completing plan must open celebration popup');
+  assert.equal(cState.lastCompletedRoute?.lastWorkId, 'mona');
+  assert.equal(cState.lastCompletedRoute?.lastNodeId, 'work:mona');
+  assert.equal(cState.lastCompletedRoute?.lastRoom, '711');
+
+  const completedMapHtml = mapTabView({
+    ...cCtx,
+    planWorks: () => cCtx.currentPlan().ids.map(id => byId[id]).filter(Boolean),
+    optionalRoutableIds: () => [],
+    currentEstimates: () => ({}),
+    navigationView: () => ({
+      available: true,
+      complete: true,
+      currentNode: navIndex.nodes.get('work:mona'),
+      destinationNode: null,
+      passedSegments: [{floor: 1, points: [[550, 386], [620, 410]]}],
+      remainingSegments: [],
+      transitions: [],
+      passedTransitions: [],
+      activeRouteFloors: []
+    })
+  }, false);
+  assert.match(completedMapHtml, /class="tab-screen map-screen[^"]*is-route-complete"/, 'completed map screen must receive gold celebration class');
+  assert.match(completedMapHtml, /id="floor-map" class="[^"]*is-route-complete/, 'completed SVG map must receive gold route class');
+  assert.match(completedMapHtml, /class="route-passed-complete-casing"/, 'completed SVG route must render festive gold casing');
+  assert.match(css, /#floor-map\.is-route-complete\s+\.route-passed\s*\{[^}]*stroke:\s*#e2ae34/s, 'completed map route line must be styled in celebratory gold');
+
+  const popupHtml = planCompletePopupMarkup(cCtx);
+  assert.match(popupHtml, /class="plan-complete-dialog"/, 'celebration popup dialog must render');
+  assert.match(popupHtml, /data-complete-finish/, 'celebration popup must include finish button');
+  assert.match(popupHtml, /data-complete-next-route/, 'celebration popup must include unviewed next-route button');
+  assert.match(popupHtml, /data-complete-start-optional/, 'celebration popup must include optional-works button');
+  assert.match(popupHtml, /711室/, 'celebration popup must display the final room');
+
+  // Opening course select for continuation separates New vs 2nd+ route and shows recommended start points
+  actions.openCourseSelectForContinue({preferLastRoom: true});
+  assert.equal(cState.appPhase, 'select_time');
+  assert.equal(cState.courseCreateMode, 'continue');
+  assert.equal(cState.courseStartMode, 'last-room');
+  assert.equal(cState.courseStartNodeId, 'work:mona');
+
+  const continueHtml = courseSelectView(cCtx);
+  assert.match(continueHtml, /data-course-create-mode="new"/, 'completed course screen must offer New route mode');
+  assert.match(continueHtml, /data-course-create-mode="continue"/, 'completed course screen must offer 2nd+ route mode');
+  assert.match(continueHtml, /data-course-start-mode="last-room"/, '2nd+ route mode must offer 1st route final room as recommended start');
+  assert.match(continueHtml, /data-course-start-mode="entrance"/, '2nd+ route mode must offer Level -2 entrance as recommended start');
+  assert.match(continueHtml, /data-course-start-room-input/, '2nd+ route mode must allow choosing another room as start');
+
+  // Building a 2nd route with excludeViewed=true & startNodeId='work:mona' excludes viewed works and starts from room 711 (work:mona)
+  actions.chooseTimedCourse(45, 4, {goMap: true, animate: false, excludeViewed: true, startNodeId: 'work:mona'});
+  assert.equal(cState.appPhase, 'main');
+  assert.equal(cState.navigation.journeyStartNodeId, 'work:mona', '2nd route must start from selected final room node');
+  assert.equal(cState.navigation.currentNodeId, 'work:mona', '2nd route currentNodeId must begin at selected start node');
+  assert.equal(cState.floor, 1, '2nd route map must open on the start node floor (Level 1)');
+  assert.ok(!cState.customTimedIds.includes('mona') && !cState.customTimedIds.includes('venus'), '2nd route must exclude already-viewed works');
+
+  // Starting "If time permits" optional works launches them from the 1st route's final room
+  cState.optionalWorkIds['preset-45'] = ['victory', 'liberty'];
+  cState.viewed = new Set(['venus', 'mona']);
+  const startedOpt = actions.startOptionalWorksRoute({animate: false});
+  assert.equal(startedOpt, true, 'starting optional works route must succeed');
+  assert.equal(cState.navigation.journeyStartNodeId, 'work:mona', 'optional route must start from the completed route final room');
+  assert.deepEqual([...cState.routeEdits['preset-45']].sort(), ['liberty', 'victory'], 'optional works must become the active route');
+  assert.equal(cState.optionalWorkIds['preset-45'], undefined, 'promoted optional works must be cleared from optional list');
 }
 
 console.log('support and information UI contract: passed');

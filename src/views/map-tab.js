@@ -172,7 +172,7 @@ export function mapTabView(ctx, hasMini) {
         </section>`
       : '';
 
-  return `<main class="tab-screen map-screen ${hasMini ? 'has-mini-player' : ''}">
+  return `<main class="tab-screen map-screen ${hasMini ? 'has-mini-player' : ''} ${nav.complete ? 'is-route-complete' : ''}">
     <div class="map-frame">
       <div class="map-scroll">
         ${floorMapMarkup({

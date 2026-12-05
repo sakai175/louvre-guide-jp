@@ -31,6 +31,7 @@ import {
   wireOnboardingDemoShell,
   wireOnboardingTour
 } from './views/onboarding-tour.js';
+import {planCompletePopupMarkup, wirePlanCompletePopup} from './views/plan-complete-popup.js';
 
 const isLocalHost = typeof location !== 'undefined'
   && ['localhost', '127.0.0.1', '::1', ''].includes(location.hostname);
@@ -563,6 +564,10 @@ function wireShell(root = document) {
   const {state, maxRoutableCount, planActions} = ctx;
 
   root.querySelector('[data-change-course]')?.addEventListener('click', () => {
+    if (state.navigation?.routeComplete || state.lastCompletedRoute) {
+      planActions.openCourseSelectForContinue({preferLastRoom: true});
+      return;
+    }
     const plan = ctx.currentPlan();
     if (!plan.isCustom && plan.kind === 'time') {
       const targetMin = billing.canUseDuration(plan.minutes || state.minutes)
@@ -573,6 +578,10 @@ function wireShell(root = document) {
       state.draftMinutes = bounds.minutes;
       state.draftCount = Math.max(bounds.min, Math.min(bounds.max, plan.ids.length || bounds.recommended));
     }
+    state.courseCreateMode = 'new';
+    state.courseStartMode = 'entrance';
+    state.courseStartNodeId = 'entrance:pyramid:fm2';
+    state.planCompletePopup = null;
     state.detailWorkId = null;
     state.firstStopPopupWorkId = null;
     state.audioSettingsOpen = false;
@@ -597,7 +606,7 @@ function wireShell(root = document) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
       const nextTab = btn.dataset.tab;
-      const hadOverlay = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open);
+      const hadOverlay = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.planCompletePopup?.open || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open);
       if (state.tab === nextTab && !hadOverlay && !(nextTab === 'plan' && (state.planAddOpen || state.planEditOpen))) {
         window.scrollTo({top: 0, behavior: 'smooth'});
         return;
@@ -614,6 +623,7 @@ function wireShell(root = document) {
       state.pendingFirstStopOnMap = false;
       const firstPlanId = shouldPickupFirstStop ? (ctx.currentPlan?.()?.ids?.[0] ?? null) : null;
       state.firstStopPopupWorkId = firstPlanId && byId[firstPlanId] ? firstPlanId : null;
+      state.planCompletePopup = null;
       state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
       state.paywallModal = {open: false, reason: 'general', workId: null};
@@ -735,6 +745,7 @@ function wireMain(activeCtx = ctx, isDemoTour = false) {
   wireSettingsTab(ctx);
   wireSharedPlanUI(ctx);
   wireFirstStopPopup(ctx);
+  wirePlanCompletePopup(ctx);
   wireOnboardingTour(ctx);
 }
 
@@ -804,6 +815,7 @@ function overlaysMarkup(hasMini) {
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
     ${firstStopPopupMarkup(ctx)}
+    ${planCompletePopupMarkup(ctx)}
     ${onboardingTourMarkup(ctx)}
     ${noticeMarkup(ctx, hasMini)}
   `;
@@ -819,6 +831,7 @@ function wireOverlayHost(host) {
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
   wireFirstStopPopup(ctx, host);
+  wirePlanCompletePopup(ctx, host);
   wireOnboardingTour(ctx);
 }
 
@@ -826,9 +839,9 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
   const pageMeta = currentPageMeta(state);
-  const layerKey = [state.detailWorkId, state.firstStopPopupWorkId, state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
+  const layerKey = [state.detailWorkId, state.firstStopPopupWorkId, Boolean(state.planCompletePopup?.open), state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
-  const hasLayer = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
+  const hasLayer = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.planCompletePopup?.open || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
   const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
@@ -1041,6 +1054,7 @@ window.addEventListener('keydown', event => {
     else if (ctx.state.incomingSharedPlan) { ctx.state.incomingSharedPlan = null; savePendingSharedPlan(null); render({overlayOnly: true}); }
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }
+    else if (ctx.state.planCompletePopup?.open) { ctx.state.planCompletePopup = null; render({overlayOnly: true}); }
     else if (ctx.state.firstStopPopupWorkId) { ctx.state.firstStopPopupWorkId = null; render({overlayOnly: true}); }
     else if (ctx.state.audioSettingsOpen) { ctx.state.audioSettingsOpen = false; render({overlayOnly: true}); }
     else if (ctx.state.catalogAddWorkId) { ctx.state.catalogAddWorkId = null; render({overlayOnly: true}); }

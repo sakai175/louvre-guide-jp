@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v154';
+const SHELL = 'louvre-shell-v161';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -39,6 +39,7 @@ const SHELL_ASSETS = [
   './src/views/plan-tab.js',
   './src/views/plan-share-modal.js',
   './src/views/onboarding-tour.js',
+  './src/views/plan-complete-popup.js',
   './src/views/audio-tab.js',
   './src/views/settings-tab.js',
   './src/views/work-detail-sheet.js',

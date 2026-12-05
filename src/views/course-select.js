@@ -1,7 +1,9 @@
 import {countPaceZones, timeCourseBounds} from '../my-plan.js';
 import {FREE_DEFAULT_MINUTES} from '../app/billing.js';
+import {findRoomCandidates} from '../location-support.js';
 import {SUPPORTED_LANGS, localizeRoute, t} from '../i18n.js';
 import {esc, lockIconSvg, proLockPillMarkup} from '../app/ui-helpers.js';
+import {formatCompletedRoomLabel} from './plan-complete-popup.js';
 
 export function languageSelectView(ctx) {
   const lang = ctx.state.lang;
@@ -34,9 +36,34 @@ export function courseSelectView(ctx) {
   const canUseDuration = minutes => (billing ? billing.canUseDuration(minutes) : (isPaid || Number(minutes) === FREE_DEFAULT_MINUTES));
   const canUseTheme = billing ? billing.canUseThemeCourse() : isPaid;
   const canCreateMyPlan = billing ? billing.canCreateCustomPlan() : isPaid;
+  const hasCompletedHistory = state.courseEntry === 'main' && Boolean(state.navigation?.routeComplete || state.lastCompletedRoute);
+  const createMode = hasCompletedHistory && state.courseCreateMode === 'continue' ? 'continue' : 'new';
+  const isContinueMode = createMode === 'continue';
+  const lastCompleted = state.lastCompletedRoute;
+  const hasLastRoomNode = Boolean(
+    lastCompleted?.lastNodeId
+    && lastCompleted.lastNodeId !== 'entrance:pyramid:fm2'
+    && ctx.navigationIndex?.nodes?.has(lastCompleted.lastNodeId)
+  );
+  const lastRoomLabel = hasLastRoomNode ? formatCompletedRoomLabel(ctx, lastCompleted) : '';
+  const startMode = state.courseStartMode === 'custom' && state.courseStartNodeId
+    ? 'custom'
+    : (state.courseStartMode === 'last-room' && hasLastRoomNode ? 'last-room' : 'entrance');
+  const unviewedRoutableCount = (ctx.works || []).filter(
+    w => w && w.locationPrecision === 'room' && ctx.navigationIndex?.nodes?.has(`work:${w.id}`) && !state.viewed?.has(w.id)
+  ).length;
+  const effectivePoolMax = isContinueMode ? Math.max(1, unviewedRoutableCount) : maxRoutableCount;
   const selectedMinutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
-  const baseBounds = timeCourseBounds(selectedMinutes, maxRoutableCount);
-  const bounds = billing ? billing.resolveDurationBounds(selectedMinutes, baseBounds) : baseBounds;
+  const baseBounds = timeCourseBounds(selectedMinutes, effectivePoolMax);
+  const resolvedBounds = billing ? billing.resolveDurationBounds(selectedMinutes, baseBounds) : baseBounds;
+  const bounds = isContinueMode && unviewedRoutableCount > 0 && unviewedRoutableCount < resolvedBounds.max
+    ? {
+        ...resolvedBounds,
+        min: Math.min(resolvedBounds.min, unviewedRoutableCount),
+        max: unviewedRoutableCount,
+        recommended: Math.min(resolvedBounds.recommended, unviewedRoutableCount)
+      }
+    : resolvedBounds;
   const selectedCount = Math.max(bounds.min, Math.min(bounds.max, Math.round(state.draftCount || bounds.recommended)));
   const paceZones = countPaceZones(bounds);
   const zoneEndPct = key => {
@@ -45,10 +72,59 @@ export function courseSelectView(ctx) {
       ? Math.min(100, ((zone.max + 0.5 - bounds.min) / (bounds.max - bounds.min)) * 100)
       : 100;
   };
+  const modeSection = hasCompletedHistory ? `
+    <section class="course-mode-section" aria-label="${esc(tr('course.modeAria'))}">
+      <div class="course-mode-tabs" role="tablist">
+        <button type="button" class="course-mode-tab ${!isContinueMode ? 'active' : ''}" data-course-create-mode="new" role="tab" aria-selected="${!isContinueMode}">
+          <strong>${esc(tr('course.modeNewTitle'))}</strong>
+          <small>${esc(tr('course.modeNewSub'))}</small>
+        </button>
+        <button type="button" class="course-mode-tab ${isContinueMode ? 'active' : ''}" data-course-create-mode="continue" role="tab" aria-selected="${isContinueMode}">
+          <strong>${esc(tr('course.modeContinueTitle'))}</strong>
+          <small>${esc(tr('course.modeContinueSub', {count: unviewedRoutableCount}))}</small>
+        </button>
+      </div>
+    </section>` : '';
+
+  const startPointSection = isContinueMode ? `
+    <section class="step-block course-start-section" aria-label="${esc(tr('course.startAria'))}">
+      <div class="step-head"><span class="step-num">${esc(tr('course.startStepBadge'))}</span><strong>${esc(tr('course.startTitle'))}</strong></div>
+      <div class="course-start-grid">
+        ${hasLastRoomNode ? `<button type="button" class="course-start-card ${startMode === 'last-room' ? 'active' : ''}" data-course-start-mode="last-room" aria-pressed="${startMode === 'last-room'}">
+          <div class="course-start-card-head">
+            <span class="course-start-rec-badge">${esc(tr('course.startRecBadge'))}</span>
+            <strong>${esc(tr('course.startLastRoomTitle'))}</strong>
+          </div>
+          <small>${esc(lastRoomLabel)}</small>
+        </button>` : ''}
+        <button type="button" class="course-start-card ${startMode === 'entrance' ? 'active' : ''}" data-course-start-mode="entrance" aria-pressed="${startMode === 'entrance'}">
+          <div class="course-start-card-head">
+            <span class="course-start-rec-badge">${esc(tr('course.startRecBadge'))}</span>
+            <strong>${esc(tr('course.startEntranceTitle'))}</strong>
+          </div>
+          <small>${esc(tr('course.startEntranceSub'))}</small>
+        </button>
+      </div>
+      <div class="course-start-custom-box">
+        <label class="course-start-custom-label" for="course-start-room-input">${esc(tr('course.startCustomLabel'))}</label>
+        <div class="course-start-custom-row">
+          <input id="course-start-room-input" type="text" inputmode="numeric" value="${esc(state.courseStartRoomQuery || '')}" placeholder="${esc(tr('course.startCustomPlaceholder'))}" data-course-start-room-input>
+          <button type="button" class="secondary compact-btn" data-course-start-room-search>${esc(tr('course.startCustomSearchBtn'))}</button>
+        </div>
+        ${state.courseStartRoomError ? `<p class="course-start-error" role="alert">${esc(state.courseStartRoomError)}</p>` : ''}
+        ${startMode === 'custom' && state.courseStartCustomLabel ? `<p class="course-start-selected-note">${esc(tr('course.startCustomSelected', {room: state.courseStartCustomLabel}))}</p>` : ''}
+        ${Array.isArray(state.courseStartRoomCandidates) && state.courseStartRoomCandidates.length ? `
+          <div class="course-start-candidates">
+            ${state.courseStartRoomCandidates.map(cand => `<button type="button" class="course-start-cand-btn ${startMode === 'custom' && state.courseStartNodeId === cand.nodeId ? 'active' : ''}" data-pick-start-candidate="${esc(cand.nodeId)}" data-pick-start-label="${esc(cand.label)}">${esc(cand.label)}</button>`).join('')}
+          </div>` : ''}
+      </div>
+    </section>` : '';
 
   return `<main class="course-screen">
     ${returnButton}
     <h1>${esc(tr('course.title'))}</h1>
+    ${modeSection}
+    ${startPointSection}
 
     <section class="step-block" aria-label="${esc(tr('course.step1Aria'))}">
       <div class="step-head"><span class="step-num">STEP 1</span><strong>${esc(tr('course.step1Title'))}</strong></div>
@@ -132,9 +208,34 @@ export function courseSelectView(ctx) {
 export function wireCourseSelect(ctx) {
   const {state, maxRoutableCount, planActions, billing} = ctx;
   const canUseDuration = minutes => (billing ? billing.canUseDuration(minutes) : (Boolean(state.isPaidUser) || Number(minutes) === FREE_DEFAULT_MINUTES));
+  const hasCompletedHistory = state.courseEntry === 'main' && Boolean(state.navigation?.routeComplete || state.lastCompletedRoute);
+  const isContinueMode = () => hasCompletedHistory && state.courseCreateMode === 'continue';
+  const unviewedRoutableCount = (ctx.works || []).filter(
+    w => w && w.locationPrecision === 'room' && ctx.navigationIndex?.nodes?.has(`work:${w.id}`) && !state.viewed?.has(w.id)
+  ).length;
+  const selectedStartNodeId = () => {
+    if (!isContinueMode()) return 'entrance:pyramid:fm2';
+    if (state.courseStartMode === 'custom' && state.courseStartNodeId && ctx.navigationIndex?.nodes?.has(state.courseStartNodeId)) {
+      return state.courseStartNodeId;
+    }
+    if (state.courseStartMode === 'last-room' && state.lastCompletedRoute?.lastNodeId && ctx.navigationIndex?.nodes?.has(state.lastCompletedRoute.lastNodeId)) {
+      return state.lastCompletedRoute.lastNodeId;
+    }
+    return 'entrance:pyramid:fm2';
+  };
   const resolveBounds = minutes => {
-    const base = timeCourseBounds(minutes, maxRoutableCount);
-    return billing ? billing.resolveDurationBounds(minutes, base) : base;
+    const effectiveMax = isContinueMode() ? Math.max(1, unviewedRoutableCount) : maxRoutableCount;
+    const base = timeCourseBounds(minutes, effectiveMax);
+    const resolved = billing ? billing.resolveDurationBounds(minutes, base) : base;
+    if (isContinueMode() && unviewedRoutableCount > 0 && unviewedRoutableCount < resolved.max) {
+      return {
+        ...resolved,
+        min: Math.min(resolved.min, unviewedRoutableCount),
+        max: unviewedRoutableCount,
+        recommended: Math.min(resolved.recommended, unviewedRoutableCount)
+      };
+    }
+    return resolved;
   };
   const syncCountUI = rawValue => {
     const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
@@ -186,12 +287,93 @@ export function wireCourseSelect(ctx) {
     syncCountUI(event.target.value);
     event.target.value = String(state.draftCount);
   });
+  document.querySelectorAll('[data-course-create-mode]').forEach(btn => {
+    btn.onclick = () => {
+      const mode = btn.dataset.courseCreateMode === 'continue' ? 'continue' : 'new';
+      state.courseCreateMode = mode;
+      if (mode === 'continue') {
+        const hasLast = Boolean(
+          state.lastCompletedRoute?.lastNodeId
+          && state.lastCompletedRoute.lastNodeId !== 'entrance:pyramid:fm2'
+          && ctx.navigationIndex?.nodes?.has(state.lastCompletedRoute.lastNodeId)
+        );
+        if (!state.courseStartMode || (state.courseStartMode === 'last-room' && !hasLast)) {
+          state.courseStartMode = hasLast ? 'last-room' : 'entrance';
+        }
+        if (state.courseStartMode === 'last-room' && hasLast) {
+          state.courseStartNodeId = state.lastCompletedRoute.lastNodeId;
+        } else if (state.courseStartMode === 'entrance') {
+          state.courseStartNodeId = 'entrance:pyramid:fm2';
+        }
+      }
+      ctx.render();
+    };
+  });
+
+  document.querySelectorAll('[data-course-start-mode]').forEach(btn => {
+    btn.onclick = () => {
+      const mode = btn.dataset.courseStartMode;
+      state.courseStartMode = mode === 'last-room' ? 'last-room' : 'entrance';
+      state.courseStartNodeId = state.courseStartMode === 'last-room'
+        ? (state.lastCompletedRoute?.lastNodeId || 'entrance:pyramid:fm2')
+        : 'entrance:pyramid:fm2';
+      state.courseStartRoomError = '';
+      ctx.render();
+    };
+  });
+
+  const runStartRoomSearch = () => {
+    const input = document.querySelector('[data-course-start-room-input]');
+    const query = input ? input.value : (state.courseStartRoomQuery || '');
+    state.courseStartRoomQuery = query;
+    const candidates = ctx.navigationIndex
+      ? findRoomCandidates(ctx.navigationIndex, ctx.works || [], query, state.lang)
+      : [];
+    state.courseStartRoomCandidates = candidates;
+    if (candidates.length === 1) {
+      state.courseStartMode = 'custom';
+      state.courseStartNodeId = candidates[0].nodeId;
+      state.courseStartCustomLabel = candidates[0].label;
+      state.courseStartRoomError = '';
+    } else if (candidates.length > 1) {
+      state.courseStartRoomError = '';
+    } else {
+      state.courseStartRoomError = t('map.errCheckRoom', null, state.lang);
+    }
+    ctx.render();
+  };
+
+  document.querySelector('[data-course-start-room-search]')?.addEventListener('click', runStartRoomSearch);
+  document.querySelector('[data-course-start-room-input]')?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      runStartRoomSearch();
+    }
+  });
+  document.querySelectorAll('[data-pick-start-candidate]').forEach(btn => {
+    btn.onclick = () => {
+      state.courseStartMode = 'custom';
+      state.courseStartNodeId = btn.dataset.pickStartCandidate;
+      state.courseStartCustomLabel = btn.dataset.pickStartLabel || '';
+      state.courseStartRoomError = '';
+      ctx.render();
+    };
+  });
+
   document.querySelector('[data-start-timed-route]')?.addEventListener('click', () => {
     const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
-    planActions.chooseTimedCourse(minutes, state.draftCount, {goMap: true});
+    planActions.chooseTimedCourse(minutes, state.draftCount, {
+      goMap: true,
+      excludeViewed: isContinueMode(),
+      startNodeId: selectedStartNodeId()
+    });
   });
   document.querySelectorAll('[data-course-id]').forEach(btn => {
-    btn.onclick = () => planActions.choosePresetCourse(btn.dataset.courseId, {goMap: true});
+    btn.onclick = () => planActions.choosePresetCourse(btn.dataset.courseId, {
+      goMap: true,
+      excludeViewed: isContinueMode(),
+      startNodeId: selectedStartNodeId()
+    });
   });
   document.querySelectorAll('.course-route-switch').forEach(toggle => {
     toggle.onclick = () => planActions.setPreferElevator(!state.preferElevator);
@@ -200,7 +382,10 @@ export function wireCourseSelect(ctx) {
     if (btn.closest('.course-route-switch')) return;
     btn.onclick = () => planActions.setPreferElevator(!state.preferElevator);
   });
-  document.querySelector('[data-choose-myplan]')?.addEventListener('click', () => planActions.chooseMyPlan({goMap: false}));
+  document.querySelector('[data-choose-myplan]')?.addEventListener('click', () => planActions.chooseMyPlan({
+    goMap: false,
+    startNodeId: isContinueMode() ? selectedStartNodeId() : null
+  }));
   document.querySelector('[data-choose-shared]')?.addEventListener('click', () => planActions.chooseSharedPlan({goMap: false}));
   document.querySelector('[data-cancel-course]')?.addEventListener('click', () => {
     state.appPhase = 'main';

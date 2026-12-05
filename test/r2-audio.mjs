@@ -37,6 +37,8 @@ assert.equal(encodeR2ObjectKey(jpEncoded), jpEncoded, 'encoded segments must not
 assert.equal(buildR2AudioUrl(jpKey), `${DEFAULT_R2_PUBLIC_BASE_URL}/${jpEncoded}`);
 
 assert.equal(parseR2AudioKey('japanese/mona_lisa_ja.mp3')?.lang, 'ja');
+assert.equal(parseR2AudioKey('Japanese/Mona Lisa.mp3')?.lang, 'ja');
+assert.equal(parseR2AudioKey('Japanese/Mona Lisa.mp3')?.folder, 'Japanese');
 assert.equal(parseR2AudioKey('german/Mona Lisa.mp3')?.lang, 'de');
 assert.equal(parseR2AudioKey('italian/Venere di Milo.mp3')?.lang, 'it');
 assert.equal(parseR2AudioKey('mona_lisa_ja.mp3'), null, 'bucket-root files must never infer a language');
@@ -50,6 +52,7 @@ const sampleKeys = [
   'german/Mona_Lisa_de.mp3',
   'italian/Venere_di_Milo_it.mp3',
   'japanese/サモトラケのニケ.mp3',
+  'japanese/Liberty Leading the People (1).mp3',
   'english/lisa_en.mp3',
   'japanese/存在しない謎のファイル.mp3'
 ];
@@ -61,6 +64,7 @@ assert.equal(result.manifest.mona.fr, 'french/La_Joconde_fr.mp3');
 assert.equal(result.manifest.mona.de, 'german/Mona_Lisa_de.mp3');
 assert.equal(result.manifest.venus.it, 'italian/Venere_di_Milo_it.mp3');
 assert.equal(result.manifest.victory.ja, 'japanese/サモトラケのニケ.mp3');
+assert.equal(result.manifest.liberty.ja, 'japanese/Liberty Leading the People (1).mp3');
 assert.equal(result.ambiguous.length, 1, 'partial matches must be held for confirmation');
 assert.equal(result.ambiguous[0].key, 'english/lisa_en.mp3');
 assert.equal(result.unmatched.length, 1);
@@ -81,7 +85,34 @@ assert.equal(monaJa.source, 'r2');
 assert.equal(monaJa.objectKey, 'japanese/mona_lisa_ja.mp3');
 assert.equal(monaJa.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/japanese/mona_lisa_ja.mp3`);
 
-for (const [workId, lang] of [['mona', 'en'], ['venus', 'ja'], ['mona', 'de'], ['venus', 'it']]) {
+const venusJa = resolveWorkAudioSource({work: byId.venus, lang: 'ja', r2Manifest: manifest, length: 60, appBase});
+assert.equal(venusJa.available, true);
+assert.equal(venusJa.source, 'r2');
+assert.equal(venusJa.objectKey, 'japanese/Venus de Milo.mp3');
+assert.equal(venusJa.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/japanese/Venus%20de%20Milo.mp3`);
+
+const coronationJa = resolveWorkAudioSource({work: byId['catalog-0001'], lang: 'ja', r2Manifest: manifest, length: 60, appBase});
+assert.equal(coronationJa.available, true);
+assert.equal(coronationJa.objectKey, 'japanese/The Coronation of Napoleon.mp3');
+assert.equal(coronationJa.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/japanese/The%20Coronation%20of%20Napoleon.mp3`);
+
+const clubfootJa = resolveWorkAudioSource({work: byId.clubfoot, lang: 'ja', r2Manifest: manifest, length: 60, appBase});
+assert.equal(clubfootJa.available, true);
+assert.equal(clubfootJa.objectKey, 'japanese/The Clubfoot.mp3');
+assert.equal(clubfootJa.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/japanese/The%20Clubfoot.mp3`);
+
+const jaTrackEntries = Object.entries(manifest.tracks || {}).filter(([, langs]) => typeof langs?.ja === 'string' && langs.ja.trim());
+assert.equal(jaTrackEntries.length, works.length, 'every work in works.json must have a Japanese R2 audio track');
+const uniqueJaKeys = new Set(jaTrackEntries.map(([, langs]) => langs.ja));
+assert.equal(uniqueJaKeys.size, works.length, 'every work must map to a unique Japanese R2 object key');
+for (const [workId] of jaTrackEntries) {
+  assert.ok(byId[workId], `manifest workId must exist in works.json: ${workId}`);
+  const resolved = resolveWorkAudioSource({work: byId[workId], lang: 'ja', r2Manifest: manifest, length: 60, appBase});
+  assert.equal(resolved.available, true, `${workId} ja must resolve as available`);
+  assert.match(resolved.url, /^https:\/\/.+\/japanese\/.+/, `${workId} ja URL must point to R2 japanese/`);
+}
+
+for (const [workId, lang] of [['mona', 'en'], ['venus', 'en'], ['mona', 'de'], ['venus', 'it']]) {
   const unavailable = resolveWorkAudioSource({work: byId[workId], lang, r2Manifest: manifest, length: 60, appBase});
   assert.equal(unavailable.available, false, `${lang}/${workId} must stay unavailable without an R2 object`);
   assert.equal(unavailable.status, 'coming_soon');

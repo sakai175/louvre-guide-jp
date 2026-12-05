@@ -74,13 +74,14 @@ export function shortestPath(graphOrIndex, startId, goalId, options = {}) {
   };
 }
 
-export function navigationStateFromRoute(graphOrIndex, workIds) {
+export function navigationStateFromRoute(graphOrIndex, workIds, options = {}) {
   const index = graphOrIndex.nodes instanceof Map ? graphOrIndex : indexNavigationGraph(graphOrIndex);
   const workNodes = workIds.map(id => index.nodes.get(`work:${id}`)).filter(Boolean);
   const first = workNodes[0];
+  const preferredStart = options?.startNodeId ? index.nodes.get(options.startNodeId) : null;
   const entrance = index.nodes.get('entrance:pyramid:fm2');
   if (!first) return {journeyStartNodeId:null, currentNodeId:null, destinationNodeId:null, routeWorkIds:[]};
-  const start = entrance ?? first;
+  const start = preferredStart ?? entrance ?? first;
   return {
     journeyStartNodeId:start.id,
     currentNodeId:start.id,
@@ -96,7 +97,7 @@ export function navigationStateFromRoute(graphOrIndex, workIds) {
 
 export function navigationStateForSelection(graphOrIndex, workIds, selectedWorkId, options = {}) {
   const index = graphOrIndex.nodes instanceof Map ? graphOrIndex : indexNavigationGraph(graphOrIndex);
-  const base = navigationStateFromRoute(index, workIds);
+  const base = navigationStateFromRoute(index, workIds, options);
   const selectedIndex = workIds.indexOf(selectedWorkId);
   if (selectedIndex < 0 || !base.currentNodeId) return base;
 
@@ -203,7 +204,7 @@ function transitionSteps(index, path, lang = getLang()) {
       ? (from.label || to.label || defaultKindLabel)
       : defaultKindLabel;
     const message = t('nav.transitionMsg', {facility: facilityName, count, dir: direction, floor: floorLabel(to.floor, lang)}, lang);
-    transitions.push({kind:edge.kind, facilityName, from, to, message});
+    transitions.push({kind:edge.kind, facilityId: edge.facilityId || null, facilityName, from, to, message});
   }
   return transitions;
 }

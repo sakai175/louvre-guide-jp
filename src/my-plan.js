@@ -54,22 +54,40 @@ export function paceSummaryFor(minutes, count, bounds = timeCourseBounds(minutes
   return {key: 'limit', label: t('pace.limit.label', null, lang), perWorkMinutes: perWork, detail: t('pace.limit.detail', {perWork}, lang)};
 }
 
-export function buildTimedRouteWorks(works, navigationIndex, {minutes = 90, count, preferElevator = false} = {}) {
+export function buildTimedRouteWorks(
+  works,
+  navigationIndex,
+  {minutes = 90, count, preferElevator = false, excludeIds = null, startNodeId = 'entrance:pyramid:fm2'} = {}
+) {
+  const excludeSet = excludeIds instanceof Set
+    ? excludeIds
+    : new Set(Array.isArray(excludeIds) ? excludeIds : []);
   const routablePool = (Array.isArray(works) ? works : [])
-    .filter(w => w && w.locationPrecision === 'room' && navigationIndex?.nodes?.has(`work:${w.id}`))
+    .filter(w => w && w.locationPrecision === 'room' && navigationIndex?.nodes?.has(`work:${w.id}`) && !excludeSet.has(w.id))
     .sort((a, b) => {
       const rankDiff = priorityTierFor(a).rank - priorityTierFor(b).rank;
       if (rankDiff !== 0) return rankDiff;
       return (a.catalogRank ?? 9999) - (b.catalogRank ?? 9999);
     });
-  const bounds = timeCourseBounds(minutes, routablePool.length);
-  const clamped = Math.max(bounds.min, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
+  const bounds = timeCourseBounds(minutes, Math.max(1, routablePool.length));
+  if (!routablePool.length) {
+    return {
+      minutes: bounds.minutes,
+      count: 0,
+      bounds: {...bounds, min: 0, max: 0, recommended: 0},
+      pace: paceSummaryFor(bounds.minutes, bounds.min, bounds),
+      ids: []
+    };
+  }
+  const effectiveMin = Math.min(bounds.min, routablePool.length);
+  const effectiveMax = Math.min(bounds.max, routablePool.length);
+  const clamped = Math.max(effectiveMin, Math.min(effectiveMax, Math.round(Number(count) || Math.min(bounds.recommended, effectiveMax))));
   const pickedIds = routablePool.slice(0, clamped).map(w => w.id);
-  const optimized = optimizeWorkOrder(navigationIndex, pickedIds, {preferElevator});
+  const optimized = optimizeWorkOrder(navigationIndex, pickedIds, {preferElevator, startNodeId});
   return {
     minutes: bounds.minutes,
     count: clamped,
-    bounds,
+    bounds: {...bounds, min: effectiveMin, max: effectiveMax, recommended: Math.min(bounds.recommended, effectiveMax)},
     pace: paceSummaryFor(bounds.minutes, clamped, bounds),
     ids: optimized.ids
   };
@@ -413,12 +431,14 @@ export function formatMinutesLabel(minutes, lang = getLang()) {
   return t('time.minutes', {value}, lang);
 }
 
-export function planStopEstimates(plan, navigationIndex, {preferElevator = false, lang = getLang()} = {}) {
+export function planStopEstimates(plan, navigationIndex, {preferElevator = false, startNodeId = 'entrance:pyramid:fm2', lang = getLang()} = {}) {
   const ids = plan?.ids || [];
   if (!ids.length) return {};
   const perVisit = plan.ids.length ? (plan.visitMinutes / plan.ids.length) : 6;
   const rawMoves = [];
-  let fromNode = navigationIndex?.nodes?.has('entrance:pyramid:fm2') ? 'entrance:pyramid:fm2' : null;
+  let fromNode = navigationIndex?.nodes?.has(startNodeId)
+    ? startNodeId
+    : (navigationIndex?.nodes?.has('entrance:pyramid:fm2') ? 'entrance:pyramid:fm2' : null);
   for (const id of ids) {
     const nodeId = `work:${id}`;
     if (fromNode && navigationIndex?.nodes?.has(nodeId)) {
