@@ -186,6 +186,7 @@ export function mapTabView(ctx, hasMini) {
           optionalWorkIds: optionalRoutable,
           viewedIds: state.viewed,
           facilityFilter: state.facilityFilter,
+          highlightVerticalAccess: Boolean(state.highlightVerticalAccess),
           lang
         })}
       </div>

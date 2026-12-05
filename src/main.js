@@ -602,12 +602,18 @@ function wireShell(root = document) {
         window.scrollTo({top: 0, behavior: 'smooth'});
         return;
       }
+      const shouldPickupFirstStop = nextTab === 'map'
+        && Boolean(state.pendingFirstStopOnMap)
+        && Boolean(state.hasSeenOnboarding)
+        && !state.onboarding?.active;
       state.tab = nextTab;
       state.planAddOpen = false;
       state.planEditOpen = false;
       state.bulkSaveOpen = false;
       state.detailWorkId = null;
-      state.firstStopPopupWorkId = null;
+      state.pendingFirstStopOnMap = false;
+      const firstPlanId = shouldPickupFirstStop ? (ctx.currentPlan?.()?.ids?.[0] ?? null) : null;
+      state.firstStopPopupWorkId = firstPlanId && byId[firstPlanId] ? firstPlanId : null;
       state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
       state.paywallModal = {open: false, reason: 'general', workId: null};

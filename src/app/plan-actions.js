@@ -141,6 +141,9 @@ export function createPlanActions(ctx) {
       if (optResult.ids.length || optionalOpt.ids.length) {
         rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
       }
+      if (ctx.state.tab !== 'map') {
+        markPlanUpdatedForMapPickup({openNowIfMap: false});
+      }
       ctx.persistState();
       const noticeKey = (optResult.changed || optionalOpt.changed)
         ? (ctx.state.preferElevator ? 'notice.evOnOptimized' : 'notice.evOffOptimized')
@@ -156,6 +159,24 @@ export function createPlanActions(ctx) {
       }, apply);
     } else {
       apply();
+    }
+  }
+
+  function markPlanUpdatedForMapPickup({openNowIfMap = false} = {}) {
+    const firstId = ctx.currentPlan?.()?.ids?.[0] ?? null;
+    if (!firstId || !ctx.byId?.[firstId]) {
+      ctx.state.pendingFirstStopOnMap = false;
+      return;
+    }
+    if (!ctx.state.hasSeenOnboarding || ctx.state.onboarding?.active) {
+      ctx.state.pendingFirstStopOnMap = false;
+      return;
+    }
+    if (openNowIfMap && ctx.state.tab === 'map') {
+      ctx.state.pendingFirstStopOnMap = false;
+      ctx.state.firstStopPopupWorkId = firstId;
+    } else {
+      ctx.state.pendingFirstStopOnMap = true;
     }
   }
 
@@ -194,6 +215,7 @@ export function createPlanActions(ctx) {
       ctx.state.floor = floorForCurrentLocation(-2);
       ctx.state.appPhase = 'main';
       if (goMap) ctx.state.tab = 'map';
+      markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
       window.scrollTo({top: 0});
@@ -238,6 +260,7 @@ export function createPlanActions(ctx) {
       ctx.state.floor = floorForCurrentLocation(-2);
       ctx.state.appPhase = 'main';
       if (goMap) ctx.state.tab = 'map';
+      markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
       window.scrollTo({top: 0});
@@ -273,6 +296,7 @@ export function createPlanActions(ctx) {
       }
       ctx.state.appPhase = 'main';
       ctx.state.tab = goMap && ids.length ? 'map' : 'plan';
+      markPlanUpdatedForMapPickup({openNowIfMap: true});
       ctx.persistState();
       ctx.render();
       window.scrollTo({top: 0});
@@ -314,6 +338,7 @@ export function createPlanActions(ctx) {
       const nextRoutable = ctx.routableIds();
       rebuildNavigationFromCurrent(nextRoutable, anchor);
       ctx.state.floor = floorForCurrentLocation(-2);
+      markPlanUpdatedForMapPickup({openNowIfMap: false});
       ctx.persistState();
       const message = result.changed
         ? (result.savedPercent > 0
@@ -354,6 +379,7 @@ export function createPlanActions(ctx) {
       ctx.state.planAddMode = null;
       ctx.state.planAddQuery = '';
       ctx.state.planAddSelected = [];
+      markPlanUpdatedForMapPickup({openNowIfMap: false});
       ctx.persistState();
       ctx.setNotice(
         freshList.length === 1
@@ -404,6 +430,7 @@ export function createPlanActions(ctx) {
       rebuildNavigationFromCurrent(ctx.routableIds(), anchor);
     }
     ctx.state.undo = null;
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     const title = localizeWork(ctx.byId[workId], ctx.state.lang)?.title ?? tr('notice.workFallback');
     ctx.setNotice(tr('notice.planWorkRemoved', {title}), false, 3200);
@@ -435,6 +462,7 @@ export function createPlanActions(ctx) {
       ctx.state.planAddMode = null;
       ctx.state.planAddQuery = '';
       ctx.state.planAddSelected = [];
+      markPlanUpdatedForMapPickup({openNowIfMap: false});
       ctx.persistState();
       ctx.setNotice(
         freshList.length === 1
@@ -474,6 +502,7 @@ export function createPlanActions(ctx) {
     if (ctx.navigationIndex.nodes.has(`work:${workId}`)) {
       rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
     }
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     ctx.render();
     return true;
@@ -495,6 +524,7 @@ export function createPlanActions(ctx) {
 
   function selectRouteWork(workId, {focusFloor = false} = {}) {
     ctx.state.selected = workId;
+    ctx.state.pendingFirstStopOnMap = false;
     const ids = ctx.routableIds();
     if (ids.includes(workId)) {
       ctx.state.navigation = navigationStateForSelection(ctx.navigationIndex, ids, workId, ctx.navOptions());
@@ -520,6 +550,7 @@ export function createPlanActions(ctx) {
     }
     const opt = autoOptimizeMyPlan();
     syncMyPlanNavigation();
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     const title = localizeWork(ctx.byId[workId], ctx.state.lang)?.title ?? tr('notice.workFallback');
     const addedIsRoutable = ctx.navigationIndex.nodes.has(`work:${workId}`);
@@ -542,6 +573,7 @@ export function createPlanActions(ctx) {
     if (!requireCustomizeEntitlement(() => handleMoveMyPlan(workId, delta))) return;
     ctx.state.myPlanIds = moveMyPlanItem(ctx.state.myPlanIds, workId, delta);
     syncMyPlanNavigation({preserveCurrentDest: true});
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     ctx.render();
   }
@@ -551,6 +583,7 @@ export function createPlanActions(ctx) {
     ctx.state.myPlanIds = removeMyPlanItem(ctx.state.myPlanIds, workId);
     autoOptimizeMyPlan();
     syncMyPlanNavigation();
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     ctx.render();
   }
@@ -788,6 +821,7 @@ export function createPlanActions(ctx) {
     ctx.state.floor = floorForCurrentLocation(-2);
     ctx.state.appPhase = 'main';
     ctx.state.tab = ids.length ? 'map' : 'plan';
+    markPlanUpdatedForMapPickup({openNowIfMap: true});
     ctx.persistState();
     const label = ctx.state.sharedPlan.title || tr('share.defaultPlanTitle');
     ctx.setNotice(tr('share.openedNotice', {title: label}), false, 3600);
@@ -807,6 +841,7 @@ export function createPlanActions(ctx) {
     ctx.state.floor = floorForCurrentLocation(-2);
     ctx.state.appPhase = 'main';
     if (goMap && ids.length) ctx.state.tab = 'map';
+    markPlanUpdatedForMapPickup({openNowIfMap: true});
     ctx.persistState();
     ctx.render();
     window.scrollTo({top: 0});
@@ -848,6 +883,7 @@ export function createPlanActions(ctx) {
     ctx.state.incomingSharedPlan = null;
     savePendingSharedPlan(null);
     syncMyPlanNavigation();
+    markPlanUpdatedForMapPickup({openNowIfMap: false});
     ctx.persistState();
     ctx.setNotice(
       addedCount > 0

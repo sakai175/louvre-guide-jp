@@ -1,25 +1,21 @@
 import {en} from './locales/en.js';
-import {es} from './locales/es.js';
 import {fr} from './locales/fr.js';
-import {de} from './locales/de.js';
-import {it} from './locales/it.js';
 import {ja} from './locales/ja.js';
 
 export const DEFAULT_LANG = 'ja';
 export const BROWSER_FALLBACK_LANG = 'en';
-export const AUDIO_LANGS = Object.freeze(['en', 'es', 'fr', 'ja']);
-export const WORK_LOCALE_LANGS = Object.freeze(['en', 'es', 'fr']);
+export const AUDIO_LANGS = Object.freeze(['en', 'fr', 'ja']);
+export const WORK_LOCALE_LANGS = Object.freeze(['en', 'fr']);
 
+// 将来的に他言語（es/de/it 等）を再有効化できるようロケールファイルは保持し、
+// 現在は日本語・英語・フランス語の3言語のみを公開対象とする。
 export const SUPPORTED_LANGS = Object.freeze([
   {code: 'ja', label: '日本語', shortLabel: '日本語'},
   {code: 'en', label: 'English', shortLabel: 'EN'},
-  {code: 'es', label: 'Español', shortLabel: 'ES'},
-  {code: 'fr', label: 'Français', shortLabel: 'FR'},
-  {code: 'de', label: 'Deutsch', shortLabel: 'DE'},
-  {code: 'it', label: 'Italiano', shortLabel: 'IT'}
+  {code: 'fr', label: 'Français', shortLabel: 'FR'}
 ]);
 
-const DICTIONARIES = Object.freeze({en, es, fr, de, it, ja});
+const DICTIONARIES = Object.freeze({en, fr, ja});
 
 // Optional work-level translation overlay maps registered per language (lazy-loaded JSON packs).
 const workLocaleOverrides = new Map();

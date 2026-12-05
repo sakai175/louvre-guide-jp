@@ -38,6 +38,23 @@ assert.ok(catalogWorks(works, {query:'モナリザ'}).some(work => work.id === '
 assert.ok(catalogWorks(works, {query:'もなりざ'}).some(work => work.id === 'mona'), 'search should match hiragana against katakana');
 assert.ok(catalogWorks(works, {query:'ダビンチ'}).some(work => work.id === 'mona'), 'search should normalize ヴ and ビ variants');
 assert.ok(catalogWorks(works, {query:'ふぇるめーる'}).some(work => work.id === 'lacemaker'), 'search should match author in hiragana');
+assert.ok(catalogWorks(works, {query:'みんしゅうをみちびく'}).some(work => work.id === 'liberty'), 'hiragana query must match Kanji title 民衆を導く自由の女神');
+assert.ok(catalogWorks(works, {query:'たいかんしき'}).some(work => work.id === 'catalog-0001'), 'hiragana query must match Kanji title ナポレオン一世の戴冠式');
+assert.ok(catalogWorks(works, {query:'なぽれおん1せい'}).some(work => work.id === 'catalog-0001'), 'arabic numeral + hiragana query must match ナポレオン一世の戴冠式');
+assert.ok(catalogWorks(works, {query:'いかだ'}).some(work => work.id === 'catalog-0002'), 'hiragana query must match メデューズ号の筏');
+assert.ok(catalogWorks(works, {query:'かんぬき'}).some(work => work.id === 'catalog-0077'), 'hiragana query must match single-Kanji title 閂');
+assert.ok(catalogWorks(works, {query:'てんもんがくしゃ'}).some(work => work.id === 'catalog-0021'), 'hiragana query must match 天文学者');
+assert.ok(catalogWorks(works, {query:'がんくつのせいぼ'}).some(work => work.id === 'catalog-0013'), 'hiragana query must match 岩窟の聖母');
+assert.ok(catalogWorks(works, {query:'れーすをあむおんな'}).some(work => work.id === 'lacemaker'), 'hiragana query must match レースを編む女');
+assert.ok(catalogWorks(works, {query:'こだいえじぷと'}).some(work => work.id === 'scribe'), 'hiragana query must match Kanji author 古代エジプト');
+assert.ok(catalogWorks(works, {query:'たんす'}).some(work => work.id === 'catalog-0185'), 'hiragana query must match 日本漆の箪笥');
+for (const work of works) {
+  if (/[\u4E00-\u9FFF]/.test(work.title)) {
+    assert.ok(typeof work.titleReading === 'string' && work.titleReading.length > 0 && !/[\u4E00-\u9FFF]/.test(work.titleReading), `${work.id} must have Kanji-free titleReading`);
+    const firstToken = work.titleReading.split(/\s+/)[0];
+    assert.ok(catalogWorks(works, {query: firstToken}).some(item => item.id === work.id), `${work.id} must match its hiragana titleReading (${firstToken})`);
+  }
+}
 assert.ok(catalogWorks(works, {query:'711'}).some(work => work.id === 'mona'));
 assert.ok(catalogWorks(works, {query:'711'}).some(work => work.id === 'catalog-0003'), 'カナの婚礼 should match room 711');
 assert.ok(catalogWorks(works, {query:'1830'}).some(work => work.id === 'liberty'), 'year search should match works');

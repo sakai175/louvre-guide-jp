@@ -32,13 +32,13 @@ const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.me
 const graph = JSON.parse(await readFile(new URL('../src/navigation-graph.json', import.meta.url), 'utf8'));
 const index = indexNavigationGraph(graph);
 
-const EXPECTED_LANGS = ['ja', 'en', 'es', 'fr', 'de', 'it'];
-const EXPECTED_AUDIO_LANGS = ['en', 'es', 'fr', 'ja'];
+const EXPECTED_LANGS = ['ja', 'en', 'fr'];
+const EXPECTED_AUDIO_LANGS = ['en', 'fr', 'ja'];
 
-// 1. Dictionary parity across all 6 supported languages (keys + placeholders)
+// 1. Dictionary parity across all 3 active languages (keys + placeholders)
 const dicts = getDictionaries();
 const baseKeys = Object.keys(dicts[DEFAULT_LANG]).sort();
-assert.deepEqual(SUPPORTED_LANGS.map(l => l.code), EXPECTED_LANGS, 'all 6 languages must be registered in order');
+assert.deepEqual(SUPPORTED_LANGS.map(l => l.code), EXPECTED_LANGS, 'all 3 active languages must be registered in order');
 
 const placeholdersOf = str => [...new Set(String(str).match(/\{[a-zA-Z0-9_]+\}/g) || [])].sort();
 
@@ -84,21 +84,21 @@ for (const work of works) {
 
 // 2. Language normalization, interpolation, and state switching
 assert.equal(normalizeLang('en-US'), 'en');
-assert.equal(normalizeLang('es-ES'), 'es');
 assert.equal(normalizeLang('fr-FR'), 'fr');
-assert.equal(normalizeLang('de-DE'), 'de');
-assert.equal(normalizeLang('it-IT'), 'it');
 assert.equal(normalizeLang('ja-JP'), 'ja');
+assert.equal(normalizeLang('es-ES'), 'ja', 'inactive language es should normalize to default');
+assert.equal(normalizeLang('de-DE'), 'ja', 'inactive language de should normalize to default');
+assert.equal(normalizeLang('it-IT'), 'ja', 'inactive language it should normalize to default');
 assert.equal(normalizeLang('zh-CN'), 'ja', 'removed language zh should normalize to default');
 assert.equal(normalizeLang('ko-KR'), 'ja', 'removed language ko should normalize to default');
 assert.equal(BROWSER_FALLBACK_LANG, 'en');
 assert.equal(detectBrowserLang(['ja-JP', 'en-US']), 'ja');
 assert.equal(detectBrowserLang(['fr-FR']), 'fr');
-assert.equal(detectBrowserLang(['de-DE']), 'de');
-assert.equal(detectBrowserLang(['it-IT']), 'it');
-assert.equal(detectBrowserLang(['es-MX']), 'es');
+assert.equal(detectBrowserLang(['de-DE']), 'en', 'inactive browser locale de should fall back to English');
+assert.equal(detectBrowserLang(['it-IT']), 'en', 'inactive browser locale it should fall back to English');
+assert.equal(detectBrowserLang(['es-MX']), 'en', 'inactive browser locale es should fall back to English');
 assert.equal(detectBrowserLang(['pt-BR', 'nl-NL']), 'en', 'unsupported browser locales should fall back to English');
-assert.equal(detectBrowserLang(['pt-BR', 'de-AT']), 'de', 'first supported browser locale should win');
+assert.equal(detectBrowserLang(['pt-BR', 'fr-CA']), 'fr', 'first supported browser locale should win');
 assert.equal(detectBrowserLang([]), DEFAULT_LANG);
 assert.equal(getLang(), 'ja');
 assert.equal(t('tabs.map', null, 'en'), 'Map');
@@ -146,7 +146,7 @@ const enNav = buildNavigationView(index, navigationStateFromRoute(index, ['victo
 assert.equal(enNav.available, true);
 assert.match(enNav.transitions[0].message, /Take .* floor\(s\) up to Level/);
 
-// 5. All 6 languages SVG floor map contract (all 5 floors, HUD bounds, wing labels)
+// 5. All 3 active languages SVG floor map contract (all 5 floors, HUD bounds, wing labels)
 for (const lang of EXPECTED_LANGS) {
   const nav = buildNavigationView(index, navigationStateFromRoute(index, ['victory', 'mona']), {lang});
   for (const floor of [2, 1, 0, -1, -2]) {
@@ -167,10 +167,9 @@ for (const lang of EXPECTED_LANGS) {
   }
 }
 
-// 6. All 3 translated artwork locale packs (en, es, fr — 200 works each) + safe English fallback for de/it
+// 6. Active translated artwork locale packs (en, fr — 200 works each)
 const packSamples = {
   en: {monaTitle: /Mona Lisa/i, query: 'Mona Lisa', noJapanRe: /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/},
-  es: {monaTitle: /Gioconda|Mona Lisa/i, query: 'Gioconda', noJapanRe: /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/},
   fr: {monaTitle: /Joconde/i, query: 'Joconde', noJapanRe: /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/}
 };
 
@@ -180,44 +179,44 @@ for (const [lang, check] of Object.entries(packSamples)) {
   for (const work of works) {
     const entry = pack[work.id];
     assert.ok(entry, `works.${lang}.json is missing entry for ${work.id}`);
-    for (const field of ['title', 'author', 'year', 'background', 'look']) {
+    for (const field of ['title', 'author', 'year', 'background']) {
       assert.ok(typeof entry[field] === 'string' && entry[field].trim().length > 0, `works.${lang}.json[${work.id}].${field} must be non-empty`);
       assert.doesNotMatch(entry[field], check.noJapanRe, `works.${lang}.json[${work.id}].${field} must not retain Japanese text`);
     }
+    assert.equal(typeof entry.look, 'string', `works.${lang}.json[${work.id}].look must be a string`);
+    if (entry.look.trim().length > 0) {
+      assert.doesNotMatch(entry.look, check.noJapanRe, `works.${lang}.json[${work.id}].look must not retain Japanese text`);
+    }
+    assert.doesNotMatch(entry.background, /翻訳・発音メモ|ナレーション原稿|\*\*/, `works.${lang}.json[${work.id}].background must exclude translation notes and headings`);
   }
   registerWorkLocale(lang, pack);
   const monaLoc = localizeWork(mona, lang);
   assert.match(monaLoc.title, check.monaTitle, `${lang} Mona Lisa title mismatch: ${monaLoc.title}`);
+  assert.notEqual(monaLoc.background, mona.background, `${lang} Mona Lisa commentary must differ from Japanese`);
+  assert.equal(monaLoc.look, '', `${lang} Mona Lisa look field must be empty when unified commentary is loaded`);
   assert.ok(catalogWorks(works, {query: check.query, lang}).some(w => w.id === 'mona'), `${lang} title search must match Mona Lisa`);
   assert.ok(catalogWorks(works, {query: 'モナリザ', lang}).some(w => w.id === 'mona'), `Japanese query should still match in ${lang} mode`);
 }
+const enMona = localizeWork(mona, 'en');
+const frMona = localizeWork(mona, 'fr');
+assert.match(enMona.background, /^Painted in oil by Leonardo da Vinci/, 'en Mona Lisa commentary must come from English narration script');
+assert.match(frMona.background, /^Peinte à l'huile par Léonard de Vinci/, 'fr Mona Lisa commentary must come from French narration script');
+assert.notEqual(enMona.background, frMona.background, 'en and fr Mona Lisa commentaries must be distinct');
 
-// Verify de/it safely fall back to English artwork metadata when dedicated packs are not yet created
-assert.match(localizeWork(mona, 'de').title, /Mona Lisa/i, 'German work localization should safely fall back to English metadata');
-assert.match(localizeWork(mona, 'it').title, /Mona Lisa/i, 'Italian work localization should safely fall back to English metadata');
-
-// Verify multilingual audio path resolution across implemented audio languages + safe fallback for de/it
+// Verify multilingual audio path resolution across active audio languages (ja, en, fr)
 assert.deepEqual([...AUDIO_LANGS], EXPECTED_AUDIO_LANGS);
 assert.equal(audioRelativePath('mona', 60, 'ja'), 'audio/mona-60.mp3');
 assert.equal(audioRelativePath('mona', 60, 'en'), 'audio/en/mona-60.mp3');
 assert.equal(audioRelativePath('mona', 60, 'fr'), 'audio/fr/mona-60.mp3');
-assert.equal(audioRelativePath('mona', 60, 'es'), 'audio/es/mona-60.mp3');
-assert.equal(audioRelativePath('mona', 60, 'de'), 'audio/en/mona-60.mp3', 'German audio must safely fall back to English MP3 until native audio is ready');
-assert.equal(audioRelativePath('mona', 60, 'it'), 'audio/en/mona-60.mp3', 'Italian audio must safely fall back to English MP3 until native audio is ready');
 assert.equal(resolveAudioLang('fr-FR'), 'fr');
-assert.equal(resolveAudioLang('de-DE'), 'en');
-assert.equal(resolveAudioLang('it-IT'), 'en');
 assert.equal(hasNativeAudio('en'), true);
-assert.equal(hasNativeAudio('es'), true);
 assert.equal(hasNativeAudio('fr'), true);
 assert.equal(hasNativeAudio('ja'), true);
-assert.equal(hasNativeAudio('de'), false);
-assert.equal(hasNativeAudio('it'), false);
 
 // Verify setLang restores cleanly
-setLang('de');
-assert.equal(getLang(), 'de');
+setLang('fr');
+assert.equal(getLang(), 'fr');
 setLang('ja');
 assert.equal(getLang(), 'ja');
 
-console.log('i18n (6 languages: en/es/fr/de/it/ja; audio: en/es/fr/ja + de/it fallback) contract: passed');
+console.log('i18n (3 active languages: ja/en/fr) contract: passed');

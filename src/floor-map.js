@@ -619,13 +619,16 @@ function facilityBadgeGraphic(type) {
   }
 }
 
-function facilityIconMarkup(item, facilityFilter, lang = getLang()) {
+function facilityIconMarkup(item, facilityFilter, lang = getLang(), {tourVerticalPickup = false} = {}) {
   const isPicked = (facilityFilter === 'wc' && item.type === 'wc') || (facilityFilter === 'cafe' && item.type === 'cafe');
   const isAlwaysVisible = ALWAYS_VISIBLE_FACILITY_TYPES.has(item.type);
-  const isDimmed = facilityFilter && facilityFilter !== 'none' && !isPicked && !isAlwaysVisible;
-  const scale = isPicked ? 1.42 : 1;
+  const isDimmed = !tourVerticalPickup && facilityFilter && facilityFilter !== 'none' && !isPicked && !isAlwaysVisible;
+  const scale = tourVerticalPickup ? 1.62 : (isPicked ? 1.42 : 1);
   const common = `transform="translate(${item.x} ${item.y}) scale(${scale})"`;
   const pickRing = isPicked ? `<circle class="facility-pick-bg pick-${escapeHtml(item.type)}" r="8.6"/>` : '';
+  const tourPulseMarkup = tourVerticalPickup
+    ? `<circle class="tour-vertical-pulse-ring is-outer pick-${escapeHtml(item.type)}" r="9.2"/><circle class="tour-vertical-pulse-ring is-inner pick-${escapeHtml(item.type)}" r="9.2"/>`
+    : '';
   const labels = {
     wc: t('svg.fac.wc', null, lang),
     elevator: t('svg.fac.elevator', null, lang),
@@ -643,7 +646,41 @@ function facilityIconMarkup(item, facilityFilter, lang = getLang()) {
   };
   const ariaLabel = labels[item.type] || item.label || item.type;
   const linkAttr = item.linkId ? ` data-vertical-link="${escapeHtml(item.linkId)}"` : '';
-  return `<g class="facility facility-badge facility-${escapeHtml(item.type)} ${isPicked ? 'is-picked' : ''} ${isDimmed ? 'is-dimmed' : ''}" ${common} data-facility-type="${escapeHtml(item.type)}"${linkAttr} aria-label="${escapeHtml(ariaLabel)}">${pickRing}${facilityBadgeGraphic(item.type)}</g>`;
+  const pickupAttr = tourVerticalPickup ? ' data-tour-vertical-pickup="true"' : '';
+  const badgeBody = tourVerticalPickup
+    ? `<g class="tour-vertical-badge-motion">${facilityBadgeGraphic(item.type)}</g>`
+    : facilityBadgeGraphic(item.type);
+  return `<g class="facility facility-badge facility-${escapeHtml(item.type)} ${isPicked ? 'is-picked' : ''} ${tourVerticalPickup ? 'is-tour-vertical-pickup' : ''} ${isDimmed ? 'is-dimmed' : ''}" ${common} data-facility-type="${escapeHtml(item.type)}"${linkAttr}${pickupAttr} aria-label="${escapeHtml(ariaLabel)}">${tourPulseMarkup}${pickRing}${badgeBody}</g>`;
+}
+
+function pickVerticalAccessFacilities(facilities, floor, navigation) {
+  const picked = new Set();
+  const routePts = [];
+  for (const seg of navigation?.remainingSegments || []) {
+    if (seg?.floor === floor && Array.isArray(seg.points)) {
+      for (const pt of seg.points) routePts.push(pt);
+    }
+  }
+  for (const tr of navigation?.transitions || []) {
+    if (tr?.from?.floor === floor) routePts.push([tr.from.x, tr.from.y]);
+    if (tr?.to?.floor === floor) routePts.push([tr.to.x, tr.to.y]);
+  }
+  const elevators = [];
+  for (const item of facilities || []) {
+    if (item.type === 'escalator') {
+      picked.add(item);
+    } else if (item.type === 'elevator') {
+      const dist = routePts.length
+        ? Math.min(...routePts.map(([px, py]) => Math.hypot(px - item.x, py - item.y)))
+        : Infinity;
+      elevators.push({item, dist});
+    }
+  }
+  elevators.sort((a, b) => a.dist - b.dist);
+  const nearElevators = elevators.filter(e => e.dist <= 115);
+  const chosenElevators = nearElevators.length ? nearElevators : elevators.slice(0, 2);
+  chosenElevators.forEach(e => picked.add(e.item));
+  return picked;
 }
 
 const round1 = value => Math.round(value * 10) / 10;
@@ -858,7 +895,7 @@ function resolveCalloutPillPos(candidates, width, height, obstacles) {
   return best;
 }
 
-function routeLayerMarkup(floor, navigation, roomLabelBoxes = [], lang = getLang()) {
+function routeLayerMarkup(floor, navigation, roomLabelBoxes = [], lang = getLang(), {highlightVerticalAccess = false} = {}) {
   if (!navigation) return {passedMarkup: '', activeMarkup: '', calloutsMarkup: '', avoidBoxes: []};
   const passedSegments = orthogonalizeSegments(navigation.passedSegments, floor);
   const activeSegments = orthogonalizeSegments(navigation.remainingSegments, floor);
@@ -924,7 +961,10 @@ function routeLayerMarkup(floor, navigation, roomLabelBoxes = [], lang = getLang
       const boxAttr = `${Math.round(placed.box.x0 * 10) / 10},${Math.round(placed.box.y0 * 10) / 10},${Math.round(placed.box.x1 * 10) / 10},${Math.round(placed.box.y1 * 10) / 10}`;
       pillMarkup = `<line class="callout-stem" x1="0" y1="0" x2="${dx}" y2="${dy}"/><g class="transition-pill" data-callout-kind="transition" data-callout-box="${boxAttr}" transform="translate(${dx} ${dy})"><rect x="${-pillW / 2}" y="${-pillH / 2}" width="${pillW}" height="${pillH}" rx="${pillH / 2}"/><text class="transition-label" x="0" y="3.5" text-anchor="middle">${escapeHtml(labelText)}</text></g>`;
     }
-    return [`<g class="floor-transition ${leaving ? 'is-leaving' : 'is-arriving'}" transform="translate(${node.x} ${node.y})" aria-label="${escapeHtml(fullLabel)}"><g class="callout-body">${pillMarkup}<circle r="10.5"/><text class="transition-arrow" x="0" y="4" text-anchor="middle">${direction}</text></g></g>`];
+    const pulseRings = highlightVerticalAccess
+      ? `<circle class="tour-transition-pulse-ring is-outer" r="12.5"/><circle class="tour-transition-pulse-ring is-inner" r="12.5"/>`
+      : '';
+    return [`<g class="floor-transition ${leaving ? 'is-leaving' : 'is-arriving'}${highlightVerticalAccess ? ' is-tour-highlight' : ''}" transform="translate(${node.x} ${node.y})" aria-label="${escapeHtml(fullLabel)}"><g class="callout-body">${pulseRings}${pillMarkup}<circle r="10.5"/><text class="transition-arrow" x="0" y="4" text-anchor="middle">${direction}</text></g></g>`];
   }).join('');
 
   const currentLabel = navigation.locationMethod === 'selection'
@@ -1141,6 +1181,7 @@ export function floorMapMarkup({
   optionalWorkIds = null,
   viewedIds = null,
   facilityFilter = 'none',
+  highlightVerticalAccess = false,
   lang = getLang()
 }) {
   const plan = floorGeoData.floors[String(floor)];
@@ -1243,12 +1284,17 @@ export function floorMapMarkup({
   const corridors = plan.corridors.map(item => `<polygon class="geo-corridor" points="${item.points}"/>`).join('');
   const walls = plan.walls.map(points => `<polyline class="geo-wall" points="${points}"/>`).join('');
   const doors = plan.doors.map(([x, y]) => `<circle class="geo-door" cx="${x}" cy="${y}" r="1.8"/>`).join('');
+  const verticalPickupSet = highlightVerticalAccess
+    ? pickVerticalAccessFacilities(plan.facilities, floor, navigation)
+    : null;
   const sortedFacilities = [...plan.facilities].sort((a, b) => {
-    const aPick = (facilityFilter === 'wc' && a.type === 'wc') || (facilityFilter === 'cafe' && a.type === 'cafe') ? 1 : 0;
-    const bPick = (facilityFilter === 'wc' && b.type === 'wc') || (facilityFilter === 'cafe' && b.type === 'cafe') ? 1 : 0;
+    const aPick = (verticalPickupSet?.has(a) ? 2 : 0) + ((facilityFilter === 'wc' && a.type === 'wc') || (facilityFilter === 'cafe' && a.type === 'cafe') ? 1 : 0);
+    const bPick = (verticalPickupSet?.has(b) ? 2 : 0) + ((facilityFilter === 'wc' && b.type === 'wc') || (facilityFilter === 'cafe' && b.type === 'cafe') ? 1 : 0);
     return aPick - bPick;
   });
-  const facilities = sortedFacilities.map(item => facilityIconMarkup(item, facilityFilter, lang)).join('');
+  const facilities = sortedFacilities.map(item => facilityIconMarkup(item, facilityFilter, lang, {
+    tourVerticalPickup: Boolean(verticalPickupSet?.has(item))
+  })).join('');
 
   // Place ONLY the wing names that actually exist on this floor, strictly outside the palace geometry
   const outerWings = plan.isCustomFloorPlan && plan.customPlan?.wingHeaders
@@ -1304,7 +1350,7 @@ export function floorMapMarkup({
   for (const room of plan.rooms || []) {
     if (room?.number) roomsByNumber.set(String(room.number), room);
   }
-  const routeLayer = routeLayerMarkup(floor, navigation, roomLabelBoxes, lang);
+  const routeLayer = routeLayerMarkup(floor, navigation, roomLabelBoxes, lang, {highlightVerticalAccess});
   const artworks = artworkMarkup(plan.roomAnchors || {}, worksByRoom, selectedId, routeWorkIds, viewedSet, roomLabelBoxes, lang, routeLayer.avoidBoxes, optionalWorkIds, roomsByNumber);
 
   const alerts = roomNotices.filter(notice => notice.floor === floor).map(notice => {
@@ -1348,7 +1394,7 @@ export function floorMapMarkup({
   clampView(sharedView);
   const viewBoxAttr = `${sharedView.x} ${sharedView.y} ${sharedView.width} ${sharedView.height}`;
   const calloutScale = calloutScaleForView(sharedView);
-  return `<svg id="floor-map" class="${isFacilityPickMode ? 'facility-pick-mode' : ''} ${plan.isCustomFloorPlan ? 'is-custom-floor-plan' : ''}" viewBox="${viewBoxAttr}" style="--callout-scale:${calloutScale}" data-map-floor="${escapeHtml(String(floor))}" role="img" aria-labelledby="map-title map-description"><title id="map-title">${escapeHtml(t('svg.title', {floor: floorLabel}, lang))}</title><desc id="map-description">${escapeHtml(t('svg.desc', null, lang))}</desc><defs>${svgDefs}</defs><rect class="map-background" width="960" height="600"/><g class="map-layer layer-wings" data-layer="wings">${footprint}</g><g class="map-layer layer-rooms" data-layer="rooms">${rooms}</g><g class="map-layer layer-corridors" data-layer="corridors">${corridors}</g><g class="map-layer layer-connections" data-layer="connections">${walls}</g><g class="map-layer layer-doors" data-layer="doors">${doors}</g><g class="map-layer layer-alerts" data-layer="alerts">${alerts}</g><g class="map-layer layer-route" data-layer="route" aria-label="${escapeHtml(t('svg.routeLayerAria', null, lang))}">${routeLayer.passedMarkup}</g><g class="map-layer layer-facilities" data-layer="facilities">${facilities}</g><g class="map-layer layer-artworks ${isFacilityPickMode ? 'is-subdued' : ''}" data-layer="artworks">${artworks}</g><g class="map-layer layer-labels" data-layer="labels">${wingLabels}${roomLabels}</g><g class="map-layer layer-route-active" data-layer="route-active">${routeLayer.activeMarkup}</g><g class="map-layer layer-route-callouts" data-layer="route-callouts">${routeLayer.calloutsMarkup}</g>${hud.markup}</svg>`;
+  return `<svg id="floor-map" class="${isFacilityPickMode ? 'facility-pick-mode' : ''}${highlightVerticalAccess ? ' is-tour-vertical-highlight' : ''} ${plan.isCustomFloorPlan ? 'is-custom-floor-plan' : ''}" viewBox="${viewBoxAttr}" style="--callout-scale:${calloutScale}" data-map-floor="${escapeHtml(String(floor))}" role="img" aria-labelledby="map-title map-description"><title id="map-title">${escapeHtml(t('svg.title', {floor: floorLabel}, lang))}</title><desc id="map-description">${escapeHtml(t('svg.desc', null, lang))}</desc><defs>${svgDefs}</defs><rect class="map-background" width="960" height="600"/><g class="map-layer layer-wings" data-layer="wings">${footprint}</g><g class="map-layer layer-rooms" data-layer="rooms">${rooms}</g><g class="map-layer layer-corridors" data-layer="corridors">${corridors}</g><g class="map-layer layer-connections" data-layer="connections">${walls}</g><g class="map-layer layer-doors" data-layer="doors">${doors}</g><g class="map-layer layer-alerts" data-layer="alerts">${alerts}</g><g class="map-layer layer-route" data-layer="route" aria-label="${escapeHtml(t('svg.routeLayerAria', null, lang))}">${routeLayer.passedMarkup}</g><g class="map-layer layer-facilities" data-layer="facilities">${facilities}</g><g class="map-layer layer-artworks ${isFacilityPickMode ? 'is-subdued' : ''}" data-layer="artworks">${artworks}</g><g class="map-layer layer-labels" data-layer="labels">${wingLabels}${roomLabels}</g><g class="map-layer layer-route-active" data-layer="route-active">${routeLayer.activeMarkup}</g><g class="map-layer layer-route-callouts" data-layer="route-callouts">${routeLayer.calloutsMarkup}</g>${hud.markup}</svg>`;
 }
 
 function clampView(view) {

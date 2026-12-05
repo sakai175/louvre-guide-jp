@@ -62,7 +62,7 @@ export function catalogWorks(works, {query = '', sort = 'title-asc', filter = 'a
     const wingEn = getWingName(work.wing, 'en');
     const text = normalizeSearchText(
       [
-        work.title, work.author, work.year,
+        work.title, work.titleReading, work.reading, work.author, work.authorReading, work.year,
         localized.title, localized.author, localized.year,
         work.room, work.wing, wingJa, wingEn,
         work.catalogPriority, tier.label, tierEn.label

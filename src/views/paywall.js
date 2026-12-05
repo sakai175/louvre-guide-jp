@@ -30,28 +30,6 @@ export function planLabelFor(planId, tr) {
   return tr('paywall.plan3DayTitle');
 }
 
-function planCopyFor(plan, tr) {
-  if (plan.id === 'day1') {
-    return {
-      title: tr('paywall.plan1DayTitle'),
-      duration: tr('paywall.plan1DayDuration'),
-      note: tr('paywall.planNonRenewingNote')
-    };
-  }
-  if (plan.id === 'annual') {
-    return {
-      title: tr('paywall.planAnnualTitle'),
-      duration: tr('paywall.planAnnualDuration'),
-      note: tr('paywall.planAutoRenewNote')
-    };
-  }
-  return {
-    title: tr('paywall.plan3DayTitle'),
-    duration: tr('paywall.plan3DayDuration'),
-    note: tr('paywall.planNonRenewingNote')
-  };
-}
-
 function selectedPlanIdFor(ctx) {
   const raw = ctx.state?.selectedBillingPlanId;
   return (raw === 'day1' || raw === 'day3' || raw === 'annual') ? raw : DEFAULT_SELECTED_PLAN_ID;
@@ -72,14 +50,12 @@ function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
 
   return `<div class="paywall-plan-grid ${compact ? 'is-compact' : ''}" role="radiogroup" aria-label="${esc(tr('paywall.planSelectAria'))}">
     ${catalog.map(plan => {
-      const copy = planCopyFor(plan, tr);
+      const title = planLabelFor(plan.id, tr);
       const selected = plan.id === selectedId;
       return `<button type="button" class="paywall-plan-card ${selected ? 'is-selected' : ''} ${plan.recommended ? 'is-recommended' : ''}" role="radio" aria-checked="${selected}" data-select-billing-plan="${esc(plan.id)}">
         ${plan.recommended ? `<span class="paywall-plan-rec">${esc(tr('paywall.planRecommendedBadge'))}</span>` : ''}
-        <strong class="paywall-plan-name">${esc(copy.title)}</strong>
-        <span class="paywall-plan-duration">${esc(copy.duration)}</span>
+        <strong class="paywall-plan-name">${esc(title)}</strong>
         <span class="paywall-plan-price">${esc(plan.priceString)}</span>
-        <small class="paywall-plan-note">${esc(copy.note)}</small>
       </button>`;
     }).join('')}
   </div>`;
@@ -194,7 +170,6 @@ export function paywallView(ctx) {
           <img class="course-brand-icon" src="${iconUrl}" alt="${esc(APP_NAME)}">
           <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
         </div>
-        <h1>${esc(tr('paywall.title'))}</h1>
       </div>
 
       ${compareTableMarkup(tr)}
@@ -204,12 +179,12 @@ export function paywallView(ctx) {
         <button type="button" class="primary paywall-buy-btn" data-store-purchase data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
           <span>${esc(storeBuy.title)}</span>
         </button>
+        <button type="button" class="paywall-free-btn" data-continue-free>
+          ${esc(tr('paywall.continueFreeBtn'))}
+        </button>
         <div class="paywall-sub-actions">
           <button type="button" class="paywall-restore-btn" data-restore-purchase>
             ${esc(tr('paywall.restoreBtn'))}
-          </button>
-          <button type="button" class="paywall-free-btn" data-continue-free>
-            ${esc(tr('paywall.continueFreeBtn'))}
           </button>
         </div>
         ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: false}) : ''}

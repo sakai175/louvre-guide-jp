@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v152';
+const SHELL = 'louvre-shell-v154';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v2';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -15,13 +15,9 @@ const SHELL_ASSETS = [
   './src/supabase-config.js',
   './src/i18n.js',
   './src/locales/en.js',
-  './src/locales/es.js',
   './src/locales/fr.js',
-  './src/locales/de.js',
-  './src/locales/it.js',
   './src/locales/ja.js',
   './src/locales/works.en.json',
-  './src/locales/works.es.json',
   './src/locales/works.fr.json',
   './src/my-plan.js',
   './src/main.js',

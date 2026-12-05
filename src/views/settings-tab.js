@@ -222,14 +222,31 @@ export function settingsTabView(ctx, hasMini) {
     <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
     <h1>${esc(tr('settings.title'))}</h1>
 
-    <div class="settings-accordion-stack">
-      ${settingsDisclosure({id: 'settings-audio-panel', title: tr('mini.settingsTitle'), summary: `${formatRate(state.playbackRate)} · ${tr('mini.autoPlayTitle')} ${state.autoPlayNext ? 'ON' : 'OFF'}`, body: audioBody, kind: 'audio'})}
-      ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: isPaid ? paidTitle : tr('settings.billingFreeStatus'), body: billingBody, kind: 'billing', className: 'billing-status-card'})}
-      ${settingsDisclosure({id: 'settings-account-panel', title: tr('auth.sectionTitle'), summary: auth.user ? (auth.user.email || auth.user.id) : tr('auth.guestSummary'), body: accountBody, kind: 'account'})}
-      ${settingsDisclosure({id: 'settings-appearance-panel', title: tr('settings.appearanceSectionTitle'), summary: `${languageLabel} · ${themeLabel} · ${textSizeLabel}`, body: appearanceBody, kind: 'appearance'})}
-      ${settingsDisclosure({id: 'settings-offline-panel', title: tr('settings.cardTitle'), summary: `${tr('settings.cacheCount', {count: state.downloaded.size})} · ${routeLabel}`, body: offlineBody, kind: 'offline'})}
-      ${settingsDisclosure({id: 'settings-support-panel', title: tr('settings.supportSectionTitle'), summary: '', body: supportBody, kind: 'support'})}
-      ${settingsDisclosure({id: 'settings-information-panel', title: tr('settings.infoTitle'), summary: tr('settings.infoDateBody', {date: sources.checkedAt}), body: informationBody, kind: 'info'})}
+    <div class="settings-groups-wrap">
+      <section class="settings-group" aria-labelledby="settings-group-visit">
+        <h2 class="settings-group-heading" id="settings-group-visit">${esc(tr('settings.groupVisitHeading'))}</h2>
+        <div class="settings-accordion-stack">
+          ${settingsDisclosure({id: 'settings-audio-panel', title: tr('mini.settingsTitle'), summary: `${formatRate(state.playbackRate)} · ${tr('mini.autoPlayTitle')} ${state.autoPlayNext ? 'ON' : 'OFF'}`, body: audioBody, kind: 'audio'})}
+          ${settingsDisclosure({id: 'settings-appearance-panel', title: tr('settings.appearanceSectionTitle'), summary: `${languageLabel} · ${themeLabel} · ${textSizeLabel}`, body: appearanceBody, kind: 'appearance'})}
+          ${settingsDisclosure({id: 'settings-offline-panel', title: tr('settings.cardTitle'), summary: `${tr('settings.cacheCount', {count: state.downloaded.size})} · ${routeLabel}`, body: offlineBody, kind: 'offline'})}
+        </div>
+      </section>
+
+      <section class="settings-group" aria-labelledby="settings-group-account">
+        <h2 class="settings-group-heading" id="settings-group-account">${esc(tr('settings.groupAccountHeading'))}</h2>
+        <div class="settings-accordion-stack">
+          ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: isPaid ? paidTitle : tr('settings.billingFreeStatus'), body: billingBody, kind: 'billing', className: 'billing-status-card'})}
+          ${settingsDisclosure({id: 'settings-account-panel', title: tr('auth.sectionTitle'), summary: auth.user ? (auth.user.email || auth.user.id) : tr('auth.guestSummary'), body: accountBody, kind: 'account'})}
+        </div>
+      </section>
+
+      <section class="settings-group" aria-labelledby="settings-group-support">
+        <h2 class="settings-group-heading" id="settings-group-support">${esc(tr('settings.groupSupportHeading'))}</h2>
+        <div class="settings-accordion-stack">
+          ${settingsDisclosure({id: 'settings-support-panel', title: tr('settings.supportSectionTitle'), summary: '', body: supportBody, kind: 'support'})}
+          ${settingsDisclosure({id: 'settings-information-panel', title: tr('settings.infoTitle'), summary: tr('settings.infoDateBody', {date: sources.checkedAt}), body: informationBody, kind: 'info'})}
+        </div>
+      </section>
     </div>
   </main>`;
 }

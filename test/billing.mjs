@@ -269,9 +269,15 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   // 比較表の6項目と無料版の評価順（○ → ○ → △ → × → × → ×）を検証
   const freeMarks = [...pwDev.matchAll(/<td class="col-free"><span class="compare-mark[^"]*">([^<]+)<\/span>/g)].map(m => m[1]);
   assert.deepEqual(freeMarks, ['○', '○', '△', '×', '×', '×'], 'comparison table must strictly follow Free-tier order ○ -> ○ -> △ -> × -> × -> ×');
-  assert.match(pwDev, /館内マップ・ルート案内/);
-  assert.match(pwDev, /テーマ別コース（ダ・ヴィンチ等）/);
-  assert.match(pwDev, /既存コースへの追加編集＋0からの自由作成/);
+  assert.doesNotMatch(pwDev, /全200作品の音声ガイドと自由なルートを解放/, 'paywall hero heading must be removed');
+  assert.match(pwDev, />館内マップ<\/th>/);
+  assert.match(pwDev, />45分コース<\/th>/);
+  assert.match(pwDev, />音声ガイド<\/th>/);
+  assert.match(pwDev, />コースの時間調整<\/th>/);
+  assert.match(pwDev, />テーマ別コース<\/th>/);
+  assert.match(pwDev, />マイプランの作成<\/th>/);
+  assert.ok(pwDev.indexOf('data-continue-free') < pwDev.indexOf('data-restore-purchase'), 'restore button must appear below the free plan button');
+  assert.doesNotMatch(pwDev, /paywall-plan-duration|paywall-plan-note/, 'plan cards must show only plan name and price without extra descriptions');
   assert.match(pwDev, /data-select-billing-plan="day1"/);
   assert.match(pwDev, /data-select-billing-plan="day3"/);
   assert.match(pwDev, /data-select-billing-plan="annual"/);

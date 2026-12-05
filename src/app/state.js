@@ -138,6 +138,7 @@ export function createAppStore({
     support: {open: false, editing: false, room: '', candidates: [], selectedCandidateId: null, error: ''},
     onboarding: {active: false, tour: 'demo', step: 0},
     firstStopPopupWorkId: null,
+    pendingFirstStopOnMap: false,
     auth: {configured: false, user: null, status: 'idle', emailDraft: '', pending: false, lastSyncedAt: null, message: '', error: ''}
   };
 

@@ -22,6 +22,12 @@ const FOLDER_TO_LANG = Object.freeze(
 
 const AUDIO_EXT_RE = /\.(mp3|m4a|aac|ogg|wav|opus)$/i;
 
+function normalizeR2Lang(lang) {
+  const base = String(lang || '').trim().toLowerCase().split(/[-_]/)[0];
+  if (Object.prototype.hasOwnProperty.call(R2_LANG_FOLDERS, base)) return base;
+  return normalizeLang(lang);
+}
+
 export function resolveR2PublicBaseUrl(override = null) {
   if (typeof override === 'string' && override.trim()) return override.trim().replace(/\/+$/, '');
   try {
@@ -257,7 +263,7 @@ export function resolveWorkAudioSource({
   appBase = null,
   baseUrl = null
 } = {}) {
-  const code = normalizeLang(lang);
+  const code = normalizeR2Lang(lang);
   if (!work?.id) {
     return {available: false, status: 'unavailable', source: 'none', lang: code, url: ''};
   }
@@ -285,7 +291,7 @@ export function resolveWorkAudioSource({
 }
 
 export function expectedR2KeyForWork(work, lang, workLocales = {}) {
-  const code = normalizeLang(lang);
+  const code = normalizeR2Lang(lang);
   const folder = R2_LANG_FOLDERS[code];
   if (!folder || !work) return '';
   const localizedTitle = (code !== 'ja' && WORK_LOCALE_LANGS.includes(code) && workLocales?.[code]?.[work.id]?.title)

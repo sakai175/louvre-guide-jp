@@ -24,14 +24,13 @@ export function authGateView(ctx) {
     <section class="auth-gate-card" aria-label="${esc(tr('authGate.cardAria'))}">
       <div class="auth-gate-hero">
         <h1>${esc(tr('authGate.title', {appName: APP_NAME}))}</h1>
-        <p class="auth-gate-lead">${esc(tr('authGate.lead'))}</p>
         ${hasIncomingShare ? `<p class="auth-gate-share-hint">${esc(tr('authGate.sharedHint'))}</p>` : ''}
       </div>
 
       <ul class="auth-gate-benefits">
-        <li><strong>${esc(tr('authGate.benefit1Title'))}</strong><span>${esc(tr('authGate.benefit1Sub'))}</span></li>
-        <li><strong>${esc(tr('authGate.benefit2Title'))}</strong><span>${esc(tr('authGate.benefit2Sub'))}</span></li>
-        <li><strong>${esc(tr('authGate.benefit3Title'))}</strong><span>${esc(tr('authGate.benefit3Sub'))}</span></li>
+        <li><strong>${esc(tr('authGate.benefit1Title'))}</strong></li>
+        <li><strong>${esc(tr('authGate.benefit2Title'))}</strong></li>
+        <li><strong>${esc(tr('authGate.benefit3Title'))}</strong></li>
       </ul>
 
       <div class="auth-gate-actions">
