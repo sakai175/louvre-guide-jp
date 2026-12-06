@@ -9,606 +9,1006 @@
     "it": "italian",
     "ja": "japanese"
   },
-  "updatedAt": "2026-12-05T10:44:19Z",
+  "updatedAt": "2026-12-06T10:52:38Z",
   "tracks": {
     "bather": {
+      "en": "english/the_valpincon_bather_en.mp3",
+      "fr": "french/the_valpincon_bather_fr.mp3",
       "ja": "japanese/the_valpincon_bather_ja.mp3"
     },
     "catalog-0001": {
+      "en": "english/the_coronation_of_napoleon_en.mp3",
+      "fr": "french/the_coronation_of_napoleon_fr.mp3",
       "ja": "japanese/The Coronation of Napoleon.mp3"
     },
     "catalog-0002": {
+      "en": "english/the_raft_of_the_medusa_en.mp3",
+      "fr": "french/the_raft_of_the_medusa_fr.mp3",
       "ja": "japanese/The Raft of the Medusa (1).mp3"
     },
     "catalog-0003": {
+      "en": "english/the_wedding_at_cana_en.mp3",
+      "fr": "french/the_wedding_at_cana_fr.mp3",
       "ja": "japanese/The Wedding at Cana (1).mp3"
     },
     "catalog-0004": {
+      "en": "english/the_oath_of_the_horatii_en.mp3",
+      "fr": "french/the_oath_of_the_horatii_fr.mp3",
       "ja": "japanese/The Oath of the Horatii (1).mp3"
     },
     "catalog-0005": {
+      "en": "english/psyche_revived_by_cupid_s_kiss_en.mp3",
+      "fr": "french/psyche_revived_by_cupid_s_kiss_fr.mp3",
       "ja": "japanese/Psyche Revived by Cupid's Kiss (1).mp3"
     },
     "catalog-0006": {
+      "en": "english/law_code_of_hammurabi_en.mp3",
+      "fr": "french/law_code_of_hammurabi_fr.mp3",
       "ja": "japanese/Law Code of Hammurabi (1).mp3"
     },
     "catalog-0007": {
+      "en": "english/winged_human_headed_bull_en.mp3",
+      "fr": "french/winged_human_headed_bull_fr.mp3",
       "ja": "japanese/Winged human-headed bull (1).mp3"
     },
     "catalog-0008": {
+      "en": "english/grande_odalisque_en.mp3",
+      "fr": "french/grande_odalisque_fr.mp3",
       "ja": "japanese/Grande Odalisque (1).mp3"
     },
     "catalog-0009": {
+      "en": "english/rebellious_slave_en.mp3",
+      "fr": "french/rebellious_slave_fr.mp3",
       "ja": "japanese/Rebellious Slave (1).mp3"
     },
     "catalog-0010": {
+      "en": "english/portrait_of_louis_xiv_en.mp3",
+      "fr": "french/portrait_of_louis_xiv_fr.mp3",
       "ja": "japanese/Portrait of Louis XIV (1).mp3"
     },
     "catalog-0011": {
+      "en": "english/great_sphinx_of_tanis_en.mp3",
+      "fr": "french/great_sphinx_of_tanis_fr.mp3",
       "ja": "japanese/Great Sphinx of Tanis (1).mp3"
     },
     "catalog-0012": {
+      "en": "english/the_virgin_and_child_with_saint_anne_en.mp3",
+      "fr": "french/the_virgin_and_child_with_saint_anne_fr.mp3",
       "ja": "japanese/the_virgin_and_child_with_saint_anne_ja.mp3"
     },
     "catalog-0013": {
+      "en": "english/the_virgin_of_the_rocks_en.mp3",
+      "fr": "french/the_virgin_of_the_rocks_fr.mp3",
       "ja": "japanese/the_virgin_of_the_rocks_ja.mp3"
     },
     "catalog-0014": {
+      "en": "english/saint_john_the_baptist_en.mp3",
+      "fr": "french/saint_john_the_baptist_fr.mp3",
       "ja": "japanese/saint_john_the_baptist_ja.mp3"
     },
     "catalog-0015": {
+      "en": "english/the_death_of_sardanapalus_en.mp3",
+      "fr": "french/the_death_of_sardanapalus_fr.mp3",
       "ja": "japanese/the_death_of_sardanapalus_ja.mp3"
     },
     "catalog-0016": {
+      "en": "english/the_turkish_bath_en.mp3",
+      "fr": "french/the_turkish_bath_fr.mp3",
       "ja": "japanese/the_turkish_bath_ja.mp3"
     },
     "catalog-0017": {
+      "en": "english/portrait_of_baldassare_castiglione_en.mp3",
+      "fr": "french/portrait_of_baldassare_castiglione_fr.mp3",
       "ja": "japanese/portrait_of_baldassare_castiglione_ja.mp3"
     },
     "catalog-0018": {
+      "en": "english/la_belle_ferronniere_en.mp3",
+      "fr": "french/la_belle_ferronniere_fr.mp3",
       "ja": "japanese/la_belle_ferronniere_ja.mp3"
     },
     "catalog-0019": {
+      "en": "english/pierrot_formerly_known_as_gilles_en.mp3",
+      "fr": "french/pierrot_formerly_known_as_gilles_fr.mp3",
       "ja": "japanese/pierrot_formerly_known_as_gilles_ja.mp3"
     },
     "catalog-0020": {
+      "en": "english/the_embarkation_for_cythera_en.mp3",
+      "fr": "french/the_embarkation_for_cythera_fr.mp3",
       "ja": "japanese/the_embarkation_for_cythera_ja.mp3"
     },
     "catalog-0021": {
+      "en": "english/the_astronomer_en.mp3",
+      "fr": "french/the_astronomer_fr.mp3",
       "ja": "japanese/the_astronomer_ja.mp3"
     },
     "catalog-0022": {
+      "en": "english/death_of_the_virgin_en.mp3",
+      "fr": "french/death_of_the_virgin_fr.mp3",
       "ja": "japanese/death_of_the_virgin_ja.mp3"
     },
     "catalog-0023": {
+      "en": "english/venus_of_arles_en.mp3",
+      "fr": "french/venus_of_arles_fr.mp3",
       "ja": "japanese/venus_of_arles_ja.mp3"
     },
     "catalog-0024": {
+      "en": "english/zodiac_of_dendera_en.mp3",
+      "fr": "french/zodiac_of_dendera_fr.mp3",
       "ja": "japanese/zodiac_of_dendera_ja.mp3"
     },
     "catalog-0025": {
+      "en": "english/apartments_of_napoleon_iii_en.mp3",
+      "fr": "french/apartments_of_napoleon_iii_fr.mp3",
       "ja": "japanese/apartments_of_napoleon_iii_ja.mp3"
     },
     "catalog-0026": {
+      "en": "english/the_intervention_of_the_sabine_women_en.mp3",
+      "fr": "french/the_intervention_of_the_sabine_women_fr.mp3",
       "ja": "japanese/the_intervention_of_the_sabine_women_ja.mp3"
     },
     "catalog-0028": {
+      "en": "english/la_belle_jardiniere_en.mp3",
+      "fr": "french/la_belle_jardiniere_fr.mp3",
       "ja": "japanese/la_belle_jardiniere_ja.mp3"
     },
     "catalog-0029": {
+      "en": "english/the_virgin_of_chancellor_rolin_en.mp3",
+      "fr": "french/the_virgin_of_chancellor_rolin_fr.mp3",
       "ja": "japanese/the_virgin_of_chancellor_rolin_ja.mp3"
     },
     "catalog-0031": {
+      "en": "english/the_fortune_teller_en.mp3",
+      "fr": "french/the_fortune_teller_fr.mp3",
       "ja": "japanese/the_fortune_teller_ja.mp3"
     },
     "catalog-0032": {
+      "en": "english/the_arcadian_shepherds_en.mp3",
+      "fr": "french/the_arcadian_shepherds_fr.mp3",
       "ja": "japanese/the_arcadian_shepherds_ja.mp3"
     },
     "catalog-0033": {
+      "en": "english/gabrielle_d_estrees_and_one_of_her_sisters_en.mp3",
+      "fr": "french/gabrielle_d_estrees_and_one_of_her_sisters_fr.mp3",
       "ja": "japanese/gabrielle_d_estrees_and_one_of_her_sisters_ja.mp3"
     },
     "catalog-0034": {
+      "en": "english/frieze_of_archers_en.mp3",
+      "fr": "french/frieze_of_archers_fr.mp3",
       "ja": "japanese/frieze_of_archers_ja.mp3"
     },
     "catalog-0036": {
+      "en": "english/pyxis_of_al_mughira_en.mp3",
+      "fr": "french/pyxis_of_al_mughira_fr.mp3",
       "ja": "japanese/pyxis_of_al_mughira_ja.mp3"
     },
     "catalog-0037": {
+      "en": "english/statue_of_ebih_il_en.mp3",
+      "fr": "french/statue_of_ebih_il_fr.mp3",
       "ja": "japanese/statue_of_ebih_il_ja.mp3"
     },
     "catalog-0038": {
+      "en": "english/sarcophagus_of_the_spouses_en.mp3",
+      "fr": "french/sarcophagus_of_the_spouses_fr.mp3",
       "ja": "japanese/sarcophagus_of_the_spouses_ja.mp3"
     },
     "catalog-0039": {
+      "en": "english/the_monzon_lion_en.mp3",
+      "fr": "french/the_monzon_lion_fr.mp3",
       "ja": "japanese/the_monzon_lion_ja.mp3"
     },
     "catalog-0040": {
+      "en": "english/saint_mary_magdalene_en.mp3",
+      "fr": "french/saint_mary_magdalene_fr.mp3",
       "ja": "japanese/saint_mary_magdalene_ja.mp3"
     },
     "catalog-0041": {
+      "en": "english/winter_en.mp3",
+      "fr": "french/winter_fr.mp3",
       "ja": "japanese/winter_ja.mp3"
     },
     "catalog-0042": {
+      "en": "english/spring_en.mp3",
+      "fr": "french/spring_fr.mp3",
       "ja": "japanese/spring_ja.mp3"
     },
     "catalog-0043": {
+      "en": "english/the_burial_of_atala_en.mp3",
+      "fr": "french/the_burial_of_atala_fr.mp3",
       "ja": "japanese/the_burial_of_atala_ja.mp3"
     },
     "catalog-0044": {
+      "en": "english/oedipus_and_the_sphinx_en.mp3",
+      "fr": "french/oedipus_and_the_sphinx_fr.mp3",
       "ja": "japanese/oedipus_and_the_sphinx_ja.mp3"
     },
     "catalog-0045": {
+      "en": "english/portrait_of_madame_recamier_en.mp3",
+      "fr": "french/portrait_of_madame_recamier_fr.mp3",
       "ja": "japanese/portrait_of_madame_recamier_ja.mp3"
     },
     "catalog-0046": {
+      "en": "english/madame_vigee_le_brun_and_her_daughter_julie_en.mp3",
+      "fr": "french/madame_vigee_le_brun_and_her_daughter_julie_fr.mp3",
       "ja": "japanese/madame_vigee_le_brun_and_her_daughter_julie_ja.mp3"
     },
     "catalog-0047": {
+      "en": "english/the_young_martyr_en.mp3",
+      "fr": "french/the_young_martyr_fr.mp3",
       "ja": "japanese/the_young_martyr_ja.mp3"
     },
     "catalog-0048": {
+      "en": "english/the_apotheosis_of_homer_en.mp3",
+      "fr": "french/the_apotheosis_of_homer_fr.mp3",
       "ja": "japanese/the_apotheosis_of_homer_ja.mp3"
     },
     "catalog-0049": {
+      "en": "english/the_coronation_of_marie_de_medici_en.mp3",
+      "fr": "french/the_coronation_of_marie_de_medici_fr.mp3",
       "ja": "japanese/the_coronation_of_marie_de_medici_ja.mp3"
     },
     "catalog-0050": {
+      "en": "english/spring_or_the_earthly_paradise_en.mp3",
+      "fr": "french/spring_or_the_earthly_paradise_fr.mp3",
       "ja": "japanese/spring_or_the_earthly_paradise_ja.mp3"
     },
     "catalog-0051": {
+      "en": "english/saint_sebastian_en.mp3",
+      "fr": "french/saint_sebastian_fr.mp3",
       "ja": "japanese/saint_sebastian_ja.mp3"
     },
     "catalog-0052": {
+      "en": "english/portrait_of_an_old_man_and_his_grandson_en.mp3",
+      "fr": "french/portrait_of_an_old_man_and_his_grandson_fr.mp3",
       "ja": "japanese/portrait_of_an_old_man_and_his_grandson_ja.mp3"
     },
     "catalog-0053": {
+      "en": "english/portrait_of_a_man_il_condottiere_en.mp3",
+      "fr": "french/portrait_of_a_man_il_condottiere_fr.mp3",
       "ja": "japanese/portrait_of_a_man_il_condottiere_ja.mp3"
     },
     "catalog-0054": {
+      "en": "english/the_pastoral_concert_en.mp3",
+      "fr": "french/the_pastoral_concert_fr.mp3",
       "ja": "japanese/the_pastoral_concert_ja.mp3"
     },
     "catalog-0055": {
+      "en": "english/man_with_a_glove_en.mp3",
+      "fr": "french/man_with_a_glove_fr.mp3",
       "ja": "japanese/man_with_a_glove_ja.mp3"
     },
     "catalog-0056": {
+      "en": "english/the_virgin_of_the_rabbit_en.mp3",
+      "fr": "french/the_virgin_of_the_rabbit_fr.mp3",
       "ja": "japanese/the_virgin_of_the_rabbit_ja.mp3"
     },
     "catalog-0057": {
+      "en": "english/figurine_of_a_hippopotamus_en.mp3",
+      "fr": "french/figurine_of_a_hippopotamus_fr.mp3",
       "ja": "japanese/figurine_of_a_hippopotamus_ja.mp3"
     },
     "catalog-0058": {
+      "en": "english/chapel_of_the_tomb_of_akhethetep_en.mp3",
+      "fr": "french/chapel_of_the_tomb_of_akhethetep_fr.mp3",
       "ja": "japanese/chapel_of_the_tomb_of_akhethetep_ja.mp3"
     },
     "catalog-0059": {
+      "en": "english/statue_of_karomama_en.mp3",
+      "fr": "french/statue_of_karomama_fr.mp3",
       "ja": "japanese/statue_of_karomama_ja.mp3"
     },
     "catalog-0060": {
+      "en": "english/colossal_statue_of_ramesses_ii_en.mp3",
+      "fr": "french/colossal_statue_of_ramesses_ii_fr.mp3",
       "ja": "japanese/colossal_statue_of_ramesses_ii_ja.mp3"
     },
     "catalog-0061": {
+      "en": "english/hero_taming_a_lion_formerly_called_gilgamesh_en.mp3",
+      "fr": "french/hero_taming_a_lion_formerly_called_gilgamesh_fr.mp3",
       "ja": "japanese/hero_taming_a_lion_formerly_called_gilgamesh_ja.mp3"
     },
     "catalog-0062": {
+      "en": "english/stele_of_baal_with_thunderbolt_en.mp3",
+      "fr": "french/stele_of_baal_with_thunderbolt_fr.mp3",
       "ja": "japanese/stele_of_baal_with_thunderbolt_ja.mp3"
     },
     "catalog-0063": {
+      "en": "english/roll_top_desk_of_queen_marie_antoinette_en.mp3",
+      "fr": "french/roll_top_desk_of_queen_marie_antoinette_fr.mp3",
       "ja": "japanese/roll_top_desk_of_queen_marie_antoinette_ja.mp3"
     },
     "catalog-0064": {
+      "en": "english/milo_of_croton_en.mp3",
+      "fr": "french/milo_of_croton_fr.mp3",
       "ja": "japanese/milo_of_croton_ja.mp3"
     },
     "catalog-0065": {
+      "en": "english/fame_riding_pegasus_en.mp3",
+      "fr": "french/fame_riding_pegasus_fr.mp3",
       "ja": "japanese/fame_riding_pegasus_ja.mp3"
     },
     "catalog-0066": {
+      "en": "english/cupid_carving_his_bow_from_the_club_of_hercules_en.mp3",
+      "fr": "french/cupid_carving_his_bow_from_the_club_of_hercules_fr.mp3",
       "ja": "japanese/cupid_carving_his_bow_from_the_club_of_hercules_ja.mp3"
     },
     "catalog-0067": {
+      "en": "english/flying_mercury_en.mp3",
+      "fr": "french/flying_mercury_fr.mp3",
       "ja": "japanese/flying_mercury_ja.mp3"
     },
     "catalog-0068": {
+      "en": "english/sleeping_hermaphroditus_en.mp3",
+      "fr": "french/sleeping_hermaphroditus_fr.mp3",
       "ja": "japanese/sleeping_hermaphroditus_ja.mp3"
     },
     "catalog-0069": {
+      "en": "english/head_of_senusret_iii_en.mp3",
+      "fr": "french/head_of_senusret_iii_fr.mp3",
       "ja": "japanese/head_of_senusret_iii_ja.mp3"
     },
     "catalog-0070": {
+      "en": "english/bust_of_akhenaten_en.mp3",
+      "fr": "french/bust_of_akhenaten_fr.mp3",
       "ja": "japanese/bust_of_akhenaten_ja.mp3"
     },
     "catalog-0071": {
+      "en": "english/diana_of_gabii_en.mp3",
+      "fr": "french/diana_of_gabii_fr.mp3",
       "ja": "japanese/diana_of_gabii_ja.mp3"
     },
     "catalog-0072": {
+      "en": "english/baptistery_of_saint_louis_en.mp3",
+      "fr": "french/baptistery_of_saint_louis_fr.mp3",
       "ja": "japanese/baptistery_of_saint_louis_ja.mp3"
     },
     "catalog-0073": {
+      "en": "english/the_god_amun_protecting_tutankhamun_en.mp3",
+      "fr": "french/the_god_amun_protecting_tutankhamun_fr.mp3",
       "ja": "japanese/the_god_amun_protecting_tutankhamun_ja.mp3"
     },
     "catalog-0074": {
+      "en": "english/stele_of_cleopatra_vii_en.mp3",
+      "fr": "french/stele_of_cleopatra_vii_fr.mp3",
       "ja": "japanese/stele_of_cleopatra_vii_ja.mp3"
     },
     "catalog-0075": {
+      "en": "english/seated_voltaire_en.mp3",
+      "fr": "french/seated_voltaire_fr.mp3",
       "ja": "japanese/seated_voltaire_ja.mp3"
     },
     "catalog-0076": {
+      "en": "english/apollo_and_daphne_en.mp3",
+      "fr": "french/apollo_and_daphne_fr.mp3",
       "ja": "japanese/apollo_and_daphne_ja.mp3"
     },
     "catalog-0077": {
+      "en": "english/the_bolt_en.mp3",
+      "fr": "french/the_bolt_fr.mp3",
       "ja": "japanese/the_bolt_ja.mp3"
     },
     "catalog-0078": {
+      "en": "english/the_ray_en.mp3",
+      "fr": "french/the_ray_fr.mp3",
       "ja": "japanese/the_ray_ja.mp3"
     },
     "catalog-0079": {
+      "en": "english/the_penitent_magdalene_en.mp3",
+      "fr": "french/the_penitent_magdalene_fr.mp3",
       "ja": "japanese/the_penitent_magdalene_ja.mp3"
     },
     "catalog-0080": {
+      "en": "english/diana_leaving_the_bath_en.mp3",
+      "fr": "french/diana_leaving_the_bath_fr.mp3",
       "ja": "japanese/diana_leaving_the_bath_ja.mp3"
     },
     "catalog-0081": {
+      "en": "english/bathsheba_at_her_bath_en.mp3",
+      "fr": "french/bathsheba_at_her_bath_fr.mp3",
       "ja": "japanese/bathsheba_at_her_bath_ja.mp3"
     },
     "catalog-0082": {
+      "en": "english/self_portrait_at_the_easel_en.mp3",
+      "fr": "french/self_portrait_at_the_easel_fr.mp3",
       "ja": "japanese/self_portrait_at_the_easel_ja.mp3"
     },
     "catalog-0083": {
+      "en": "english/the_pilgrims_at_emmaus_en.mp3",
+      "fr": "french/the_pilgrims_at_emmaus_fr.mp3",
       "ja": "japanese/the_pilgrims_at_emmaus_ja.mp3"
     },
     "catalog-0084": {
+      "en": "english/portrait_of_mademoiselle_caroline_riviere_en.mp3",
+      "fr": "french/portrait_of_mademoiselle_caroline_riviere_fr.mp3",
       "ja": "japanese/portrait_of_mademoiselle_caroline_riviere_ja.mp3"
     },
     "catalog-0085": {
+      "en": "english/the_disembarkation_at_marseilles_en.mp3",
+      "fr": "french/the_disembarkation_at_marseilles_fr.mp3",
       "ja": "japanese/the_disembarkation_at_marseilles_ja.mp3"
     },
     "catalog-0086": {
+      "en": "english/the_education_of_marie_de_medici_en.mp3",
+      "fr": "french/the_education_of_marie_de_medici_fr.mp3",
       "ja": "japanese/the_education_of_marie_de_medici_ja.mp3"
     },
     "catalog-0087": {
+      "en": "english/the_adoration_of_the_shepherds_en.mp3",
+      "fr": "french/the_adoration_of_the_shepherds_fr.mp3",
       "ja": "japanese/the_adoration_of_the_shepherds_ja.mp3"
     },
     "catalog-0088": {
+      "en": "english/portrait_of_francis_i_en.mp3",
+      "fr": "french/portrait_of_francis_i_fr.mp3",
       "ja": "japanese/portrait_of_francis_i_ja.mp3"
     },
     "catalog-0089": {
+      "en": "english/head_of_a_female_figure_keros_en.mp3",
+      "fr": "french/head_of_a_female_figure_keros_fr.mp3",
       "ja": "japanese/head_of_a_female_figure_keros_ja.mp3"
     },
     "catalog-0090": {
+      "en": "english/the_coronation_of_the_virgin_en.mp3",
+      "fr": "french/the_coronation_of_the_virgin_fr.mp3",
       "ja": "japanese/the_coronation_of_the_virgin_ja.mp3"
     },
     "catalog-0091": {
+      "en": "english/self_portrait_with_a_thistle_en.mp3",
+      "fr": "french/self_portrait_with_a_thistle_fr.mp3",
       "ja": "japanese/self_portrait_with_a_thistle_ja.mp3"
     },
     "catalog-0092": {
+      "en": "english/woman_with_a_mirror_en.mp3",
+      "fr": "french/woman_with_a_mirror_fr.mp3",
       "ja": "japanese/woman_with_a_mirror_ja.mp3"
     },
     "catalog-0093": {
+      "en": "english/krater_of_antaeus_en.mp3",
+      "fr": "french/krater_of_antaeus_fr.mp3",
       "ja": "japanese/krater_of_antaeus_ja.mp3"
     },
     "catalog-0094": {
+      "en": "english/lion_crushing_a_serpent_en.mp3",
+      "fr": "french/lion_crushing_a_serpent_fr.mp3",
       "ja": "japanese/lion_crushing_a_serpent_ja.mp3"
     },
     "catalog-0095": {
+      "en": "english/full_length_portrait_of_the_marquise_de_pompadour_en.mp3",
+      "fr": "french/full_length_portrait_of_the_marquise_de_pompadour_fr.mp3",
       "ja": "japanese/full_length_portrait_of_the_marquise_de_pompadour_ja.mp3"
     },
     "catalog-0096": {
+      "en": "english/the_barberini_ivory_triumphant_emperor_en.mp3",
+      "fr": "french/the_barberini_ivory_triumphant_emperor_fr.mp3",
       "ja": "japanese/the_barberini_ivory_triumphant_emperor_ja.mp3"
     },
     "catalog-0097": {
+      "en": "english/david_and_goliath_en.mp3",
+      "fr": "french/david_and_goliath_fr.mp3",
       "ja": "japanese/david_and_goliath_ja.mp3"
     },
     "catalog-0098": {
+      "en": "english/the_abduction_of_helen_en.mp3",
+      "fr": "french/the_abduction_of_helen_fr.mp3",
       "ja": "japanese/the_abduction_of_helen_ja.mp3"
     },
     "catalog-0099": {
+      "en": "english/the_supper_at_emmaus_en.mp3",
+      "fr": "french/the_supper_at_emmaus_fr.mp3",
       "ja": "japanese/the_supper_at_emmaus_ja.mp3"
     },
     "catalog-0100": {
+      "en": "english/portrait_of_a_venetian_woman_la_belle_nani_en.mp3",
+      "fr": "french/portrait_of_a_venetian_woman_la_belle_nani_fr.mp3",
       "ja": "japanese/portrait_of_a_venetian_woman_la_belle_nani_ja.mp3"
     },
     "catalog-0101": {
+      "en": "english/jupiter_hurling_thunderbolts_at_the_vices_en.mp3",
+      "fr": "french/jupiter_hurling_thunderbolts_at_the_vices_fr.mp3",
       "ja": "japanese/jupiter_hurling_thunderbolts_at_the_vices_ja.mp3"
     },
     "catalog-0102": {
+      "en": "english/paradise_the_coronation_of_the_virgin_en.mp3",
+      "fr": "french/paradise_the_coronation_of_the_virgin_fr.mp3",
       "ja": "japanese/paradise_the_coronation_of_the_virgin_ja.mp3"
     },
     "catalog-0103": {
+      "en": "english/the_crucifixion_en.mp3",
+      "fr": "french/the_crucifixion_fr.mp3",
       "ja": "japanese/the_crucifixion_ja.mp3"
     },
     "catalog-0104": {
+      "en": "english/portrait_of_empress_josephine_en.mp3",
+      "fr": "french/portrait_of_empress_josephine_fr.mp3",
       "ja": "japanese/portrait_of_empress_josephine_ja.mp3"
     },
     "catalog-0105": {
+      "en": "english/a_scene_from_a_deluge_en.mp3",
+      "fr": "french/a_scene_from_a_deluge_fr.mp3",
       "ja": "japanese/a_scene_from_a_deluge_ja.mp3"
     },
     "catalog-0106": {
+      "en": "english/the_ghosts_of_paolo_and_francesca_en.mp3",
+      "fr": "french/the_ghosts_of_paolo_and_francesca_fr.mp3",
       "ja": "japanese/the_ghosts_of_paolo_and_francesca_ja.mp3"
     },
     "catalog-0107": {
+      "en": "english/the_nymph_of_fontainebleau_en.mp3",
+      "fr": "french/the_nymph_of_fontainebleau_fr.mp3",
       "ja": "japanese/the_nymph_of_fontainebleau_ja.mp3"
     },
     "catalog-0108": {
+      "en": "english/mercury_abducting_psyche_en.mp3",
+      "fr": "french/mercury_abducting_psyche_fr.mp3",
       "ja": "japanese/mercury_abducting_psyche_ja.mp3"
     },
     "catalog-0109": {
+      "en": "english/psyche_and_cupid_en.mp3",
+      "fr": "french/psyche_and_cupid_fr.mp3",
       "ja": "japanese/psyche_and_cupid_ja.mp3"
     },
     "catalog-0110": {
+      "en": "english/time_revealing_truth_en.mp3",
+      "fr": "french/time_revealing_truth_fr.mp3",
       "ja": "japanese/time_revealing_truth_ja.mp3"
     },
     "catalog-0111": {
+      "en": "english/nymph_with_a_scorpion_en.mp3",
+      "fr": "french/nymph_with_a_scorpion_fr.mp3",
       "ja": "japanese/nymph_with_a_scorpion_ja.mp3"
     },
     "catalog-0112": {
+      "en": "english/bust_of_maria_duglioli_barberini_en.mp3",
+      "fr": "french/bust_of_maria_duglioli_barberini_fr.mp3",
       "ja": "japanese/bust_of_maria_duglioli_barberini_ja.mp3"
     },
     "catalog-0113": {
+      "en": "english/hercules_and_the_hydra_en.mp3",
+      "fr": "french/hercules_and_the_hydra_fr.mp3",
       "ja": "japanese/hercules_and_the_hydra_ja.mp3"
     },
     "catalog-0114": {
+      "en": "english/the_wrestlers_en.mp3",
+      "fr": "french/the_wrestlers_fr.mp3",
       "ja": "japanese/the_wrestlers_ja.mp3"
     },
     "catalog-0115": {
+      "en": "english/hercules_fighting_achelous_transformed_into_a_serpent_en.mp3",
+      "fr": "french/hercules_fighting_achelous_transformed_into_a_serpent_fr.mp3",
       "ja": "japanese/hercules_fighting_achelous_transformed_into_a_serpent_ja.mp3"
     },
     "catalog-0116": {
+      "en": "english/spartacus_en.mp3",
+      "fr": "french/spartacus_fr.mp3",
       "ja": "japanese/spartacus_ja.mp3"
     },
     "catalog-0117": {
+      "en": "english/mercury_fastening_his_sandal_en.mp3",
+      "fr": "french/mercury_fastening_his_sandal_fr.mp3",
       "ja": "japanese/mercury_fastening_his_sandal_ja.mp3"
     },
     "catalog-0118": {
+      "en": "english/the_soldier_of_marathon_announcing_the_victory_en.mp3",
+      "fr": "french/the_soldier_of_marathon_announcing_the_victory_fr.mp3",
       "ja": "japanese/the_soldier_of_marathon_announcing_the_victory_ja.mp3"
     },
     "catalog-0119": {
+      "en": "english/the_sleeping_faun_en.mp3",
+      "fr": "french/the_sleeping_faun_fr.mp3",
       "ja": "japanese/the_sleeping_faun_ja.mp3"
     },
     "catalog-0120": {
+      "en": "english/perseus_freeing_andromeda_en.mp3",
+      "fr": "french/perseus_freeing_andromeda_fr.mp3",
       "ja": "japanese/perseus_freeing_andromeda_ja.mp3"
     },
     "catalog-0121": {
+      "en": "english/four_captives_en.mp3",
+      "fr": "french/four_captives_fr.mp3",
       "ja": "japanese/four_captives_ja.mp3"
     },
     "catalog-0122": {
+      "en": "english/head_of_the_aphrodite_of_knidos_type_en.mp3",
+      "fr": "french/head_of_the_aphrodite_of_knidos_type_fr.mp3",
       "ja": "japanese/head_of_the_aphrodite_of_knidos_type_ja.mp3"
     },
     "catalog-0123": {
+      "en": "english/crouching_venus_venus_of_vienne_en.mp3",
+      "fr": "french/crouching_venus_venus_of_vienne_fr.mp3",
       "ja": "japanese/crouching_venus_venus_of_vienne_ja.mp3"
     },
     "catalog-0124": {
+      "en": "english/borghese_ares_en.mp3",
+      "fr": "french/borghese_ares_fr.mp3",
       "ja": "japanese/borghese_ares_ja.mp3"
     },
     "catalog-0125": {
+      "en": "english/hermes_fastening_his_sandal_en.mp3",
+      "fr": "french/hermes_fastening_his_sandal_fr.mp3",
       "ja": "japanese/hermes_fastening_his_sandal_ja.mp3"
     },
     "catalog-0126": {
+      "en": "english/athena_mattei_en.mp3",
+      "fr": "french/athena_mattei_fr.mp3",
       "ja": "japanese/athena_mattei_ja.mp3"
     },
     "catalog-0127": {
+      "en": "english/pallas_of_velletri_en.mp3",
+      "fr": "french/pallas_of_velletri_fr.mp3",
       "ja": "japanese/pallas_of_velletri_ja.mp3"
     },
     "catalog-0128": {
+      "en": "english/torso_of_the_diadoumenos_type_en.mp3",
+      "fr": "french/torso_of_the_diadoumenos_type_fr.mp3",
       "ja": "japanese/torso_of_the_diadoumenos_type_ja.mp3"
     },
     "catalog-0129": {
+      "en": "english/statue_of_the_god_horus_ex_posno_collection_en.mp3",
+      "fr": "french/statue_of_the_god_horus_ex_posno_collection_fr.mp3",
       "ja": "japanese/statue_of_the_god_horus_ex_posno_collection_ja.mp3"
     },
     "catalog-0130": {
+      "en": "english/outer_coffin_of_tamoutneferet_en.mp3",
+      "fr": "french/outer_coffin_of_tamoutneferet_fr.mp3",
       "ja": "japanese/outer_coffin_of_tamoutneferet_ja.mp3"
     },
     "catalog-0131": {
+      "en": "english/coffin_of_lady_madja_en.mp3",
+      "fr": "french/coffin_of_lady_madja_fr.mp3",
       "ja": "japanese/coffin_of_lady_madja_ja.mp3"
     },
     "catalog-0132": {
+      "en": "english/cartonnage_mummy_case_of_a_man_en.mp3",
+      "fr": "french/cartonnage_mummy_case_of_a_man_fr.mp3",
       "ja": "japanese/cartonnage_mummy_case_of_a_man_ja.mp3"
     },
     "catalog-0133": {
+      "en": "english/gebel_el_arak_knife_en.mp3",
+      "fr": "french/gebel_el_arak_knife_fr.mp3",
       "ja": "japanese/gebel_el_arak_knife_ja.mp3"
     },
     "catalog-0134": {
+      "en": "english/stele_of_king_djet_serpent_king_en.mp3",
+      "fr": "french/stele_of_king_djet_serpent_king_fr.mp3",
       "ja": "japanese/stele_of_king_djet_serpent_king_ja.mp3"
     },
     "catalog-0135": {
+      "en": "english/stele_of_princess_nefertiabet_en.mp3",
+      "fr": "french/stele_of_princess_nefertiabet_fr.mp3",
       "ja": "japanese/stele_of_princess_nefertiabet_ja.mp3"
     },
     "catalog-0136": {
+      "en": "english/torso_of_an_amarna_princess_en.mp3",
+      "fr": "french/torso_of_an_amarna_princess_fr.mp3",
       "ja": "japanese/torso_of_an_amarna_princess_ja.mp3"
     },
     "catalog-0137": {
+      "en": "english/relief_of_akhenaten_and_nefertiti_en.mp3",
+      "fr": "french/relief_of_akhenaten_and_nefertiti_fr.mp3",
       "ja": "japanese/relief_of_akhenaten_and_nefertiti_ja.mp3"
     },
     "catalog-0138": {
+      "en": "english/bowl_of_general_djehuty_en.mp3",
+      "fr": "french/bowl_of_general_djehuty_fr.mp3",
       "ja": "japanese/bowl_of_general_djehuty_ja.mp3"
     },
     "catalog-0139": {
+      "en": "english/the_goddess_hathor_welcoming_seti_i_en.mp3",
+      "fr": "french/the_goddess_hathor_welcoming_seti_i_fr.mp3",
       "ja": "japanese/the_goddess_hathor_welcoming_seti_i_ja.mp3"
     },
     "catalog-0140": {
+      "en": "english/stele_of_young_ramesses_ii_en.mp3",
+      "fr": "french/stele_of_young_ramesses_ii_fr.mp3",
       "ja": "japanese/stele_of_young_ramesses_ii_ja.mp3"
     },
     "catalog-0141": {
+      "en": "english/offering_statue_of_king_taharqa_en.mp3",
+      "fr": "french/offering_statue_of_king_taharqa_fr.mp3",
       "ja": "japanese/offering_statue_of_king_taharqa_ja.mp3"
     },
     "catalog-0142": {
+      "en": "english/stele_of_lady_taperet_en.mp3",
+      "fr": "french/stele_of_lady_taperet_fr.mp3",
       "ja": "japanese/stele_of_lady_taperet_ja.mp3"
     },
     "catalog-0143": {
+      "en": "english/statue_of_queen_ahmose_nefertari_en.mp3",
+      "fr": "french/statue_of_queen_ahmose_nefertari_fr.mp3",
       "ja": "japanese/statue_of_queen_ahmose_nefertari_ja.mp3"
     },
     "catalog-0144": {
+      "en": "english/pectoral_in_the_name_of_ramesses_ii_en.mp3",
+      "fr": "french/pectoral_in_the_name_of_ramesses_ii_fr.mp3",
       "ja": "japanese/pectoral_in_the_name_of_ramesses_ii_ja.mp3"
     },
     "catalog-0145": {
+      "en": "english/statue_of_the_cat_goddess_bastet_en.mp3",
+      "fr": "french/statue_of_the_cat_goddess_bastet_fr.mp3",
       "ja": "japanese/statue_of_the_cat_goddess_bastet_ja.mp3"
     },
     "catalog-0146": {
+      "en": "english/ostracon_with_the_head_of_a_king_en.mp3",
+      "fr": "french/ostracon_with_the_head_of_a_king_fr.mp3",
       "ja": "japanese/ostracon_with_the_head_of_a_king_ja.mp3"
     },
     "catalog-0147": {
+      "en": "english/pendant_of_osorkon_ii_representing_the_divine_triad_en.mp3",
+      "fr": "french/pendant_of_osorkon_ii_representing_the_divine_triad_fr.mp3",
       "ja": "japanese/pendant_of_osorkon_ii_representing_the_divine_triad_ja.mp3"
     },
     "catalog-0148": {
+      "en": "english/statue_of_the_goddess_sekhmet_en.mp3",
+      "fr": "french/statue_of_the_goddess_sekhmet_fr.mp3",
       "ja": "japanese/statue_of_the_goddess_sekhmet_ja.mp3"
     },
     "catalog-0149": {
+      "en": "english/cosmetic_spoon_in_the_shape_of_a_swimming_girl_holding_a_duck_en.mp3",
+      "fr": "french/cosmetic_spoon_in_the_shape_of_a_swimming_girl_holding_a_duck_fr.mp3",
       "ja": "japanese/cosmetic_spoon_in_the_shape_of_a_swimming_girl_holding_a_duck_ja.mp3"
     },
     "catalog-0150": {
+      "en": "english/dagger_with_horse_head_hilt_en.mp3",
+      "fr": "french/dagger_with_horse_head_hilt_fr.mp3",
       "ja": "japanese/dagger_with_horse_head_hilt_ja.mp3"
     },
     "catalog-0151": {
+      "en": "english/tile_panel_with_a_poetic_gathering_en.mp3",
+      "fr": "french/tile_panel_with_a_poetic_gathering_fr.mp3",
       "ja": "japanese/tile_panel_with_a_poetic_gathering_ja.mp3"
     },
     "catalog-0152": {
+      "en": "english/head_of_a_prince_en.mp3",
+      "fr": "french/head_of_a_prince_fr.mp3",
       "ja": "japanese/head_of_a_prince_ja.mp3"
     },
     "catalog-0153": {
+      "en": "english/ewer_with_confronting_birds_en.mp3",
+      "fr": "french/ewer_with_confronting_birds_fr.mp3",
       "ja": "japanese/ewer_with_confronting_birds_ja.mp3"
     },
     "catalog-0154": {
+      "en": "english/candlestick_in_the_shape_of_a_duck_en.mp3",
+      "fr": "french/candlestick_in_the_shape_of_a_duck_fr.mp3",
       "ja": "japanese/candlestick_in_the_shape_of_a_duck_ja.mp3"
     },
     "catalog-0155": {
+      "en": "english/mosque_lamp_in_the_name_of_a_sultan_of_the_qalawunid_dynasty_en.mp3",
+      "fr": "french/mosque_lamp_in_the_name_of_a_sultan_of_the_qalawunid_dynasty_fr.mp3",
       "ja": "japanese/mosque_lamp_in_the_name_of_a_sultan_of_the_qalawunid_dynasty_ja.mp3"
     },
     "catalog-0156": {
+      "en": "english/reader_in_a_patchwork_cloak_en.mp3",
+      "fr": "french/reader_in_a_patchwork_cloak_fr.mp3",
       "ja": "japanese/reader_in_a_patchwork_cloak_ja.mp3"
     },
     "catalog-0157": {
+      "en": "english/dish_with_a_peacock_en.mp3",
+      "fr": "french/dish_with_a_peacock_fr.mp3",
       "ja": "japanese/dish_with_a_peacock_ja.mp3"
     },
     "catalog-0158": {
+      "en": "english/bookbinding_with_a_prince_in_a_garden_en.mp3",
+      "fr": "french/bookbinding_with_a_prince_in_a_garden_fr.mp3",
       "ja": "japanese/bookbinding_with_a_prince_in_a_garden_ja.mp3"
     },
     "catalog-0159": {
+      "en": "english/goblet_with_polo_players_en.mp3",
+      "fr": "french/goblet_with_polo_players_fr.mp3",
       "ja": "japanese/goblet_with_polo_players_ja.mp3"
     },
     "catalog-0160": {
+      "en": "english/bowl_with_a_standard_bearer_en.mp3",
+      "fr": "french/bowl_with_a_standard_bearer_fr.mp3",
       "ja": "japanese/bowl_with_a_standard_bearer_ja.mp3"
     },
     "catalog-0161": {
+      "en": "english/two_attendants_carrying_a_stool_en.mp3",
+      "fr": "french/two_attendants_carrying_a_stool_fr.mp3",
       "ja": "japanese/two_attendants_carrying_a_stool_ja.mp3"
     },
     "catalog-0162": {
+      "en": "english/sargon_ii_and_a_high_official_en.mp3",
+      "fr": "french/sargon_ii_and_a_high_official_fr.mp3",
       "ja": "japanese/sargon_ii_and_a_high_official_ja.mp3"
     },
     "catalog-0163": {
+      "en": "english/winged_genius_bestowing_a_blessing_en.mp3",
+      "fr": "french/winged_genius_bestowing_a_blessing_fr.mp3",
       "ja": "japanese/winged_genius_bestowing_a_blessing_ja.mp3"
     },
     "catalog-0164": {
+      "en": "english/attendants_pushing_a_wheeled_royal_throne_en.mp3",
+      "fr": "french/attendants_pushing_a_wheeled_royal_throne_fr.mp3",
       "ja": "japanese/attendants_pushing_a_wheeled_royal_throne_ja.mp3"
     },
     "catalog-0165": {
+      "en": "english/plaque_of_king_esarhaddon_and_queen_mother_naqi_a_en.mp3",
+      "fr": "french/plaque_of_king_esarhaddon_and_queen_mother_naqi_a_fr.mp3",
       "ja": "japanese/plaque_of_king_esarhaddon_and_queen_mother_naqi_a_ja.mp3"
     },
     "catalog-0166": {
+      "en": "english/transportation_of_timber_from_lebanon_en.mp3",
+      "fr": "french/transportation_of_timber_from_lebanon_fr.mp3",
       "ja": "japanese/transportation_of_timber_from_lebanon_ja.mp3"
     },
     "catalog-0167": {
+      "en": "english/mesha_stele_en.mp3",
+      "fr": "french/mesha_stele_fr.mp3",
       "ja": "japanese/mesha_stele_ja.mp3"
     },
     "catalog-0168": {
+      "en": "english/architectural_model_of_a_temple_en.mp3",
+      "fr": "french/architectural_model_of_a_temple_fr.mp3",
       "ja": "japanese/architectural_model_of_a_temple_ja.mp3"
     },
     "catalog-0169": {
+      "en": "english/furniture_plaque_with_a_sphinx_en.mp3",
+      "fr": "french/furniture_plaque_with_a_sphinx_fr.mp3",
       "ja": "japanese/furniture_plaque_with_a_sphinx_ja.mp3"
     },
     "catalog-0170": {
+      "en": "english/seated_god_wearing_a_flounced_robe_en.mp3",
+      "fr": "french/seated_god_wearing_a_flounced_robe_fr.mp3",
       "ja": "japanese/seated_god_wearing_a_flounced_robe_ja.mp3"
     },
     "catalog-0171": {
+      "en": "english/statue_of_osorkon_i_en.mp3",
+      "fr": "french/statue_of_osorkon_i_fr.mp3",
       "ja": "japanese/statue_of_osorkon_i_ja.mp3"
     },
     "catalog-0172": {
+      "en": "english/pectoral_in_the_egyptian_style_en.mp3",
+      "fr": "french/pectoral_in_the_egyptian_style_fr.mp3",
       "ja": "japanese/pectoral_in_the_egyptian_style_ja.mp3"
     },
     "catalog-0173": {
+      "en": "english/statuette_of_a_gilded_calf_en.mp3",
+      "fr": "french/statuette_of_a_gilded_calf_fr.mp3",
       "ja": "japanese/statuette_of_a_gilded_calf_ja.mp3"
     },
     "catalog-0174": {
+      "en": "english/cosmetic_box_in_the_shape_of_a_duck_en.mp3",
+      "fr": "french/cosmetic_box_in_the_shape_of_a_duck_fr.mp3",
       "ja": "japanese/cosmetic_box_in_the_shape_of_a_duck_ja.mp3"
     },
     "catalog-0175": {
+      "en": "english/gold_bowl_with_hunting_scene_from_ugarit_en.mp3",
+      "fr": "french/gold_bowl_with_hunting_scene_from_ugarit_fr.mp3",
       "ja": "japanese/gold_bowl_with_hunting_scene_from_ugarit_ja.mp3"
     },
     "catalog-0176": {
+      "en": "english/pyxis_lid_with_the_mistress_of_animals_en.mp3",
+      "fr": "french/pyxis_lid_with_the_mistress_of_animals_fr.mp3",
       "ja": "japanese/pyxis_lid_with_the_mistress_of_animals_ja.mp3"
     },
     "catalog-0177": {
+      "en": "english/figurine_of_a_woman_holding_a_child_in_a_cradle_en.mp3",
+      "fr": "french/figurine_of_a_woman_holding_a_child_in_a_cradle_fr.mp3",
       "ja": "japanese/figurine_of_a_woman_holding_a_child_in_a_cradle_ja.mp3"
     },
     "catalog-0178": {
+      "en": "english/model_of_people_making_bread_or_beer_en.mp3",
+      "fr": "french/model_of_people_making_bread_or_beer_fr.mp3",
       "ja": "japanese/model_of_people_making_bread_or_beer_ja.mp3"
     },
     "catalog-0179": {
+      "en": "english/model_of_a_boat_with_crew_en.mp3",
+      "fr": "french/model_of_a_boat_with_crew_fr.mp3",
       "ja": "japanese/model_of_a_boat_with_crew_ja.mp3"
     },
     "catalog-0180": {
+      "en": "english/commode_with_monkey_mounts_en.mp3",
+      "fr": "french/commode_with_monkey_mounts_fr.mp3",
       "ja": "japanese/commode_with_monkey_mounts_ja.mp3"
     },
     "catalog-0181": {
+      "en": "english/travel_case_of_queen_marie_antoinette_en.mp3",
+      "fr": "french/travel_case_of_queen_marie_antoinette_fr.mp3",
       "ja": "japanese/travel_case_of_queen_marie_antoinette_ja.mp3"
     },
     "catalog-0182": {
+      "en": "english/clock_representing_the_creation_of_the_world_en.mp3",
+      "fr": "french/clock_representing_the_creation_of_the_world_fr.mp3",
       "ja": "japanese/clock_representing_the_creation_of_the_world_ja.mp3"
     },
     "catalog-0183": {
+      "en": "english/boat_shaped_potpourri_vase_vase_pot_pourri_en_navire_en.mp3",
+      "fr": "french/boat_shaped_potpourri_vase_vase_pot_pourri_en_navire_fr.mp3",
       "ja": "japanese/boat_shaped_potpourri_vase_vase_pot_pourri_en_navire_ja.mp3"
     },
     "catalog-0184": {
+      "en": "english/pair_of_vases_with_ears_vases_a_oreilles_en.mp3",
+      "fr": "french/pair_of_vases_with_ears_vases_a_oreilles_fr.mp3",
       "ja": "japanese/pair_of_vases_with_ears_vases_a_oreilles_ja.mp3"
     },
     "catalog-0185": {
+      "en": "english/commode_with_japanese_lacquer_panels_en.mp3",
+      "fr": "french/commode_with_japanese_lacquer_panels_fr.mp3",
       "ja": "japanese/commode_with_japanese_lacquer_panels_ja.mp3"
     },
     "catalog-0186": {
+      "en": "english/table_centerpiece_surtout_de_table_en.mp3",
+      "fr": "french/table_centerpiece_surtout_de_table_fr.mp3",
       "ja": "japanese/table_centerpiece_surtout_de_table_ja.mp3"
     },
     "catalog-0187": {
+      "en": "english/soup_tureen_and_stand_en.mp3",
+      "fr": "french/soup_tureen_and_stand_fr.mp3",
       "ja": "japanese/soup_tureen_and_stand_ja.mp3"
     },
     "catalog-0188": {
+      "en": "english/tapestry_from_the_story_of_don_quixote_en.mp3",
+      "fr": "french/tapestry_from_the_story_of_don_quixote_fr.mp3",
       "ja": "japanese/tapestry_from_the_story_of_don_quixote_ja.mp3"
     },
     "catalog-0189": {
+      "en": "english/bergere_from_the_turkish_boudoir_of_the_comte_d_artois_en.mp3",
+      "fr": "french/bergere_from_the_turkish_boudoir_of_the_comte_d_artois_fr.mp3",
       "ja": "japanese/bergere_from_the_turkish_boudoir_of_the_comte_d_artois_ja.mp3"
     },
     "catalog-0190": {
+      "en": "english/snuffbox_with_a_portrait_of_louis_xv_en.mp3",
+      "fr": "french/snuffbox_with_a_portrait_of_louis_xv_fr.mp3",
       "ja": "japanese/snuffbox_with_a_portrait_of_louis_xv_ja.mp3"
     },
     "catalog-0191": {
+      "en": "english/naiad_en.mp3",
+      "fr": "french/naiad_fr.mp3",
       "ja": "japanese/naiad_ja.mp3"
     },
     "cheat": {
+      "en": "english/the_cheat_with_the_ace_of_diamonds_en.mp3",
+      "fr": "french/the_cheat_with_the_ace_of_diamonds_fr.mp3",
       "ja": "japanese/the_cheat_with_the_ace_of_diamonds_ja.mp3"
     },
     "clubfoot": {
+      "en": "english/le_pied_bot_en.mp3",
+      "fr": "french/le_pied_bot_fr.mp3",
       "ja": "japanese/The Clubfoot.mp3"
     },
     "dying": {
+      "en": "english/dying_slave_en.mp3",
+      "fr": "french/dying_slave_fr.mp3",
       "ja": "japanese/Dying Slave (1).mp3"
     },
     "lacemaker": {
+      "en": "english/the_lacemaker_en.mp3",
+      "fr": "french/the_lacemaker_fr.mp3",
       "ja": "japanese/The Lacemaker (1).mp3"
     },
     "liberty": {
+      "en": "english/liberty_leading_the_people_en.mp3",
+      "fr": "french/liberty_leading_the_people_fr.mp3",
       "ja": "japanese/Liberty Leading the People (1).mp3"
     },
     "marly": {
+      "en": "english/the_marly_horses_en.mp3",
+      "fr": "french/the_marly_horses_fr.mp3",
       "ja": "japanese/the_marly_horses_ja.mp3"
     },
     "mona": {
+      "en": "english/mona_lisa_en.mp3",
+      "fr": "french/mona_lisa_fr.mp3",
       "ja": "japanese/mona_lisa_ja.mp3"
     },
     "money": {
+      "en": "english/the_moneylender_and_his_wife_en.mp3",
+      "fr": "french/the_moneylender_and_his_wife_fr.mp3",
       "ja": "japanese/the_moneylender_and_his_wife_ja.mp3"
     },
     "scribe": {
+      "en": "english/the_seated_scribe_en.mp3",
+      "fr": "french/the_seated_scribe_fr.mp3",
       "ja": "japanese/The Seated Scribe (1).mp3"
     },
     "venus": {
+      "en": "english/venus_de_milo_en.mp3",
+      "fr": "french/venus_de_milo_fr.mp3",
       "ja": "japanese/Venus de Milo.mp3"
     },
     "victory": {
+      "en": "english/the_winged_victory_of_samothrace_en.mp3",
+      "fr": "french/the_winged_victory_of_samothrace_fr.mp3",
       "ja": "japanese/The Winged Victory of Samothrace.mp3"
     }
   }

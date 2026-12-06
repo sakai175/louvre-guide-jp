@@ -1,4 +1,3 @@
-# Louvre Audio Map プロジェクトルール（Claude Code 用）
+# Claude Code 用入口
 
-このリポジトリの共通ルール・マップ仕様・上下階リンク方針・UI制約・更新手順は、すべて同階層の [`AGENTS.md`](./AGENTS.md) に集約されています。
-作業を始める前に **必ず `AGENTS.md` を読み込み、その全項目を厳守してください。**
+このプロジェクトのルールは [`README.md`](./README.md) が唯一の正本です。READMEの「AI・開発者共通の作業方法」に従い、`npm run context -- <scope>` で必要な節だけ取得してください。このファイルへ個別ルールを追加しないでください。

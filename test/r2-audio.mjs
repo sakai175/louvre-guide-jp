@@ -101,6 +101,11 @@ assert.equal(clubfootJa.available, true);
 assert.equal(clubfootJa.objectKey, 'japanese/The Clubfoot.mp3');
 assert.equal(clubfootJa.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/japanese/The%20Clubfoot.mp3`);
 
+const clubfootEn = resolveWorkAudioSource({work: byId.clubfoot, lang: 'en', r2Manifest: manifest, length: 60, appBase});
+assert.equal(clubfootEn.available, true);
+assert.equal(clubfootEn.objectKey, 'english/le_pied_bot_en.mp3');
+assert.equal(clubfootEn.url, `${DEFAULT_R2_PUBLIC_BASE_URL}/english/le_pied_bot_en.mp3`);
+
 const jaTrackEntries = Object.entries(manifest.tracks || {}).filter(([, langs]) => typeof langs?.ja === 'string' && langs.ja.trim());
 assert.equal(jaTrackEntries.length, works.length, 'every work in works.json must have a Japanese R2 audio track');
 const uniqueJaKeys = new Set(jaTrackEntries.map(([, langs]) => langs.ja));
@@ -112,7 +117,29 @@ for (const [workId] of jaTrackEntries) {
   assert.match(resolved.url, /^https:\/\/.+\/japanese\/.+/, `${workId} ja URL must point to R2 japanese/`);
 }
 
-for (const [workId, lang] of [['mona', 'en'], ['venus', 'en'], ['mona', 'de'], ['venus', 'it']]) {
+const enTrackEntries = Object.entries(manifest.tracks || {}).filter(([, langs]) => typeof langs?.en === 'string' && langs.en.trim());
+assert.equal(enTrackEntries.length, works.length, 'every work in works.json must have an English R2 audio track');
+const uniqueEnKeys = new Set(enTrackEntries.map(([, langs]) => langs.en));
+assert.equal(uniqueEnKeys.size, works.length, 'every work must map to a unique English R2 object key');
+for (const [workId] of enTrackEntries) {
+  assert.ok(byId[workId], `manifest workId must exist in works.json: ${workId}`);
+  const resolved = resolveWorkAudioSource({work: byId[workId], lang: 'en', r2Manifest: manifest, length: 60, appBase});
+  assert.equal(resolved.available, true, `${workId} en must resolve as available`);
+  assert.match(resolved.url, /^https:\/\/.+\/english\/.+/, `${workId} en URL must point to R2 english/`);
+}
+
+const frTrackEntries = Object.entries(manifest.tracks || {}).filter(([, langs]) => typeof langs?.fr === 'string' && langs.fr.trim());
+assert.equal(frTrackEntries.length, works.length, 'every work in works.json must have a French R2 audio track');
+const uniqueFrKeys = new Set(frTrackEntries.map(([, langs]) => langs.fr));
+assert.equal(uniqueFrKeys.size, works.length, 'every work must map to a unique French R2 object key');
+for (const [workId] of frTrackEntries) {
+  assert.ok(byId[workId], `manifest workId must exist in works.json: ${workId}`);
+  const resolved = resolveWorkAudioSource({work: byId[workId], lang: 'fr', r2Manifest: manifest, length: 60, appBase});
+  assert.equal(resolved.available, true, `${workId} fr must resolve as available`);
+  assert.match(resolved.url, /^https:\/\/.+\/french\/.+/, `${workId} fr URL must point to R2 french/`);
+}
+
+for (const [workId, lang] of [['venus', 'es'], ['mona', 'de'], ['venus', 'it']]) {
   const unavailable = resolveWorkAudioSource({work: byId[workId], lang, r2Manifest: manifest, length: 60, appBase});
   assert.equal(unavailable.available, false, `${lang}/${workId} must stay unavailable without an R2 object`);
   assert.equal(unavailable.status, 'coming_soon');

@@ -1,6 +1,7 @@
 dist/
 node_modules/
 *.log
+tmp/test-cache.json
 data/*.xlsx
 data/audio-staging/
 __pycache__/
