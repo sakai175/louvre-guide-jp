@@ -7,6 +7,13 @@ import {FREE_DEFAULT_MINUTES} from './billing.js';
 import {savePendingSharedPlan} from './plan-share.js';
 import {runWithRouteLoader} from './route-loader.js';
 
+export function isActivePlanCompleted(state, plan) {
+  if (!state) return false;
+  if (state.navigation?.routeComplete) return true;
+  const ids = Array.isArray(plan?.ids) ? plan.ids : [];
+  return ids.length > 0 && Boolean(state.viewed) && ids.every(id => state.viewed.has(id));
+}
+
 export function createPlanActions(ctx) {
   const tr = (key, params) => t(key, params, ctx.state.lang);
   const previewImagesFor = ids => {
@@ -185,6 +192,16 @@ export function createPlanActions(ctx) {
     return 'entrance:pyramid:fm2';
   }
 
+  function resetCompletedHistoryForNewRoute() {
+    ctx.state.viewed?.clear?.();
+    ctx.state.lastCompletedRoute = null;
+    ctx.state.processedArrivalEvents?.clear?.();
+    ctx.state.undo = null;
+    ctx.state.courseCreateMode = 'new';
+    ctx.state.courseStartMode = 'entrance';
+    ctx.state.courseStartNodeId = 'entrance:pyramid:fm2';
+  }
+
   function buildCompletedRouteRecord(lastWorkId = null) {
     const plan = ctx.currentPlan();
     const fallbackWorkId = plan?.routableIds?.at(-1) || plan?.ids?.at(-1) || null;
@@ -223,10 +240,14 @@ export function createPlanActions(ctx) {
     return record;
   }
 
-  function openCourseSelectForContinue({preferLastRoom = true} = {}) {
-    if (!ctx.state.lastCompletedRoute && ctx.state.navigation?.routeComplete) {
+  function openCourseSelectForContinue({preferLastRoom = true, mode = 'continue'} = {}) {
+    const plan = ctx.currentPlan?.();
+    const allViewedInPlan = Boolean(plan?.ids?.length && plan.ids.every(id => ctx.state.viewed?.has(id)));
+    if (!ctx.state.lastCompletedRoute && (ctx.state.navigation?.routeComplete || allViewedInPlan)) {
       ctx.state.lastCompletedRoute = buildCompletedRouteRecord(ctx.state.selected);
     }
+    const createMode = mode === 'new' ? 'new' : 'continue';
+    const isContinue = createMode === 'continue';
     const last = ctx.state.lastCompletedRoute;
     const hasLastRoom = Boolean(
       last?.lastNodeId
@@ -239,10 +260,11 @@ export function createPlanActions(ctx) {
     const targetMin = ctx.billing && !ctx.billing.canUseDuration(ctx.state.draftMinutes || ctx.state.minutes)
       ? FREE_DEFAULT_MINUTES
       : (ctx.state.draftMinutes || ctx.state.minutes || FREE_DEFAULT_MINUTES);
-    const baseBounds = timeCourseBounds(targetMin, Math.max(1, unviewedRoutableCount || ctx.maxRoutableCount));
+    const poolMax = isContinue ? Math.max(1, unviewedRoutableCount || ctx.maxRoutableCount) : ctx.maxRoutableCount;
+    const baseBounds = timeCourseBounds(targetMin, poolMax);
     const bounds = ctx.billing ? ctx.billing.resolveDurationBounds(targetMin, baseBounds) : baseBounds;
-    const maxAllowed = unviewedRoutableCount > 0 ? Math.min(bounds.max, unviewedRoutableCount) : bounds.max;
-    const minAllowed = unviewedRoutableCount > 0 ? Math.min(bounds.min, maxAllowed) : bounds.min;
+    const maxAllowed = isContinue && unviewedRoutableCount > 0 ? Math.min(bounds.max, unviewedRoutableCount) : bounds.max;
+    const minAllowed = isContinue && unviewedRoutableCount > 0 ? Math.min(bounds.min, maxAllowed) : bounds.min;
 
     ctx.state.draftMinutes = bounds.minutes;
     ctx.state.draftCount = Math.max(minAllowed, Math.min(maxAllowed, ctx.state.draftCount || bounds.recommended));
@@ -254,9 +276,9 @@ export function createPlanActions(ctx) {
     ctx.state.planAddOpen = false;
     ctx.state.bulkSaveOpen = false;
     ctx.state.paywallModal = {open: false, reason: 'general', workId: null};
-    ctx.state.courseCreateMode = 'continue';
-    ctx.state.courseStartMode = preferLastRoom && hasLastRoom ? 'last-room' : 'entrance';
-    ctx.state.courseStartNodeId = preferLastRoom && hasLastRoom ? last.lastNodeId : 'entrance:pyramid:fm2';
+    ctx.state.courseCreateMode = createMode;
+    ctx.state.courseStartMode = isContinue && preferLastRoom && hasLastRoom ? 'last-room' : 'entrance';
+    ctx.state.courseStartNodeId = isContinue && preferLastRoom && hasLastRoom ? last.lastNodeId : 'entrance:pyramid:fm2';
     ctx.state.courseStartRoomQuery = '';
     ctx.state.courseStartRoomCandidates = [];
     ctx.state.courseStartRoomError = '';
@@ -282,7 +304,13 @@ export function createPlanActions(ctx) {
     }
     const unviewedOptional = allOptional.filter(id => !ctx.state.viewed.has(id));
     const targetIds = unviewedOptional.length ? unviewedOptional : allOptional;
-    const startNodeId = resolveStartNodeId(ctx.state.lastCompletedRoute?.lastNodeId || activeStartNodeId());
+    const isCurrentPlanDone = isActivePlanCompleted(ctx.state, plan);
+    const planLastNodeId = optionalAnchorNodeId(plan);
+    const startNodeId = resolveStartNodeId(
+      isCurrentPlanDone && planLastNodeId !== 'entrance:pyramid:fm2'
+        ? planLastNodeId
+        : (ctx.state.lastCompletedRoute?.lastNodeId || (planLastNodeId !== 'entrance:pyramid:fm2' ? planLastNodeId : activeStartNodeId()))
+    );
     const opt = optimizeFloorGroupedWorks(ctx.navigationIndex, targetIds, unviewedOptional.length ? ctx.state.viewed : null, {
       preferElevator: ctx.state.preferElevator,
       startNodeId
@@ -333,7 +361,7 @@ export function createPlanActions(ctx) {
     return true;
   }
 
-  function choosePresetCourse(routeIdOrMinutes, {goMap = true, animate = true, excludeViewed = false, startNodeId = null} = {}) {
+  function choosePresetCourse(routeIdOrMinutes, {goMap = true, animate = true, excludeViewed = false, resetViewed = false, startNodeId = null} = {}) {
     const target = typeof routeIdOrMinutes === 'string'
       ? ctx.routes.find(item => item.id === routeIdOrMinutes)
       : ctx.routes.find(item => item.kind !== 'theme' && item.minutes === routeIdOrMinutes);
@@ -342,29 +370,30 @@ export function createPlanActions(ctx) {
       if (chosen.kind === 'theme' && !ctx.billing.canUseThemeCourse()) {
         ctx.openPaywallModal?.({
           reason: 'theme',
-          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, startNodeId})
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, resetViewed, startNodeId})
         });
         return;
       }
       if (chosen.kind !== 'theme' && !ctx.billing.canUseDuration(chosen.minutes)) {
         ctx.openPaywallModal?.({
           reason: 'duration',
-          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, startNodeId})
+          onUnlocked: () => choosePresetCourse(routeIdOrMinutes, {goMap, animate, excludeViewed, resetViewed, startNodeId})
         });
         return;
       }
     }
-    const resolvedStart = resolveStartNodeId(startNodeId);
+    const resolvedStart = resetViewed ? 'entrance:pyramid:fm2' : resolveStartNodeId(startNodeId);
     const apply = () => {
       ctx.clearProgressNotice();
       ctx.state.planCompletePopup = null;
+      if (resetViewed) resetCompletedHistoryForNewRoute();
       ctx.state.planMode = 'preset';
       ctx.state.routeId = chosen.id;
       ctx.state.minutes = chosen.minutes;
       ctx.state.customTimedIds = null;
       ctx.state.customTimedMinutes = null;
       ctx.state.hasChosenCourse = true;
-      if (excludeViewed) {
+      if (excludeViewed && !resetViewed) {
         const baseIds = [...(chosen.ids || [])];
         const unviewedIds = baseIds.filter(id => !ctx.state.viewed.has(id));
         const pool = unviewedIds.length ? unviewedIds : baseIds;
@@ -375,6 +404,7 @@ export function createPlanActions(ctx) {
         ctx.state.routeEdits[chosen.id] = opt.ids;
       } else {
         delete ctx.state.routeEdits[chosen.id];
+        if (resetViewed) delete ctx.state.optionalWorkIds[chosen.id];
       }
       const ids = ctx.routableIds();
       ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids, {startNodeId: resolvedStart});
@@ -400,18 +430,18 @@ export function createPlanActions(ctx) {
     }, apply);
   }
 
-  function chooseTimedCourse(minutes, count, {goMap = true, animate = true, excludeViewed = false, startNodeId = null} = {}) {
+  function chooseTimedCourse(minutes, count, {goMap = true, animate = true, excludeViewed = false, resetViewed = false, startNodeId = null} = {}) {
     const billing = ctx.billing;
     const effectiveMinutes = !billing || billing.canUseDuration(minutes) ? minutes : FREE_DEFAULT_MINUTES;
     const baseBounds = timeCourseBounds(effectiveMinutes, ctx.maxRoutableCount);
     const bounds = billing ? billing.resolveDurationBounds(effectiveMinutes, baseBounds) : baseBounds;
     const safeCount = Math.max(1, Math.min(bounds.max, Math.round(Number(count) || bounds.recommended)));
-    const resolvedStart = resolveStartNodeId(startNodeId);
+    const resolvedStart = resetViewed ? 'entrance:pyramid:fm2' : resolveStartNodeId(startNodeId);
     const built = buildTimedRouteWorks(ctx.works, ctx.navigationIndex, {
       minutes: bounds.minutes,
       count: safeCount,
       preferElevator: ctx.state.preferElevator,
-      excludeIds: excludeViewed ? ctx.state.viewed : null,
+      excludeIds: excludeViewed && !resetViewed ? ctx.state.viewed : null,
       startNodeId: resolvedStart
     });
     if (!built.ids.length) {
@@ -422,6 +452,7 @@ export function createPlanActions(ctx) {
     const apply = () => {
       ctx.clearProgressNotice();
       ctx.state.planCompletePopup = null;
+      if (resetViewed) resetCompletedHistoryForNewRoute();
       ctx.state.planMode = 'preset';
       ctx.state.routeId = `preset-${built.minutes}`;
       ctx.state.minutes = built.minutes;
@@ -456,23 +487,28 @@ export function createPlanActions(ctx) {
     }, apply);
   }
 
-  function chooseMyPlan({goMap = false, animate = true, startNodeId = null} = {}) {
+  function chooseMyPlan({goMap = false, animate = true, resetViewed = false, startNodeId = null} = {}) {
     if (ctx.billing && !ctx.billing.canCreateCustomPlan()) {
       ctx.openPaywallModal?.({
         reason: 'myplan',
-        onUnlocked: () => chooseMyPlan({goMap, animate, startNodeId})
+        onUnlocked: () => chooseMyPlan({goMap, animate, resetViewed, startNodeId})
       });
       return;
     }
-    const resolvedStart = startNodeId ? resolveStartNodeId(startNodeId) : null;
-    const alreadyMyPlan = ctx.state.planMode === 'myplan' && ctx.state.hasChosenCourse && !resolvedStart;
+    const resolvedStart = resetViewed ? 'entrance:pyramid:fm2' : (startNodeId ? resolveStartNodeId(startNodeId) : null);
+    const alreadyMyPlan = !resetViewed && ctx.state.planMode === 'myplan' && ctx.state.hasChosenCourse && !resolvedStart;
     const apply = () => {
       ctx.clearProgressNotice();
       ctx.state.planCompletePopup = null;
+      if (resetViewed) resetCompletedHistoryForNewRoute();
       ctx.state.planMode = 'myplan';
       ctx.state.hasChosenCourse = true;
       const ids = ctx.routableIds();
-      if (!alreadyMyPlan) {
+      if (resetViewed) {
+        ctx.state.navigation = navigationStateFromRoute(ctx.navigationIndex, ids, {startNodeId: 'entrance:pyramid:fm2'});
+        ctx.state.selected = ids[0] ?? ctx.state.myPlanIds[0] ?? null;
+        ctx.state.floor = floorForCurrentLocation(-2);
+      } else if (!alreadyMyPlan) {
         rebuildNavigationFromCurrent(ids, resolvedStart);
         ctx.state.floor = floorForCurrentLocation(-2);
       }
@@ -538,6 +574,11 @@ export function createPlanActions(ctx) {
     if (!requireCustomizeEntitlement(() => addWorksToActivePlan(workIds, {animate}))) return false;
     const plan = ctx.currentPlan();
     if (plan.isShared) return false;
+    if (isActivePlanCompleted(ctx.state, plan)) {
+      ctx.setNotice(tr('plan.completedOnlyOptionalNotice'), false, 3400);
+      ctx.render();
+      return false;
+    }
     const list = (Array.isArray(workIds) ? workIds : [workIds])
       .filter((id, idx, arr) => id && arr.indexOf(id) === idx && ctx.byId[id] && ctx.navigationIndex.nodes.has(`work:${id}`) && !plan.ids.includes(id));
     if (!list.length) return false;
@@ -638,7 +679,7 @@ export function createPlanActions(ctx) {
       if (!freshList.length) return;
       const opt = optimizeOptionalList(latestPlan, [...currentOptional, ...freshList]);
       ctx.state.optionalWorkIds[latestPlan.id] = opt.ids;
-      if (freshList.some(id => ctx.navigationIndex.nodes.has(`work:${id}`))) {
+      if (!isActivePlanCompleted(ctx.state, latestPlan) && freshList.some(id => ctx.navigationIndex.nodes.has(`work:${id}`))) {
         rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
       }
       ctx.state.planEditOpen = false;
@@ -683,7 +724,7 @@ export function createPlanActions(ctx) {
     if (!optionalIds.includes(workId)) return false;
     const remaining = optionalIds.filter(id => id !== workId);
     ctx.state.optionalWorkIds[plan.id] = optimizeOptionalList(plan, remaining).ids;
-    if (ctx.navigationIndex.nodes.has(`work:${workId}`)) {
+    if (!isActivePlanCompleted(ctx.state, plan) && ctx.navigationIndex.nodes.has(`work:${workId}`)) {
       rebuildNavigationFromCurrent(ctx.routableIds(), activeStartNodeId());
     }
     markPlanUpdatedForMapPickup({openNowIfMap: false});
@@ -727,6 +768,21 @@ export function createPlanActions(ctx) {
 
   function handleToggleMyPlan(workId) {
     if (!requireCustomizeEntitlement(() => handleToggleMyPlan(workId))) return;
+    const plan = ctx.currentPlan();
+    if (!plan.isShared && isActivePlanCompleted(ctx.state, plan)) {
+      const optionalIds = ctx.state.optionalWorkIds?.[plan.id] || [];
+      if (optionalIds.includes(workId)) {
+        removeOptionalWorkFromActivePlan(workId);
+        return;
+      }
+      if (!plan.ids.includes(workId)) {
+        addOptionalWorkToActivePlan(workId);
+        return;
+      }
+      ctx.setNotice(tr('plan.completedOnlyOptionalNotice'), false, 3400);
+      ctx.render();
+      return;
+    }
     const result = toggleMyPlan(ctx.state.myPlanIds, workId);
     ctx.state.myPlanIds = result.ids;
     if (result.added) {

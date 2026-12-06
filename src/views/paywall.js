@@ -56,6 +56,7 @@ function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
         ${plan.recommended ? `<span class="paywall-plan-rec">${esc(tr('paywall.planRecommendedBadge'))}</span>` : ''}
         <strong class="paywall-plan-name">${esc(title)}</strong>
         <span class="paywall-plan-price">${esc(plan.priceString)}</span>
+        <small class="paywall-plan-deadline">${esc(tr('paywall.activationDeadlineNotice'))}</small>
       </button>`;
     }).join('')}
   </div>`;
@@ -93,7 +94,7 @@ function devTestMarkup(tr, selectedPlanId, {isModal = false} = {}) {
 }
 
 function compareTableMarkup(tr, {compact = false} = {}) {
-  // 無料版の評価順（○ → ○ → △ → × → × → ×）に厳密に並べる
+  // 無料版：ルート作成・保存は全開放（○）、音声ガイド再生・事前ダウンロードのみ一部制限（△）
   const rows = [
     {
       label: tr('paywall.row1Label'),
@@ -107,23 +108,18 @@ function compareTableMarkup(tr, {compact = false} = {}) {
     },
     {
       label: tr('paywall.row3Label'),
-      free: {mark: '△', tone: 'part', sub: tr('paywall.row3FreeSub')},
+      free: {mark: '○', tone: 'ok', sub: tr('paywall.row3FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row3PaidSub')}
     },
     {
       label: tr('paywall.row4Label'),
-      free: {mark: '×', tone: 'no', sub: ''},
+      free: {mark: '△', tone: 'part', sub: tr('paywall.row4FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row4PaidSub')}
     },
     {
       label: tr('paywall.row5Label'),
-      free: {mark: '×', tone: 'no', sub: ''},
+      free: {mark: '△', tone: 'part', sub: tr('paywall.row5FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row5PaidSub')}
-    },
-    {
-      label: tr('paywall.row6Label'),
-      free: {mark: '×', tone: 'no', sub: ''},
-      paid: {mark: '○', tone: 'best', sub: tr('paywall.row6PaidSub')}
     }
   ];
 
@@ -174,6 +170,10 @@ export function paywallView(ctx) {
 
       ${compareTableMarkup(tr)}
       ${planSelectorMarkup(ctx, tr)}
+      <div class="paywall-activation-notice" role="note">
+        <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
+        <p>${esc(tr('paywall.activationRuleSub'))}</p>
+      </div>
 
       <div class="paywall-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
@@ -271,6 +271,10 @@ export function paywallModalMarkup(ctx) {
       <p class="paywall-modal-reason">${esc(reasonText)}</p>
       ${compareTableMarkup(tr, {compact: true})}
       ${planSelectorMarkup(ctx, tr, {compact: true})}
+      <div class="paywall-activation-notice is-compact" role="note">
+        <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
+        <p>${esc(tr('paywall.activationRuleSub'))}</p>
+      </div>
       <div class="paywall-modal-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase-modal data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
           <span>${esc(storeBuy.title)}</span>
@@ -339,10 +343,16 @@ export function uatBarMarkup(ctx, {hasBottomNav = false, hasMini = false} = {}) 
   if (ctx.billing && !ctx.billing.isDevTestControlsEnabled()) return '';
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
+  const summary = ctx.billing?.getMyPassSummary?.();
   const isPaid = ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser);
   const activePlanId = ctx.billing?.getActivePlanId?.() || null;
+  const passStateText = summary?.status === 'unused'
+    ? tr('myPass.statusUnused')
+    : summary?.status === 'active'
+      ? tr('myPass.statusActive')
+      : tr('uat.statusPaid');
   const statusLabel = isPaid
-    ? (activePlanId ? `${tr('uat.statusPaid')} · ${planLabelFor(activePlanId, tr)}` : tr('uat.statusPaid'))
+    ? (activePlanId ? `${passStateText} · ${planLabelFor(activePlanId, tr)}` : passStateText)
     : tr('uat.statusFree');
 
   return `<aside class="uat-debug-bar ${isPaid ? 'is-paid' : 'is-free'} ${hasBottomNav ? 'has-bottom-nav' : ''} ${hasMini ? 'has-mini-player' : ''}" role="region" aria-label="${esc(tr('uat.barAria'))}">
@@ -350,6 +360,7 @@ export function uatBarMarkup(ctx, {hasBottomNav = false, hasMini = false} = {}) 
       <i aria-hidden="true"></i>${esc(statusLabel)}
     </span>
     ${!isPaid ? `<button type="button" class="uat-unlock-btn" data-uat-quick-unlock>${esc(tr('uat.quickUnlockBtn'))}</button>` : ''}
+    ${summary?.status === 'unused' && summary?.unusedPass?.id ? `<button type="button" class="uat-unlock-btn" data-uat-activate-pass="${esc(summary.unusedPass.id)}">${esc(tr('myPass.activateBtn'))}</button>` : ''}
     <button type="button" class="uat-reset-btn" data-uat-reset>${esc(tr('uat.resetBtn'))}</button>
   </aside>`;
 }
@@ -359,6 +370,12 @@ export function wireUatBar(ctx, root = document) {
     btn.onclick = async () => {
       btn.disabled = true;
       await ctx.completeUatPurchase({fromBar: true, planId: selectedPlanIdFor(ctx)});
+    };
+  });
+  root.querySelectorAll('[data-uat-activate-pass]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      await ctx.activateMyPass?.(btn.dataset.uatActivatePass);
     };
   });
   root.querySelectorAll('[data-uat-reset]').forEach(btn => {

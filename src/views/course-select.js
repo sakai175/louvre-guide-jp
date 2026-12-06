@@ -138,7 +138,6 @@ export function courseSelectView(ctx) {
           </button>`;
         }).join('')}
       </div>
-      ${!isPaid ? `<p class="course-tier-note">${esc(tr('course.freeLimitNote'))}</p>` : ''}
     </section>
 
     <section class="step-block" aria-label="${esc(tr('course.step2Aria'))}">
@@ -305,7 +304,15 @@ export function wireCourseSelect(ctx) {
         } else if (state.courseStartMode === 'entrance') {
           state.courseStartNodeId = 'entrance:pyramid:fm2';
         }
+      } else {
+        state.courseStartMode = 'entrance';
+        state.courseStartNodeId = 'entrance:pyramid:fm2';
+        state.courseStartRoomError = '';
       }
+      const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
+      const bounds = resolveBounds(minutes);
+      state.draftMinutes = bounds.minutes;
+      state.draftCount = Math.max(bounds.min, Math.min(bounds.max, state.draftCount || bounds.recommended));
       ctx.render();
     };
   });
@@ -362,18 +369,24 @@ export function wireCourseSelect(ctx) {
 
   document.querySelector('[data-start-timed-route]')?.addEventListener('click', () => {
     const minutes = canUseDuration(state.draftMinutes) ? state.draftMinutes : FREE_DEFAULT_MINUTES;
+    const resetViewed = hasCompletedHistory && !isContinueMode();
     planActions.chooseTimedCourse(minutes, state.draftCount, {
       goMap: true,
       excludeViewed: isContinueMode(),
+      resetViewed,
       startNodeId: selectedStartNodeId()
     });
   });
   document.querySelectorAll('[data-course-id]').forEach(btn => {
-    btn.onclick = () => planActions.choosePresetCourse(btn.dataset.courseId, {
-      goMap: true,
-      excludeViewed: isContinueMode(),
-      startNodeId: selectedStartNodeId()
-    });
+    btn.onclick = () => {
+      const resetViewed = hasCompletedHistory && !isContinueMode();
+      planActions.choosePresetCourse(btn.dataset.courseId, {
+        goMap: true,
+        excludeViewed: isContinueMode(),
+        resetViewed,
+        startNodeId: selectedStartNodeId()
+      });
+    };
   });
   document.querySelectorAll('.course-route-switch').forEach(toggle => {
     toggle.onclick = () => planActions.setPreferElevator(!state.preferElevator);
@@ -382,10 +395,14 @@ export function wireCourseSelect(ctx) {
     if (btn.closest('.course-route-switch')) return;
     btn.onclick = () => planActions.setPreferElevator(!state.preferElevator);
   });
-  document.querySelector('[data-choose-myplan]')?.addEventListener('click', () => planActions.chooseMyPlan({
-    goMap: false,
-    startNodeId: isContinueMode() ? selectedStartNodeId() : null
-  }));
+  document.querySelector('[data-choose-myplan]')?.addEventListener('click', () => {
+    const resetViewed = hasCompletedHistory && !isContinueMode();
+    planActions.chooseMyPlan({
+      goMap: false,
+      resetViewed,
+      startNodeId: isContinueMode() ? selectedStartNodeId() : null
+    });
+  });
   document.querySelector('[data-choose-shared]')?.addEventListener('click', () => planActions.chooseSharedPlan({goMap: false}));
   document.querySelector('[data-cancel-course]')?.addEventListener('click', () => {
     state.appPhase = 'main';

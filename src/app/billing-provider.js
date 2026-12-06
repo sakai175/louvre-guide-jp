@@ -424,20 +424,31 @@ export function createRevenueCatProvider({
 
       const ent = normalizeEntitlementActive(result, config.entitlementId, config);
       const planMeta = config.plans[resolvedPlanId];
-      const fallbackExpiry = planMeta?.durationHours
-        ? new Date(Date.now() + planMeta.durationHours * 3600 * 1000).toISOString()
-        : null;
+      const txId = result?.transaction?.transactionIdentifier
+        || result?.storeTransaction?.transactionIdentifier
+        || result?.transactionIdentifier
+        || null;
+      const productId = extractPackageProductId(targetPkg)
+        || result?.productIdentifier
+        || planMeta?.productIds?.[platform]
+        || null;
+      const consumableConfirmed = Boolean(
+        planMeta?.billingType === 'consumable' && (ent.active || txId || result?.productIdentifier)
+      );
+      const ok = Boolean(ent.active || consumableConfirmed);
       return {
-        ok: ent.active,
+        ok,
         active: ent.active,
         platform,
         planId: ent.planId || resolvedPlanId,
         provider: `revenuecat-${platform}`,
         entitlementId: config.entitlementId,
+        productId,
+        storeTransactionId: txId ? String(txId) : null,
         purchasedAt: ent.purchasedAt || new Date().toISOString(),
-        expiresAt: ent.expiresAt || fallbackExpiry,
-        willRenew: Boolean(ent.willRenew || planMeta?.billingType === 'auto_renewing'),
-        reason: ent.active ? null : 'entitlement_inactive'
+        expiresAt: null,
+        willRenew: false,
+        reason: ok ? null : 'entitlement_inactive'
       };
     } catch (error) {
       if (isUserCancelledError(error)) {

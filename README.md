@@ -311,13 +311,14 @@ npm run build        # dist/ ビルド確認
 1. **マルチプラットフォーム対応（Capacitor前提）**
    - Web標準技術で実装し、Capacitor で iOS / Android アプリ化してもそのまま動作するコードにする（ブラウザ固有機能のみに依存せず、必要に応じて Capacitor プラグインや `detectBillingPlatform()` 等の環境判定で分岐させる）。
    - すべての画面・モーダル・カード・地図UIは、**PCの横長画面とスマホの縦長画面の両方で見やすく操作しやすいレスポンシブデザイン**を維持する。
-2. **課金システム（RevenueCat 3環境統合・3段階パス・現地通貨自動表示）**
-   - 課金基盤は **RevenueCat**（iOS/Android：`@revenuecat/purchases-capacitor`、Web：`@revenuecat/purchases-js` / Stripe Adaptive Pricing）を前提とし、実行環境（`ios` / `android` / `web`）を自動判定して決済フローを切り替える（`src/billing-config.js` / `src/app/billing-provider.js` / `src/app/billing.js`）。
-   - 3段階パスモデルを維持する：**1日パス（24時間・非更新型・基準¥1,000）** / **3日パス（72時間・非更新型・基準¥1,800）** / **年間パス（1年間・自動更新・基準¥2,800）**。
+2. **課金システム（消耗型3パス・アクティベーション制・90日有効化期限・3プラットフォーム共通バックエンド管理）**
+   - 課金基盤は **RevenueCat**（iOS/Android：`@revenuecat/purchases-capacitor` 消耗型 Consumable、Web：`@revenuecat/purchases-js` / Stripe Adaptive Pricing）＋ **Supabase バックエンド（`public.user_passes`＋サーバー時刻 RPC）** を前提とし、Web / App Store / Google Play 共通で `unused`（未開始）/ `active`（利用中）/ `expired`（期限切れ）の3ステータスと残り時間を統一管理する（`src/billing-config.js` / `src/app/billing-provider.js` / `src/app/pass-backend.js` / `src/app/billing.js` / `supabase/schema.sql`）。
+   - 3プラン構成を維持する：**24時間パス（有効化後24時間・基準¥1,000）** / **72時間パス（有効化後72時間・基準¥1,800）** / **年間パス（有効化後365日・基準¥2,800）**。
+   - **アクティベーション制と90日ルール**：購入直後は `unused`（`activation_deadline = purchased_at + 90日`）となり、カウントダウンは**初めて有料音声を再生した瞬間、または「マイパス」の「パスを有効化する」ボタンを押した瞬間**から開始する。課金済み（`unused` / `active`）は事前ダウンロード（キャッシュ）可能だが、再生・有効化前はタイマーを進めない。`unused` のまま90日超過、または `active` の `expires_at` 超過で `expired` へ遷移する。
    - 価格はハードコードせず、RevenueCat Offering の `priceString`（現地通貨自動変換）を動的に表示する（未接続・オフライン開発時のみ参考価格をフォールバック表示）。
-   - App Store / Google Play 審査必須の **「購入を復元する（Restore Purchases）」** 機能を課金画面・課金モーダル・設定画面に維持する。
-   - **既存コアロジックの保持**：`src/my-plan.js` の 90〜180分コース生成・作品数調整ロジックには課金分岐を混入させず純粋な計算として保持し、権限判定は `BillingService` と UI/アクション層で行う。
-   - **無料（未課金）ユーザー**：滞在時間は 45分コース（3〜5作品）のみ（90〜180分は黒反転ロック表示 `.is-locked-dark`）、音声ガイドは現在選択中の45分コース内の3〜5作品すべてを解放、プラン外作品の再生・保存・編集・テーマ別コース・マイプラン作成はロック表示とする。
+   - App Store / Google Play 審査必須の **「購入を復元する（Restore Purchases）」** 機能、購入画面・プラン選択カードの「購入から90日以内に利用を開始してください」明記、「マイパス」画面での未開始パス有効化期限（残り日数および日付）表示を維持する。
+   - **既存コアロジックの保持**：`src/my-plan.js` の 45〜180分コース生成・作品数調整ロジックには課金分岐を混入させず純粋な計算として保持し、権限判定は `BillingService` と UI/アクション層で行う。
+   - **無料版と有料版の境界**：無料版でもルート作成・保存・時間調整（最大180分）・作品数自由選択・テーマ別コース・マイプランを開放し、**音声ガイドの再生（および有料音声の保存）のみ45分コース分（最初の5作品）に制限**する。有料版は全200作品の音声ガイド再生および事前ダウンロードを解放する。
 3. **同時ログイン制限（1アカウント1端末ルール）**
    - 同じアカウントの使い回しを防ぐため、**同時ログイン端末数は1台に制限**する（`supabase/schema.sql` の `user_profiles.active_device_id`、`src/app/cloud-sync.js` の `claimActiveDevice` / `verifyActiveDevice`）。
    - アプリ起動時・フォアグラウンド復帰時（`visibilitychange` / `focus` / Capacitor `appStateChange`）・音声ガイド再生開始時（`src/app/audio-controller.js`）にサーバー側のアクティブ端末IDと照合し、別端末ログインによる不一致を検知した場合は**古い端末を強制ログアウト＋ロック状態へ復帰**させ、「別の端末でログインされたためログアウトしました」と通知する（オフライン時は誤ログアウトしない）。

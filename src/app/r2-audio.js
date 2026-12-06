@@ -268,19 +268,24 @@ export function resolveWorkAudioSource({
 } = {}) {
   const code = normalizeR2Lang(lang);
   if (!work?.id) {
-    return {available: false, status: 'unavailable', source: 'none', lang: code, url: ''};
+    return {available: false, status: 'unavailable', source: 'none', lang: code, url: '', duration: null};
   }
 
   const r2Entry = r2Manifest?.tracks?.[work.id]?.[code] || r2Manifest?.[work.id]?.[code] || null;
   if (typeof r2Entry === 'string' && r2Entry.trim()) {
     const resolvedBase = baseUrl || r2Manifest?.baseUrl || resolveR2PublicBaseUrl();
+    const rawDuration = r2Manifest?.durations?.[work.id]?.[code];
+    const duration = Number.isFinite(Number(rawDuration)) && Number(rawDuration) > 0
+      ? Number(rawDuration)
+      : null;
     return {
       available: true,
       status: 'ready',
       source: 'r2',
       lang: code,
       objectKey: r2Entry.trim(),
-      url: buildR2AudioUrl(r2Entry.trim(), resolvedBase)
+      url: buildR2AudioUrl(r2Entry.trim(), resolvedBase),
+      duration
     };
   }
 
@@ -289,7 +294,8 @@ export function resolveWorkAudioSource({
     status: 'coming_soon',
     source: 'none',
     lang: code,
-    url: ''
+    url: '',
+    duration: null
   };
 }
 

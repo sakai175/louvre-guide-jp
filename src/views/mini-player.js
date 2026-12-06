@@ -15,9 +15,11 @@ export function miniPlayerMarkup(ctx) {
   const isPlaying = state.playing === work.id;
   const isLoaded = state.audio === player
     && state.player.workId === work.id
+    && (!player.dataset?.audioLang || player.dataset.audioLang === lang)
     && Number.isFinite(player.duration) && player.duration > 0;
   const savedPos = !isLoaded ? audio.getSavedPosition(work.id) : null;
-  const duration = isLoaded ? player.duration : (savedPos?.duration || ctx.preferredLengthFor(rawWork));
+  const knownDuration = audio.getKnownDuration?.(work.id, lang) || 0;
+  const duration = isLoaded ? player.duration : (knownDuration || savedPos?.duration || ctx.preferredLengthFor(rawWork));
   const current = isLoaded && Number.isFinite(player.currentTime) ? player.currentTime : (savedPos?.time || 0);
   const ratio = duration > 0 ? Math.round((current / duration) * 1000) : 0;
   const pct = (ratio / 10).toFixed(1);
@@ -123,8 +125,10 @@ export function wireMiniPlayer(ctx, root = document) {
       const isLoaded = state.audio === player
         && state.player.workId === workId
         && player.dataset?.audioLength === String(length)
+        && (!player.dataset?.audioLang || player.dataset.audioLang === state.lang)
         && Number.isFinite(player.duration) && player.duration > 0;
-      const estDur = isLoaded ? player.duration : length;
+      const knownDur = workId ? (audio.getKnownDuration?.(workId, state.lang) || 0) : 0;
+      const estDur = isLoaded ? player.duration : (knownDur || length);
       document.querySelectorAll('[data-time-current]').forEach(el => {
         if (!workId || el.dataset.timeWork === workId) el.textContent = formatClock(estDur * ratio);
       });

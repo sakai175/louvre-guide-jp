@@ -27,17 +27,22 @@ export const REVENUECAT_OFFERING_ID = 'default';
 /** 3段階パスのプランID順序 */
 export const BILLING_PLAN_IDS = Object.freeze(['day1', 'day3', 'annual']);
 export const DEFAULT_SELECTED_PLAN_ID = 'day3';
+/** 購入からアクティベーション（利用開始）までの有効期限（全プラン共通90日） */
+export const PASS_ACTIVATION_WINDOW_DAYS = 90;
 
 /**
  * 3段階課金プラン定義（基準通貨 JPY でストア・Stripe 側へ登録）
- * ※ アプリ内の表示価格は RevenueCat Offering の `priceString`（現地通貨自動変換）を常に優先し、
+ * - App Store / Google Play では消耗型（Consumable）として実装し、
+ *   利用状態（unused / active / expired）と残り時間はバックエンドで統一管理する。
+ * - アプリ内の表示価格は RevenueCat Offering の `priceString`（現地通貨自動変換）を常に優先し、
  *   `fallbackPrice` は未接続・オフライン開発時の参考表示にのみ使用する。
  */
 export const BILLING_PLANS = Object.freeze({
   day1: Object.freeze({
     id: 'day1',
-    billingType: 'non_renewing',
+    billingType: 'consumable',
     durationHours: 24,
+    activationWindowDays: PASS_ACTIVATION_WINDOW_DAYS,
     packageId: 'pass_1day',
     productIds: Object.freeze({
       ios: 'louvre_pass_1day',
@@ -49,8 +54,9 @@ export const BILLING_PLANS = Object.freeze({
   }),
   day3: Object.freeze({
     id: 'day3',
-    billingType: 'non_renewing',
+    billingType: 'consumable',
     durationHours: 72,
+    activationWindowDays: PASS_ACTIVATION_WINDOW_DAYS,
     packageId: 'pass_3day',
     productIds: Object.freeze({
       ios: 'louvre_pass_3day',
@@ -62,8 +68,9 @@ export const BILLING_PLANS = Object.freeze({
   }),
   annual: Object.freeze({
     id: 'annual',
-    billingType: 'auto_renewing',
+    billingType: 'consumable',
     durationHours: 24 * 365,
+    activationWindowDays: PASS_ACTIVATION_WINDOW_DAYS,
     packageId: '$rc_annual',
     productIds: Object.freeze({
       ios: 'louvre_pass_annual',

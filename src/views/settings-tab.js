@@ -33,6 +33,42 @@ function settingsDisclosure({id, title, summary, body, kind = 'info', className 
   </section>`;
 }
 
+function formatPassDate(iso, lang = 'ja') {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return '—';
+  const d = new Date(iso);
+  if (lang === 'ja') {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}/${m}/${day}`;
+  }
+  try {
+    return new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    }).format(d);
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+function formatRemainingTime(ms, tr) {
+  const safeMs = Math.max(0, Number(ms) || 0);
+  const hours = Math.max(1, Math.ceil(safeMs / (3600 * 1000)));
+  if (hours >= 48) {
+    return tr('myPass.remainingDays', {days: Math.ceil(hours / 24)});
+  }
+  return tr('myPass.remainingHours', {hours});
+}
+
+function planNameFor(planId, tr) {
+  if (planId === 'day1') return tr('paywall.plan1DayTitle');
+  if (planId === 'annual') return tr('paywall.planAnnualTitle');
+  if (planId === 'day3') return tr('paywall.plan3DayTitle');
+  return '';
+}
+
 export function settingsTabView(ctx, hasMini) {
   const {state, sources, imageCredits} = ctx;
   const lang = state.lang;
@@ -82,28 +118,95 @@ export function settingsTabView(ctx, hasMini) {
             </div>`}
     </div>`;
 
-  const isPaid = ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser);
-  const activePlanId = ctx.billing?.getActivePlanId?.() || null;
-  const activePlanName = activePlanId === 'day1'
-    ? tr('paywall.plan1DayTitle')
-    : activePlanId === 'annual'
-      ? tr('paywall.planAnnualTitle')
-      : activePlanId === 'day3'
-        ? tr('paywall.plan3DayTitle')
-        : '';
-  const paidTitle = activePlanName
-    ? `${tr('settings.billingPaidStatus')} · ${activePlanName}`
-    : tr('settings.billingPaidStatus');
-  const billingBody = `<div aria-label="${esc(tr('settings.billingSectionTitle'))}">
-      <div class="setting-row">
-        <div>
-          <strong>${esc(isPaid ? paidTitle : tr('settings.billingFreeStatus'))}</strong>
+  const passSummary = ctx.billing?.getMyPassSummary?.() || {
+    status: (ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser)) ? 'active' : 'none',
+    hasValidPass: ctx.billing ? ctx.billing.isPaidUser() : Boolean(state.isPaidUser),
+    currentPass: null,
+    activePass: null,
+    unusedPass: null,
+    unusedPasses: [],
+    activationDeadline: null,
+    activationDaysRemaining: 0,
+    expiresAt: null,
+    remainingMs: 0
+  };
+  const isPaid = Boolean(passSummary.hasValidPass);
+  const currentPass = passSummary.currentPass;
+  const activePlanName = planNameFor(currentPass?.planId || ctx.billing?.getActivePlanId?.(), tr);
+  const billingSummaryText = passSummary.status === 'unused'
+    ? `${tr('myPass.statusUnused')}${activePlanName ? ` · ${activePlanName}` : ''}`
+    : passSummary.status === 'active'
+      ? `${tr('myPass.statusActive')}${activePlanName ? ` · ${activePlanName}` : ''}`
+      : passSummary.status === 'expired'
+        ? `${tr('myPass.statusExpired')}${activePlanName ? ` · ${activePlanName}` : ''}`
+        : tr('settings.billingFreeStatus');
+
+  const unusedPassMarkup = passSummary.unusedPass
+    ? `<div class="mypass-card is-unused" data-mypass-status="unused">
+        <div class="mypass-card-head">
+          <span class="mypass-status-pill is-unused">${esc(tr('myPass.statusUnused'))}</span>
+          <strong>${esc(planNameFor(passSummary.unusedPass.planId, tr))}</strong>
         </div>
+        <p class="mypass-deadline" data-mypass-activation-deadline>${esc(tr('myPass.activationDeadlineLine', {
+          date: formatPassDate(passSummary.unusedPass.activationDeadline, lang),
+          days: passSummary.activationDaysRemaining
+        }))}</p>
+        <p class="mypass-note">${esc(tr('myPass.unusedHint'))}</p>
+        <p class="mypass-note">${esc(tr('myPass.preloadNote'))}</p>
         <div class="setting-actions">
-          ${!isPaid ? `<button type="button" class="primary compact-btn" data-open-paywall-settings>${esc(tr('settings.billingUpgradeBtn'))}</button>` : ''}
+          <button type="button" class="primary compact-btn" data-activate-pass="${esc(passSummary.unusedPass.id)}">${esc(tr('myPass.activateBtn'))}</button>
+          <button type="button" class="secondary compact-btn" data-open-paywall-settings>${esc(tr('myPass.buyAnotherBtn'))}</button>
+        </div>
+      </div>`
+    : '';
+
+  const activePassMarkup = passSummary.activePass
+    ? `<div class="mypass-card is-active" data-mypass-status="active">
+        <div class="mypass-card-head">
+          <span class="mypass-status-pill is-active">${esc(tr('myPass.statusActive'))}</span>
+          <strong>${esc(planNameFor(passSummary.activePass.planId, tr))}</strong>
+        </div>
+        ${passSummary.expiresAt ? `<p class="mypass-deadline" data-mypass-expires-at>${esc(tr('myPass.expiresAtLine', {
+          date: formatPassDate(passSummary.expiresAt, lang)
+        }))}（${esc(formatRemainingTime(passSummary.remainingMs, tr))}）</p>` : ''}
+        <div class="setting-actions">
+          <button type="button" class="secondary compact-btn" data-open-paywall-settings>${esc(tr('myPass.buyAnotherBtn'))}</button>
           <button type="button" class="secondary compact-btn" data-restore-purchase>${esc(tr('paywall.restoreBtn'))}</button>
         </div>
-      </div>
+      </div>`
+    : '';
+
+  const expiredPassMarkup = !isPaid && passSummary.status === 'expired'
+    ? `<div class="mypass-card is-expired" data-mypass-status="expired">
+        <div class="mypass-card-head">
+          <span class="mypass-status-pill is-expired">${esc(tr('myPass.statusExpired'))}</span>
+          <strong>${esc(activePlanName)}</strong>
+        </div>
+        <p class="mypass-note">${esc(tr('myPass.expiredHint'))}</p>
+        <div class="setting-actions">
+          <button type="button" class="primary compact-btn" data-open-paywall-settings>${esc(tr('myPass.buyAnotherBtn'))}</button>
+          <button type="button" class="secondary compact-btn" data-restore-purchase>${esc(tr('paywall.restoreBtn'))}</button>
+        </div>
+      </div>`
+    : '';
+
+  const freePassMarkup = !isPaid && passSummary.status === 'none'
+    ? `<div class="setting-row">
+        <div>
+          <strong>${esc(tr('settings.billingFreeStatus'))}</strong>
+        </div>
+        <div class="setting-actions">
+          <button type="button" class="primary compact-btn" data-open-paywall-settings>${esc(tr('settings.billingUpgradeBtn'))}</button>
+          <button type="button" class="secondary compact-btn" data-restore-purchase>${esc(tr('paywall.restoreBtn'))}</button>
+        </div>
+      </div>`
+    : '';
+
+  const billingBody = `<div class="mypass-panel" aria-label="${esc(tr('settings.billingSectionTitle'))}">
+      ${activePassMarkup}
+      ${unusedPassMarkup}
+      ${expiredPassMarkup}
+      ${freePassMarkup}
     </div>`;
 
   const languageLabel = SUPPORTED_LANGS.find(item => item.code === lang)?.label || lang.toUpperCase();
@@ -235,7 +338,7 @@ export function settingsTabView(ctx, hasMini) {
       <section class="settings-group" aria-labelledby="settings-group-account">
         <h2 class="settings-group-heading" id="settings-group-account">${esc(tr('settings.groupAccountHeading'))}</h2>
         <div class="settings-accordion-stack">
-          ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: isPaid ? paidTitle : tr('settings.billingFreeStatus'), body: billingBody, kind: 'billing', className: 'billing-status-card'})}
+          ${settingsDisclosure({id: 'settings-billing-panel', title: tr('settings.billingSectionTitle'), summary: billingSummaryText, body: billingBody, kind: 'billing', className: 'billing-status-card'})}
           ${settingsDisclosure({id: 'settings-account-panel', title: tr('auth.sectionTitle'), summary: auth.user ? (auth.user.email || auth.user.id) : tr('auth.guestSummary'), body: accountBody, kind: 'account'})}
         </div>
       </section>
@@ -274,8 +377,19 @@ export function wireSettingsTab(ctx) {
     });
   });
 
-  document.querySelector('[data-open-paywall-settings]')?.addEventListener('click', () => {
-    ctx.openPaywallModal?.({reason: 'general'});
+  document.querySelectorAll('[data-open-paywall-settings]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctx.openPaywallModal?.({reason: 'general'});
+    });
+  });
+  document.querySelectorAll('[data-activate-pass]').forEach(btn => {
+    btn.addEventListener('click', async event => {
+      const target = event.currentTarget;
+      const passId = target?.dataset?.activatePass || null;
+      if (target) target.disabled = true;
+      const ok = await ctx.activateMyPass?.(passId);
+      if (!ok && target && target.isConnected) target.disabled = false;
+    });
   });
   document.querySelectorAll('.billing-status-card [data-restore-purchase]').forEach(btn => {
     btn.addEventListener('click', async event => {

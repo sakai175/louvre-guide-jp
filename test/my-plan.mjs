@@ -309,9 +309,8 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   };
   const billing = createBillingService({storage: mockStorage});
   assert.equal(billing.isPaidUser(), false, 'billing must default to free user');
-  assert.equal(billing.canUseDuration(45), true);
-  for (const m of [90, 120, 150, 180]) {
-    assert.equal(billing.canUseDuration(m), false, `free user must not use ${m}-min course`);
+  for (const m of [45, 90, 120, 150, 180]) {
+    assert.equal(billing.canUseDuration(m), true, `free user must be able to use ${m}-min course`);
   }
   assert.deepEqual([...FREE_AUDIO_WORK_IDS], ['mona', 'victory', 'venus']);
   for (const freeId of ['mona', 'victory', 'venus']) {
@@ -320,9 +319,9 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   for (const lockedId of ['catalog-0001', 'lacemaker', 'marly']) {
     assert.equal(billing.canPlayAudio(lockedId), false, `free user must be blocked from playing ${lockedId}`);
   }
-  assert.equal(billing.canCustomizePlan(), false);
-  assert.equal(billing.canCreateCustomPlan(), false);
-  assert.equal(billing.canUseThemeCourse(), false);
+  assert.equal(billing.canCustomizePlan(), true, 'free user must be able to customize and save plans');
+  assert.equal(billing.canCreateCustomPlan(), true, 'free user must be able to create My Plan');
+  assert.equal(billing.canUseThemeCourse(), true, 'free user must be able to use themed courses');
 
   const openedModals = [];
   const billedCtx = {
@@ -336,36 +335,30 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   };
   const billedActions = createPlanActions(billedCtx);
 
-  // Free course UI: 90–180 min cards are black-inverted (.is-locked-dark) and clickable (NOT disabled)
+  // Free course UI: 45–180 min courses & My Plan are all unlocked for free users
   const freeCourseHtml = courseSelectView(billedCtx);
-  assert.match(freeCourseHtml, /data-pick-minutes="45"[^>]*aria-pressed="true"(?![^>]*disabled)/, 'free tier must select 45-min course');
-  for (const m of [90, 120, 150, 180]) {
+  for (const m of [45, 90, 120, 150, 180]) {
     const match = freeCourseHtml.match(new RegExp(`<button[^>]*data-pick-minutes="${m}"[^>]*>`));
     assert.ok(match, `${m}-min button must exist`);
-    assert.match(match[0], /is-locked-dark/, `${m}-min button must have black-inverted locked class`);
-    assert.doesNotMatch(match[0], /\bdisabled\b/, `${m}-min button must stay clickable (not disabled) so tapping opens paywall modal`);
+    assert.doesNotMatch(match[0], /is-locked-dark/, `${m}-min button must be unlocked for free users`);
   }
-  assert.match(freeCourseHtml, /min="3" max="5"/, 'free tier slider must restrict count to 3..5');
-  assert.match(freeCourseHtml, /class="theme-course-card course-custom-card[^"]*is-locked-feature"[^>]*data-choose-myplan/, 'My Plan card must be marked locked for free users');
+  assert.doesNotMatch(freeCourseHtml, /class="theme-course-card course-custom-card[^"]*is-locked-feature"[^>]*data-choose-myplan/, 'My Plan card must be unlocked for free users');
 
-  // Free user attempting timed 120 min falls back safely to 45 min (3..5 works)
+  // Free user can build timed 120-min route and customize plan freely
   billedActions.chooseTimedCourse(120, 12, {goMap: false, animate: false});
-  assert.equal(store.state.minutes, FREE_DEFAULT_MINUTES);
-  assert.ok(store.state.customTimedIds.length >= 3 && store.state.customTimedIds.length <= 5);
+  assert.equal(store.state.minutes, 120);
+  assert.equal(store.state.customTimedIds.length, 12);
 
-  // Free user attempting customization or My Plan opens paywall modal without mutating state
   const planCountBefore = ctx.currentPlan().ids.length;
-  assert.equal(billedActions.addWorkToActivePlan(extraWork.id, {animate: false}), false);
-  assert.equal(ctx.currentPlan().ids.length, planCountBefore);
-  assert.equal(openedModals.at(-1)?.reason, 'customize');
-
-  billedActions.chooseMyPlan({goMap: false, animate: false});
-  assert.equal(openedModals.at(-1)?.reason, 'myplan');
+  const freeExtra = works.find(w => index.nodes.has(`work:${w.id}`) && !ctx.currentPlan().ids.includes(w.id));
+  assert.equal(billedActions.addWorkToActivePlan(freeExtra.id, {animate: false}), true);
+  assert.equal(ctx.currentPlan().ids.length, planCountBefore + 1);
 
   // Paywall screen, modal, and persistent UAT bar markup checks
   const paywallScreenHtml = paywallView(billedCtx);
   assert.match(paywallScreenHtml, /data-uat-purchase/, 'paywall screen must provide UAT purchase button');
   assert.match(paywallScreenHtml, /data-continue-free/, 'paywall screen must provide continue-free button');
+  assert.match(paywallScreenHtml, /購入から90日以内に利用を開始してください/, 'paywall must clearly show 90-day activation deadline');
   store.state.paywallModal = {open: true, reason: 'audio', workId: 'lacemaker'};
   const modalHtml = paywallModalMarkup(billedCtx);
   assert.match(modalHtml, /data-uat-purchase-modal/, 'paywall modal must provide UAT purchase button');
@@ -374,12 +367,10 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   assert.match(uatFreeHtml, /無料版/, 'UAT bar must indicate Free status');
   assert.match(uatFreeHtml, /data-uat-reset/, 'UAT bar must provide reset button');
 
-  // Audio catalog & 45-min dynamic plan audio unlocking (3 / 4 / 5 selected works all unlocked; non-plan works locked)
+  // Audio catalog & dynamic first-5-works free audio unlocking
   billing.setFreePlanWorkIdsProvider(() => {
-    if (store.state.planMode !== 'preset') return [];
     const active = store.currentPlan();
-    if (!active || active.kind === 'theme' || Number(active.minutes || store.state.minutes) !== FREE_DEFAULT_MINUTES) return [];
-    return active.ids;
+    return Array.isArray(active?.ids) ? active.ids.slice(0, 5) : [];
   });
   for (const targetCount of [3, 4, 5]) {
     billedActions.chooseTimedCourse(45, targetCount, {goMap: false, animate: false});
@@ -397,15 +388,18 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   }
   billing.setFreePlanWorkIdsProvider(null);
 
-  // UAT purchase immediately unlocks all entitlements and persists across reload
+  // UAT purchase creates an unused pass (timer paused) that unlocks audio & pre-download and persists across reload
   const purchaseRes = await billing.purchaseOneTimePass({mode: 'uat'});
   assert.equal(purchaseRes.ok, true);
+  assert.equal(purchaseRes.status, 'unused');
   assert.equal(billing.isPaidUser(), true);
-  assert.equal(JSON.parse(billingStorageMap.get(BILLING_STORAGE_KEY)).isPaidUser, true);
+  assert.equal(JSON.parse(billingStorageMap.get(BILLING_STORAGE_KEY)).passes.length, 1);
   const reloadedBilling = createBillingService({storage: mockStorage});
   assert.equal(reloadedBilling.isPaidUser(), true, 'paid status must persist via localStorage');
+  assert.equal(reloadedBilling.getMyPassSummary().status, 'unused', 'unused status must persist before activation');
   for (const m of [45, 90, 120, 150, 180]) assert.equal(billing.canUseDuration(m), true);
   assert.equal(billing.canPlayAudio('lacemaker'), true);
+  assert.equal(billing.canDownloadAudio('lacemaker'), true);
   assert.equal(billing.canCustomizePlan(), true);
   assert.equal(billing.canCreateCustomPlan(), true);
   assert.equal(billing.canUseThemeCourse(), true);
@@ -413,17 +407,17 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   const paidCourseHtml = courseSelectView(billedCtx);
   assert.doesNotMatch(paidCourseHtml, /is-locked-dark/, 'paid user must see all duration buttons unlocked');
   const uatPaidHtml = uatBarMarkup(billedCtx);
-  assert.match(uatPaidHtml, /有料版/, 'UAT bar must reflect Paid status immediately');
+  assert.match(uatPaidHtml, /未開始/, 'UAT bar must reflect unused status before activation');
 
   // Paid user can use existing 90–180 min core logic unrestricted
   billedActions.chooseTimedCourse(120, 12, {goMap: false, animate: false});
   assert.equal(store.state.minutes, 120);
   assert.equal(store.state.customTimedIds.length, 12);
 
-  // UAT reset reverts cleanly to free
+  // UAT reset reverts cleanly to free (routes stay unlocked, only paid audio locks)
   billing.resetToFree();
   assert.equal(billing.isPaidUser(), false);
-  assert.equal(billing.canUseDuration(90), false);
+  assert.equal(billing.canUseDuration(90), true, 'free user retains full route creation after reset');
   assert.equal(billing.canPlayAudio('lacemaker'), false);
   assert.equal(billing.canPlayAudio('venus'), true);
   store.state.paywallModal = {open: false, reason: 'general', workId: null};

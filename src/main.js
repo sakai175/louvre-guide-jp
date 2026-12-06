@@ -2,12 +2,14 @@ import {APP_NAME} from './app-config.js';
 import {detectBrowserLang, ensureWorkLocale, getLangMeta, normalizeLang, setLang, t} from './i18n.js';
 import {indexNavigationGraph, navigationStateFromRoute} from './navigation.js';
 import {timeCourseBounds} from './my-plan.js';
-import {BILLING_STORAGE_KEY, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
+import {BILLING_STORAGE_KEY, FREE_AUDIO_MAX_COUNT, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
+import {createPassBackendClient} from './app/pass-backend.js';
 import {createAppStore, readPersistedState, SESSION_PROGRESS_KEY, STORAGE_KEY} from './app/state.js';
 import {bottomTabsMarkup, createNoticeController, esc, noticeMarkup, wireNoticeToast} from './app/ui-helpers.js';
 import {createAudioController} from './app/audio-controller.js';
+import {createAudioAnalyticsClient} from './app/audio-analytics.js';
 import {createPlanActions} from './app/plan-actions.js';
-import {createAuthSyncController} from './app/cloud-sync.js';
+import {AUTH_STORAGE_KEY, createAuthSyncController} from './app/cloud-sync.js';
 import {parseSharedPlanInput, readPendingSharedPlan, savePendingSharedPlan} from './app/plan-share.js';
 import {authGateView, wireAuthGate} from './views/auth-gate.js';
 import {courseSelectView, languageSelectView, wireCourseSelect} from './views/course-select.js';
@@ -221,14 +223,27 @@ for (const work of works) {
 
 const navigationIndex = indexNavigationGraph(navigationGraph);
 let storeReady = false;
+const readAuthAccessToken = () => {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.access_token === 'string' && parsed.access_token ? parsed.access_token : null;
+  } catch {
+    return null;
+  }
+};
+const passBackend = createPassBackendClient({getAccessToken: readAuthAccessToken});
 const billing = createBillingService({
+  passBackend,
   onChange: status => {
     if (!storeReady) return;
-    if (store.state.isPaidUser !== Boolean(status?.isPaidUser)) {
-      store.state.isPaidUser = Boolean(status?.isPaidUser);
+    const nextPaid = Boolean(status?.isPaidUser);
+    if (store.state.isPaidUser !== nextPaid) {
+      store.state.isPaidUser = nextPaid;
       store.persistState();
-      render({skipTransition: true});
     }
+    render({skipTransition: true});
   }
 });
 
@@ -246,14 +261,10 @@ const store = createAppStore({
 });
 storeReady = true;
 
-// 無料版の45分コースに組み込まれている作品（3〜5作品）の音声ガイドをすべて許可する
+// 無料版の音声ガイドは45分コース分（現在のプランの先頭最大5作品）のみ解放する
 billing.setFreePlanWorkIdsProvider(() => {
-  const {state} = store;
-  if (state.planMode !== 'preset') return [];
   const plan = store.currentPlan();
-  if (!plan || plan.kind === 'theme') return [];
-  if (Number(plan.minutes || state.minutes) !== FREE_DEFAULT_MINUTES) return [];
-  return Array.isArray(plan.ids) ? plan.ids.slice(0, FREE_COUNT_BOUNDS.max) : [];
+  return Array.isArray(plan?.ids) ? plan.ids.slice(0, FREE_AUDIO_MAX_COUNT) : [];
 });
 
 const notices = createNoticeController(store.state);
@@ -355,6 +366,21 @@ async function completeUatPurchase({fromPhase = null, planId = null} = {}) {
   return finalizePaidUnlock({fromPhase, noticeKey: 'paywall.unlockedNotice'});
 }
 
+async function activateMyPass(passId = null) {
+  const res = await billing.activatePass({passId, reason: 'manual'});
+  if (res?.ok) {
+    notices.setNotice(t('paywall.passActivatedNotice', null, store.state.lang), false, 4200);
+    render({skipTransition: true});
+    return true;
+  }
+  const msgKey = res?.reason === 'activation_expired'
+    ? 'paywall.passActivationExpiredNotice'
+    : 'paywall.passActivateFailedNotice';
+  notices.setNotice(t(msgKey, null, store.state.lang), true, 4200);
+  render({skipTransition: true});
+  return false;
+}
+
 function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
   pendingPaywallAction = null;
   billing.resetToFree();
@@ -362,40 +388,8 @@ function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
   state.isPaidUser = false;
   if (resetSeenPaywall) state.hasSeenPaywall = false;
   state.paywallModal = {open: false, reason: 'general', workId: null};
-  state.planEditOpen = false;
-  state.planAddOpen = false;
-  state.planAddMode = null;
-  state.planAddSelected = [];
-  state.catalogAddWorkId = null;
-  state.draftMinutes = FREE_DEFAULT_MINUTES;
-  state.draftCount = FREE_COUNT_BOUNDS.recommended;
 
-  // 有料限定コース（90〜180分・テーマ・マイプラン・編集済みルート）が有効な場合は45分コースへ安全に復帰する
-  const activePlan = store.currentPlan();
-  const needsCourseReset = state.planMode === 'myplan'
-    || (state.planMode === 'preset' && (
-      activePlan.kind === 'theme'
-      || !billing.canUseDuration(activePlan.minutes || state.minutes)
-      || Array.isArray(state.routeEdits?.[state.routeId])
-      || (state.optionalWorkIds?.[activePlan.id]?.length > 0)
-      || activePlan.ids.length > FREE_COUNT_BOUNDS.max
-    ));
-  if (needsCourseReset) {
-    state.planMode = 'preset';
-    state.routeId = `preset-${FREE_DEFAULT_MINUTES}`;
-    state.minutes = FREE_DEFAULT_MINUTES;
-    state.customTimedIds = null;
-    state.customTimedMinutes = null;
-    delete state.routeEdits[state.routeId];
-    delete state.optionalWorkIds[state.routeId];
-    const ids = store.routableIds();
-    state.navigation = navigationStateFromRoute(navigationIndex, ids);
-    state.selected = ids[0] ?? works[0]?.id ?? null;
-    const entrance = navigationIndex.nodes.get('entrance:pyramid:fm2');
-    state.floor = Number.isFinite(entrance?.floor) ? entrance.floor : -2;
-  }
-
-  // 45分コース対象外の有料音声を再生中だった場合は安全に停止する
+  // 無料対象外の有料音声を再生中だった場合は安全に停止する（ルート作成・保存機能は無料版でも維持）
   const activeAudioId = state.player?.workId || state.playing;
   if (activeAudioId && !billing.canPlayAudio(activeAudioId)) {
     ctx.audio?.closeMiniPlayer?.();
@@ -436,6 +430,7 @@ const ctx = {
   completeStorePurchase,
   restoreStorePurchases,
   completeUatPurchase,
+  activateMyPass,
   resetUatBilling,
   handleDeviceSessionEvicted,
   resolvePostPaywallPhase,
@@ -456,6 +451,7 @@ const ctx = {
   render
 };
 
+ctx.analytics = createAudioAnalyticsClient();
 ctx.audio = createAudioController(ctx);
 ctx.planActions = createPlanActions(ctx);
 ctx.cloudSync = createAuthSyncController(ctx);
@@ -470,6 +466,7 @@ billing.initialize({appUserId: store.state.auth?.user?.id || null}).then(initRes
 
 // 1アカウント1端末ルール：フォアグラウンド復帰時にサーバー側のアクティブ端末IDを照合する
 const verifyDeviceOnForeground = () => {
+  void billing.syncBackendPasses();
   if (!store.state.auth?.user) return;
   ctx.cloudSync?.verifyActiveDevice?.({trigger: 'foreground'}).catch(() => {});
 };
@@ -1019,11 +1016,13 @@ if ('serviceWorker' in navigator) {
   }
 }
 
-window.addEventListener('online', () => { ctx.state.offline = false; ctx.cloudSync.flushPending(); render(); });
+window.addEventListener('online', () => { ctx.state.offline = false; ctx.cloudSync.flushPending(); void ctx.analytics.flush(); render(); });
 window.addEventListener('offline', () => { ctx.state.offline = true; render(); });
 
 ctx.audio.player.addEventListener('timeupdate', ctx.audio.syncSeekBars);
 ctx.audio.player.addEventListener('loadedmetadata', ctx.audio.syncSeekBars);
+ctx.audio.player.addEventListener('durationchange', ctx.audio.syncSeekBars);
+ctx.audio.player.addEventListener('canplay', ctx.audio.syncSeekBars);
 ctx.audio.player.addEventListener('pause', () => {
   if (ctx.state.playing && ctx.audio.player.paused) {
     ctx.audio.saveCurrentPosition({persist: true});
@@ -1038,10 +1037,14 @@ ctx.audio.player.addEventListener('play', () => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') ctx.audio.saveCurrentPosition({persist: true});
+  if (document.visibilityState === 'hidden') {
+    ctx.audio.saveCurrentPosition({persist: true});
+    ctx.audio.flushAnalyticsSession({keepalive: true});
+  }
 });
 window.addEventListener('pagehide', () => {
   ctx.audio.saveCurrentPosition({persist: true});
+  ctx.audio.flushAnalyticsSession({keepalive: true});
 });
 window.addEventListener('keydown', event => {
   if (!event.repeat && (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'r') {
@@ -1065,7 +1068,8 @@ window.addEventListener('keydown', event => {
 
 const downloadsPromise = Promise.all([
   ctx.audio.loadDownloads(),
-  ctx.cloudSync.init()
+  ctx.cloudSync.init(),
+  ctx.analytics.flush()
 ]);
 
 if (!skipSplashImmediate) {

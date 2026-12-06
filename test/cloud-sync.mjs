@@ -6,6 +6,11 @@ import {
   mergeLocalAndCloudState,
   parseAuthHash
 } from '../src/app/cloud-sync.js';
+import {
+  ANALYTICS_QUEUE_KEY,
+  buildAudioAnalyticsEvent,
+  createAudioAnalyticsClient
+} from '../src/app/audio-analytics.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -16,8 +21,9 @@ function createMemoryStorage() {
   };
 }
 
-// 1. Default config stays safely disabled (guest-only mode without errors)
-assert.equal(isSupabaseConfigured(), false, 'default empty Supabase config must stay disabled');
+// 1. Empty config stays safely disabled; configured URL + publishable key enables Supabase
+assert.equal(isSupabaseConfigured({url: '', anonKey: ''}), false, 'empty Supabase config must stay disabled');
+assert.equal(isSupabaseConfigured(), true, 'configured Supabase URL and publishable key must be detected');
 assert.equal(isSupabaseConfigured({url: 'https://demo.supabase.co', anonKey: 'sb_publishable_demo'}), true);
 assert.equal(isSupabaseConfigured({url: 'invalid-url', anonKey: 'key'}), false);
 
@@ -219,4 +225,83 @@ assert.match(authGateSrc, /data-continue-guest/, 'guest login option must be off
 assert.match(authGateSrc, /data-signin-google/, 'Google sign-in must be offered on initial auth gate');
 assert.match(authGateSrc, /data-signin-email/, 'Email magic-link sign-in must be offered on initial auth gate');
 
-console.log('supabase auth & cloud sync contract: passed');
+// 7. Anonymous audio analytics contract (offline queue, idempotent batch flush, retry, schema views)
+const disabledAnalytics = createAudioAnalyticsClient({url: '', anonKey: '', storage: createMemoryStorage()});
+assert.equal(disabledAnalytics.isConfigured(), false);
+assert.equal(disabledAnalytics.trackPlay({workId: 'mona', lang: 'ja', durationSec: 127.6}), null);
+
+const sampleEvent = buildAudioAnalyticsEvent({
+  workId: 'mona',
+  lang: 'fr',
+  eventType: 'stop',
+  playedSec: 35.7,
+  durationSec: 71.4,
+  playbackRate: 1.25,
+  platform: 'ios'
+});
+assert.match(sampleEvent.event_id, /^[0-9a-f-]{36}$/i);
+assert.equal(sampleEvent.work_id, 'mona');
+assert.equal(sampleEvent.lang, 'fr');
+assert.equal(sampleEvent.event_type, 'stop');
+assert.equal(sampleEvent.completion_ratio, 0.5);
+assert.equal(sampleEvent.platform, 'ios');
+assert.equal('user_id' in sampleEvent, false, 'analytics events must stay anonymous without user_id');
+assert.equal('device_id' in sampleEvent, false, 'analytics events must stay anonymous without device_id');
+assert.equal(buildAudioAnalyticsEvent({workId: 'mona', eventType: 'invalid'}), null);
+
+let onlineFlag = false;
+let shouldFailOnce = true;
+const analyticsRequests = [];
+const analyticsStorage = createMemoryStorage();
+const analyticsClient = createAudioAnalyticsClient({
+  url: 'https://demo.supabase.co',
+  anonKey: 'sb_publishable_demo',
+  storage: analyticsStorage,
+  platform: 'web',
+  flushDelayMs: 0,
+  isOnline: () => onlineFlag,
+  fetchImpl: async (url, init = {}) => {
+    analyticsRequests.push({
+      url: String(url),
+      method: init.method,
+      headers: init.headers,
+      body: JSON.parse(init.body)
+    });
+    if (shouldFailOnce) {
+      shouldFailOnce = false;
+      return {ok: false, status: 503};
+    }
+    return {ok: true, status: 201};
+  }
+});
+
+analyticsClient.trackPlay({workId: 'mona', lang: 'ja', durationSec: 127.6, playbackRate: 1.0});
+analyticsClient.trackStop({workId: 'mona', lang: 'ja', playedSec: 0.4, durationSec: 127.6}); // <1s ignored
+analyticsClient.trackComplete({workId: 'mona', lang: 'ja', playedSec: 127.6, durationSec: 127.6, playbackRate: 1.0});
+analyticsClient.trackSave({workId: 'venus', lang: 'en', durationSec: 87.8});
+assert.equal(analyticsClient.getQueue().length, 3, 'offline events must queue in storage without sub-1s stops');
+assert.ok(analyticsStorage.getItem(ANALYTICS_QUEUE_KEY), 'queue must persist in storage');
+assert.equal(analyticsRequests.length, 0, 'no network request while offline');
+
+onlineFlag = true;
+const firstFlush = await analyticsClient.flush();
+assert.equal(firstFlush.sent, 0);
+assert.equal(firstFlush.remaining, 3, '503 failure must keep events queued for retry');
+
+const retryFlush = await analyticsClient.flush();
+assert.equal(retryFlush.sent, 3);
+assert.equal(retryFlush.remaining, 0, 'successful flush must drain queued events');
+assert.equal(analyticsStorage.getItem(ANALYTICS_QUEUE_KEY), null);
+const sentReq = analyticsRequests.at(-1);
+assert.equal(sentReq.url, 'https://demo.supabase.co/rest/v1/audio_play_events?on_conflict=event_id');
+assert.match(sentReq.headers.Prefer, /resolution=ignore-duplicates/);
+assert.deepEqual(sentReq.body.map(e => e.event_type), ['play', 'complete', 'save']);
+
+assert.match(schema, /create table if not exists public\.audio_play_events/i, 'schema must define audio_play_events table');
+assert.match(schema, /alter table public\.audio_play_events enable row level security/i, 'audio_play_events must enable RLS');
+assert.match(schema, /grant select, insert on table public\.audio_play_events to anon, authenticated/i, 'audio_play_events must grant anon/authenticated insert permission');
+assert.match(schema, /create or replace view public\.audio_stats_by_work_lang[\s\S]*security_invoker = true/i);
+assert.match(schema, /create or replace view public\.audio_stats_by_work[\s\S]*security_invoker = true/i);
+assert.match(schema, /create or replace view public\.audio_stats_daily[\s\S]*security_invoker = true/i);
+
+console.log('supabase auth, cloud sync & anonymous audio analytics contract: passed');

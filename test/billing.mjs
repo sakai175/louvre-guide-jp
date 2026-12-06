@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import {BILLING_PLAN_IDS, resolveBillingConfig} from '../src/billing-config.js';
+import {readFile} from 'node:fs/promises';
+import {BILLING_PLANS, BILLING_PLAN_IDS, PASS_ACTIVATION_WINDOW_DAYS, resolveBillingConfig} from '../src/billing-config.js';
 import {createRevenueCatProvider, detectBillingPlatform} from '../src/app/billing-provider.js';
-import {createBillingService} from '../src/app/billing.js';
+import {createPassBackendClient} from '../src/app/pass-backend.js';
+import {PASS_STATUS, createBillingService} from '../src/app/billing.js';
 import {createAuthSyncController, getOrCreateDeviceId} from '../src/app/cloud-sync.js';
 import {paywallModalMarkup, paywallView, uatBarMarkup} from '../src/views/paywall.js';
+import {settingsTabView} from '../src/views/settings-tab.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -32,6 +35,11 @@ assert.equal(
   'Capacitor web mode must be detected as web'
 );
 assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass IDs must be day1, day3, annual');
+assert.equal(PASS_ACTIVATION_WINDOW_DAYS, 90, 'activation deadline must be 90 days across all passes');
+for (const planId of BILLING_PLAN_IDS) {
+  assert.equal(BILLING_PLANS[planId].billingType, 'consumable', `${planId} must be configured as consumable`);
+  assert.equal(BILLING_PLANS[planId].activationWindowDays, 90, `${planId} must use 90-day activation window`);
+}
 
 // 2. iOS (App Store) 3プラン＋現地通貨自動表示（USD）＋購入＆復元
 {
@@ -179,12 +187,42 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   assert.equal(cancelRes.ok, false);
   assert.equal(cancelRes.cancelled, true);
 
-  // 1日パス（24時間）を UAT モードで解放 → 24時間経過後に自動ロック復帰すること
-  await billing.purchasePass({mode: 'uat', planId: 'day1'});
+  // 24時間パス（day1）を UAT モードで購入 → 購入直後は unused（タイマー停止・90日有効化期限）
+  const bought = await billing.purchasePass({mode: 'uat', planId: 'day1'});
+  assert.equal(bought.ok, true);
+  assert.equal(bought.status, PASS_STATUS.UNUSED, 'newly purchased pass must start in unused status');
   assert.equal(billing.isPaidUser(), true);
   assert.equal(billing.getActivePlanId(), 'day1');
+  assert.equal(billing.getMyPassSummary().expiresAt, null, 'unused pass must not start expiry countdown yet');
+  assert.equal(billing.getMyPassSummary().activationDaysRemaining, 90);
+  // 事前ダウンロードおよび無料音声再生ではタイマーを進めない
+  assert.equal(billing.canDownloadAudio('lacemaker'), true, 'unused pass holder must be allowed to pre-download paid audio');
+  const freePlayRes = await billing.ensurePassActivatedForAudio('mona');
+  assert.equal(freePlayRes.ok, true);
+  assert.equal(freePlayRes.activatedNow, false, 'playing free audio must not activate the pass');
+  assert.equal(billing.getMyPassSummary().status, PASS_STATUS.UNUSED);
+  // 初めて有料音声を再生した瞬間に active へ遷移し、24時間のカウントダウン開始
+  fakeNow += 5 * 24 * 3600 * 1000; // 購入から5日後
+  const paidPlayRes = await billing.ensurePassActivatedForAudio('lacemaker');
+  assert.equal(paidPlayRes.ok, true);
+  assert.equal(paidPlayRes.activatedNow, true, 'first paid audio play must activate the pass');
+  assert.equal(billing.getMyPassSummary().status, PASS_STATUS.ACTIVE);
+  assert.ok(billing.getMyPassSummary().expiresAt, 'active pass must have expiresAt');
+  // 有効化から25時間後に自動的に expired へ遷移すること
   fakeNow += 25 * 3600 * 1000;
-  assert.equal(billing.isPaidUser(), false, 'expired 1-day pass must automatically revert to locked state');
+  assert.equal(billing.isPaidUser(), false, 'expired 24-hour pass must automatically revert to locked state');
+  assert.equal(billing.getMyPassSummary().status, PASS_STATUS.EXPIRED);
+
+  // 未使用のまま90日経過すると自動的に expired へ遷移すること
+  billing.resetToFree();
+  await billing.purchasePass({mode: 'uat', planId: 'annual'});
+  assert.equal(billing.getMyPassSummary().status, PASS_STATUS.UNUSED);
+  fakeNow += 91 * 24 * 3600 * 1000;
+  assert.equal(billing.isPaidUser(), false, 'unused pass older than 90 days must expire automatically');
+  assert.equal(billing.getMyPassSummary().status, PASS_STATUS.EXPIRED);
+  const expiredActivate = await billing.activatePass({reason: 'manual'});
+  assert.equal(expiredActivate.ok, false);
+  assert.equal(expiredActivate.status, PASS_STATUS.EXPIRED);
 }
 
 // 4. Web (Stripe Adaptive Pricing / @revenuecat/purchases-js) 3プラン購入＆復元
@@ -266,18 +304,23 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   const pwDev = paywallView(baseCtx(billingDev));
   const modalDev = paywallModalMarkup(baseCtx(billingDev));
   const barDev = uatBarMarkup(baseCtx(billingDev));
-  // 比較表の6項目と無料版の評価順（○ → ○ → △ → × → × → ×）を検証
+  // 比較表の5項目（無料版はルート作成・保存が○、音声再生・事前保存のみ△）を検証
   const freeMarks = [...pwDev.matchAll(/<td class="col-free"><span class="compare-mark[^"]*">([^<]+)<\/span>/g)].map(m => m[1]);
-  assert.deepEqual(freeMarks, ['○', '○', '△', '×', '×', '×'], 'comparison table must strictly follow Free-tier order ○ -> ○ -> △ -> × -> × -> ×');
+  assert.deepEqual(freeMarks, ['○', '○', '○', '△', '△'], 'comparison table must reflect free routes (○) and audio-only limits (△)');
   assert.doesNotMatch(pwDev, /全200作品の音声ガイドと自由なルートを解放/, 'paywall hero heading must be removed');
   assert.match(pwDev, />館内マップ<\/th>/);
-  assert.match(pwDev, />45分コース<\/th>/);
-  assert.match(pwDev, />音声ガイド<\/th>/);
-  assert.match(pwDev, />コースの時間調整<\/th>/);
-  assert.match(pwDev, />テーマ別コース<\/th>/);
-  assert.match(pwDev, />マイプランの作成<\/th>/);
+  assert.match(pwDev, />ルート作成・時間調整<\/th>/);
+  assert.match(pwDev, />ルート保存・マイプラン<\/th>/);
+  assert.match(pwDev, />音声ガイド再生<\/th>/);
+  assert.match(pwDev, />事前ダウンロード<\/th>/);
+  assert.match(pwDev, /24時間パス/);
+  assert.match(pwDev, /72時間パス/);
+  assert.match(pwDev, /年間パス/);
+  // 購入確認画面とプラン選択カードの両方に「購入から90日以内に利用を開始してください」が明記されていること
+  const deadlineMentions = pwDev.match(/購入から90日以内に利用を開始してください/g) || [];
+  assert.ok(deadlineMentions.length >= 4, '90-day activation deadline must appear on all 3 plan cards and the purchase confirmation area');
+  assert.match(modalDev, /購入から90日以内に利用を開始してください/, 'paywall modal must display 90-day activation deadline');
   assert.ok(pwDev.indexOf('data-continue-free') < pwDev.indexOf('data-restore-purchase'), 'restore button must appear below the free plan button');
-  assert.doesNotMatch(pwDev, /paywall-plan-duration|paywall-plan-note/, 'plan cards must show only plan name and price without extra descriptions');
   assert.match(pwDev, /data-select-billing-plan="day1"/);
   assert.match(pwDev, /data-select-billing-plan="day3"/);
   assert.match(pwDev, /data-select-billing-plan="annual"/);
@@ -285,6 +328,42 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   assert.match(pwDev, /data-uat-quick-plan="annual"/);
   assert.match(modalDev, /data-uat-purchase-modal/);
   assert.match(barDev, /data-uat-reset/);
+
+  // マイパス画面（settings-tab.js）：未開始パスの有効化期限（残り日数＋日付）と有効化ボタンを表示
+  const unusedPassStorage = createMemoryStorage();
+  const fixedNow = Date.parse('2026-12-06T00:00:00Z');
+  const myPassBilling = createBillingService({storage: unusedPassStorage, env: {}, now: () => fixedNow});
+  await myPassBilling.purchasePass({mode: 'uat', planId: 'day3'});
+  const settingsHtml = settingsTabView({
+    state: {
+      lang: 'ja',
+      themeMode: 'system',
+      largeText: false,
+      playbackRate: 1.0,
+      autoPlayNext: false,
+      preferElevator: false,
+      offline: false,
+      downloaded: new Set(),
+      bulkDownload: {active: false, done: 0, total: 0},
+      auth: {configured: true, user: null, status: 'idle', emailDraft: '', pending: false, message: '', error: ''},
+      isPaidUser: true
+    },
+    sources: {checkedAt: '2026-12-06', officialMap: '#', availability: '#'},
+    imageCredits: [],
+    currentPlan: () => ({label: '90分コース', ids: ['mona']}),
+    planWorks: () => [],
+    preferredLengthFor: () => 60,
+    billing: myPassBilling
+  }, false);
+  assert.match(settingsHtml, /マイパス/, 'settings must include My Pass section');
+  assert.match(settingsHtml, /data-mypass-status="unused"/, 'My Pass must display unused pass card');
+  assert.match(settingsHtml, /data-mypass-activation-deadline[^>]*>有効化期限：2027\/03\/06（あと90日）/, 'My Pass must show activation deadline date and remaining days');
+  assert.match(settingsHtml, /data-activate-pass=/, 'My Pass must show manual Activate Pass button');
+
+  // 手動有効化（「パスを有効化する」ボタン相当）で active に遷移すること
+  const manualAct = await myPassBilling.activatePass({reason: 'manual'});
+  assert.equal(manualAct.ok, true);
+  assert.equal(myPassBilling.getMyPassSummary().status, PASS_STATUS.ACTIVE);
 
   const billingProd = createBillingService({storage, env: {}, config: {enableDebugBilling: false}});
   assert.equal(billingProd.isDevTestControlsEnabled(), false);
@@ -358,4 +437,86 @@ assert.deepEqual([...BILLING_PLAN_IDS], ['day1', 'day3', 'annual'], '3-tier pass
   assert.equal(lastNotice, '別の端末でログインされたためログアウトしました');
 }
 
-console.log('3-tier multi-platform billing + dynamic currency + 1-device enforcement + UAT toggle: passed');
+// 7. Supabase バックエンド共通パス管理（unused / active / expired）RPC 連携＆スキーマ契約
+{
+  const rpcCalls = [];
+  const backend = createPassBackendClient({
+    url: 'https://demo.supabase.co',
+    anonKey: 'sb_publishable_demo',
+    getAccessToken: () => 'jwt-token',
+    fetchImpl: async (url, init = {}) => {
+      const body = init.body ? JSON.parse(init.body) : {};
+      rpcCalls.push({url: String(url), body});
+      if (String(url).endsWith('/rpc/register_user_pass')) {
+        return {
+          ok: true,
+          json: async () => ({
+            id: '11111111-1111-4111-8111-111111111111',
+            plan_id: body.p_plan_id,
+            status: 'unused',
+            platform: body.p_platform,
+            provider: body.p_provider,
+            purchased_at: '2026-12-06T00:00:00Z',
+            activation_deadline: '2027-03-06T00:00:00Z',
+            activated_at: null,
+            expires_at: null
+          })
+        };
+      }
+      if (String(url).endsWith('/rpc/activate_user_pass')) {
+        return {
+          ok: true,
+          json: async () => ({
+            id: body.p_pass_id,
+            plan_id: 'day3',
+            status: 'active',
+            platform: 'ios',
+            provider: 'revenuecat-ios',
+            purchased_at: '2026-12-06T00:00:00Z',
+            activation_deadline: '2027-03-06T00:00:00Z',
+            activated_at: '2026-12-10T09:00:00Z',
+            expires_at: '2026-12-13T09:00:00Z'
+          })
+        };
+      }
+      if (String(url).endsWith('/rpc/sync_user_passes')) {
+        return {
+          ok: true,
+          json: async () => ([{
+            id: '11111111-1111-4111-8111-111111111111',
+            plan_id: 'day3',
+            status: 'active',
+            platform: 'ios',
+            provider: 'revenuecat-ios',
+            purchased_at: '2026-12-06T00:00:00Z',
+            activation_deadline: '2027-03-06T00:00:00Z',
+            activated_at: '2026-12-10T09:00:00Z',
+            expires_at: '2026-12-13T09:00:00Z'
+          }])
+        };
+      }
+      return {ok: false, status: 404};
+    }
+  });
+
+  const reg = await backend.registerPass({planId: 'day3', platform: 'ios', provider: 'revenuecat-ios'});
+  assert.equal(reg.ok, true);
+  assert.equal(reg.pass.status, 'unused');
+  const act = await backend.activatePass(reg.pass.id);
+  assert.equal(act.ok, true);
+  assert.equal(act.pass.status, 'active');
+  const synced = await backend.syncPasses();
+  assert.equal(synced.ok, true);
+  assert.equal(synced.passes.length, 1);
+  assert.equal(synced.passes[0].status, 'active');
+  assert.equal(rpcCalls.length, 3);
+
+  const schemaSql = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  assert.match(schemaSql, /create table if not exists public\.user_passes/i);
+  assert.match(schemaSql, /check \(status in \('unused', 'active', 'expired'\)\)/i);
+  assert.match(schemaSql, /create or replace function public\.register_user_pass/i);
+  assert.match(schemaSql, /create or replace function public\.activate_user_pass/i);
+  assert.match(schemaSql, /create or replace function public\.sync_user_passes/i);
+}
+
+console.log('3-tier consumable activation-based billing + My Pass + backend sync + 1-device enforcement: passed');

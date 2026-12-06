@@ -16,6 +16,71 @@ export function createAudioController(ctx) {
   player.playbackRate = ctx.state.playbackRate;
   let playbackSerial = 0;
   let lastSavedPersistMs = 0;
+  let activeAnalytics = null;
+  const knownDurations = new Map();
+
+  function finalizeAnalyticsSession({completed = false, keepalive = false} = {}) {
+    if (!activeAnalytics) {
+      if (keepalive) void ctx.analytics?.flush?.({keepalive: true});
+      return;
+    }
+    const {workId, lang} = activeAnalytics;
+    const dur = getKnownDuration(workId, lang) || (Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0);
+    if (completed && !activeAnalytics.completed) {
+      activeAnalytics.completed = true;
+      activeAnalytics.stopReported = true;
+      ctx.analytics?.trackComplete?.({
+        workId,
+        lang,
+        playedSec: dur || (Number.isFinite(player.currentTime) ? player.currentTime : 0),
+        durationSec: dur,
+        playbackRate: ctx.state.playbackRate
+      });
+    } else if (!completed && !activeAnalytics.completed && !activeAnalytics.stopReported) {
+      const played = Number.isFinite(player.currentTime) ? player.currentTime : 0;
+      if (played >= 1) {
+        activeAnalytics.stopReported = true;
+        ctx.analytics?.trackStop?.({
+          workId,
+          lang,
+          playedSec: played,
+          durationSec: dur,
+          playbackRate: ctx.state.playbackRate
+        });
+      }
+    }
+    if (keepalive) void ctx.analytics?.flush?.({keepalive: true});
+  }
+
+  function durationCacheKey(id, lang = ctx.state.lang) {
+    return `${id}:${normalizeLang(lang)}`;
+  }
+
+  function rememberDuration(id, lang, seconds) {
+    if (!id || !Number.isFinite(seconds) || seconds <= 0) return;
+    knownDurations.set(durationCacheKey(id, lang), seconds);
+  }
+
+  function getKnownDuration(id, lang = ctx.state.lang) {
+    if (!id) return 0;
+    const code = normalizeLang(lang);
+    const matchesLivePlayer = ctx.state.audio === player
+      && ctx.state.player.workId === id
+      && (!player.dataset?.audioLang || player.dataset.audioLang === code)
+      && Number.isFinite(player.duration)
+      && player.duration > 0;
+    if (matchesLivePlayer) {
+      rememberDuration(id, code, player.duration);
+      return player.duration;
+    }
+    const cached = knownDurations.get(`${id}:${code}`);
+    if (Number.isFinite(cached) && cached > 0) return cached;
+    const sourceInfo = ctx.audioSourceFor?.(id, null, code);
+    if (Number.isFinite(sourceInfo?.duration) && sourceInfo.duration > 0) {
+      return sourceInfo.duration;
+    }
+    return 0;
+  }
 
   function trackKey(id, length) {
     return `${id}-${length}`;
@@ -63,7 +128,11 @@ export function createAudioController(ctx) {
     const id = ctx.state.player.workId;
     const len = Number(player.dataset?.audioLength) || (id && ctx.byId[id] ? ctx.preferredLengthFor(ctx.byId[id]) : 0);
     if (!id || !len) return;
-    writePosition(id, len, player.currentTime, player.duration, {persist});
+    const activeLang = player.dataset?.audioLang || ctx.state.lang;
+    const resolvedDuration = Number.isFinite(player.duration) && player.duration > 0
+      ? player.duration
+      : getKnownDuration(id, activeLang);
+    writePosition(id, len, player.currentTime, resolvedDuration, {persist});
   }
 
   function clearSavedPosition(id, length) {
@@ -106,26 +175,32 @@ export function createAudioController(ctx) {
   }
 
   function syncSeekBars() {
-    const duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+    const activeId = ctx.state.player.workId;
+    const activeLang = player.dataset?.audioLang || normalizeLang(ctx.state.lang);
+    const liveDuration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+    if (activeId && liveDuration > 0) {
+      rememberDuration(activeId, activeLang, liveDuration);
+    }
+    const duration = liveDuration || (activeId ? getKnownDuration(activeId, activeLang) : 0);
     const current = Number.isFinite(player.currentTime) ? player.currentTime : 0;
-    if (ctx.state.player.workId && current > 0 && duration > 0) {
+    if (activeId && current > 0 && duration > 0) {
       saveCurrentPosition({persist: false});
     }
-    const ratio = duration > 0 ? Math.round((current / duration) * 1000) : 0;
+    const ratio = duration > 0 ? Math.min(1000, Math.round((current / duration) * 1000)) : 0;
     document.querySelectorAll('[data-seek]').forEach(input => {
       const targetId = input.dataset.seekWork;
-      if ((!targetId || targetId === ctx.state.player.workId) && !input.dataset.seekDragging) {
+      if ((!targetId || targetId === activeId) && !input.dataset.seekDragging) {
         input.value = String(ratio);
         input.style.setProperty('--seek-pct', `${(ratio / 10).toFixed(1)}%`);
       }
     });
     document.querySelectorAll('[data-time-current]').forEach(el => {
       const targetId = el.dataset.timeWork;
-      if (!targetId || targetId === ctx.state.player.workId) el.textContent = formatClock(current);
+      if (!targetId || targetId === activeId) el.textContent = formatClock(current);
     });
     document.querySelectorAll('[data-time-total]').forEach(el => {
       const targetId = el.dataset.timeWork;
-      if (!targetId || targetId === ctx.state.player.workId) el.textContent = duration > 0 ? formatClock(duration) : '--:--';
+      if (!targetId || targetId === activeId) el.textContent = duration > 0 ? formatClock(duration) : '--:--';
     });
   }
 
@@ -142,7 +217,7 @@ export function createAudioController(ctx) {
     const saved = getSavedPosition(targetId, length);
     const baseTime = saved ? saved.time : 0;
     if (baseTime <= 0 && deltaSeconds < 0) return;
-    const estDur = saved ? saved.duration : length;
+    const estDur = getKnownDuration(targetId, ctx.state.lang) || (saved ? saved.duration : length);
     const nextTime = Math.max(0, Math.min(estDur - 1, baseTime + deltaSeconds));
     void toggleAudio(targetId, length, {startAt: nextTime});
   }
@@ -165,7 +240,8 @@ export function createAudioController(ctx) {
     if (autoPlay) {
       void toggleAudio(targetId, length, {startRatio: clamped});
     } else {
-      writePosition(targetId, length, length * clamped, length, {persist: true});
+      const estDur = getKnownDuration(targetId, ctx.state.lang) || length;
+      writePosition(targetId, length, estDur * clamped, estDur, {persist: true});
       ctx.render();
     }
   }
@@ -234,6 +310,8 @@ export function createAudioController(ctx) {
   }
 
   function switchPausedMiniTrack(nextId) {
+    finalizeAnalyticsSession();
+    activeAnalytics = null;
     saveCurrentPosition({persist: true});
     player.pause();
     player.removeAttribute('src');
@@ -333,6 +411,8 @@ export function createAudioController(ctx) {
   }
 
   function closeMiniPlayer() {
+    finalizeAnalyticsSession();
+    activeAnalytics = null;
     saveCurrentPosition({persist: true});
     playbackSerial += 1;
     player.pause();
@@ -422,6 +502,23 @@ export function createAudioController(ctx) {
       const allowed = await ctx.cloudSync.verifyActiveDevice({trigger: 'audio', force: true});
       if (!allowed) return;
     }
+    // 仕様3：初めて有料音声を再生する瞬間に未開始（unused）パスを自動アクティベートする
+    if (ctx.billing?.ensurePassActivatedForAudio) {
+      const activation = await ctx.billing.ensurePassActivatedForAudio(id);
+      if (!activation?.ok) {
+        ctx.openPaywallModal?.({
+          reason: 'audio',
+          workId: id,
+          onUnlocked: () => {
+            void toggleAudio(id, length, {skipAutoAdvance, startAt, startRatio, restart});
+          }
+        });
+        return;
+      }
+      if (activation.activatedNow) {
+        ctx.setNotice(tr('paywall.passActivatedNotice'), false, 4200);
+      }
+    }
     if (sameTrack && !hasExplicitSeek && ctx.state.player.hasStarted && !player.ended) {
       try {
         player.playbackRate = ctx.state.playbackRate;
@@ -438,8 +535,16 @@ export function createAudioController(ctx) {
     if (sameTrack && hasExplicitSeek && ctx.state.player.hasStarted) {
       try {
         if (restart) {
+          finalizeAnalyticsSession();
           clearSavedPosition(id, resolvedLength);
           player.currentTime = 0;
+          activeAnalytics = {sessionId: ctx.state.player.sessionId, workId: id, lang: targetAudioLang, completed: false, stopReported: false};
+          ctx.analytics?.trackPlay?.({
+            workId: id,
+            lang: targetAudioLang,
+            durationSec: getKnownDuration(id, targetAudioLang),
+            playbackRate: ctx.state.playbackRate
+          });
         } else {
           applyStartPosition(startAt, startRatio, ctx.state.player.sessionId);
         }
@@ -456,6 +561,8 @@ export function createAudioController(ctx) {
     }
 
     if (ctx.state.audio === player) {
+      finalizeAnalyticsSession();
+      activeAnalytics = null;
       saveCurrentPosition({persist: true});
       player.pause();
       player.currentTime = 0;
@@ -474,11 +581,14 @@ export function createAudioController(ctx) {
     player.dataset.audioLang = targetAudioLang;
     player.src = sourceInfo.url;
     player.playbackRate = ctx.state.playbackRate;
+    syncSeekBars();
     if (Number.isFinite(resolvedStartAt) || Number.isFinite(startRatio)) {
       applyStartPosition(resolvedStartAt, startRatio, sessionId);
     }
     player.onended = () => {
       if (ctx.state.player.sessionId !== sessionId) return;
+      finalizeAnalyticsSession({completed: true});
+      activeAnalytics = null;
       clearSavedPosition(id, resolvedLength);
       ctx.state.playing = null;
       if (ctx.state.autoPlayNext) {
@@ -500,6 +610,13 @@ export function createAudioController(ctx) {
       ctx.state.player.hasStarted = true;
       ctx.state.playing = id;
       ctx.state.viewed.add(id);
+      activeAnalytics = {sessionId, workId: id, lang: targetAudioLang, completed: false, stopReported: false};
+      ctx.analytics?.trackPlay?.({
+        workId: id,
+        lang: targetAudioLang,
+        durationSec: getKnownDuration(id, targetAudioLang),
+        playbackRate: ctx.state.playbackRate
+      });
       updateMediaSession(work);
       if (!skipAutoAdvance && mode === 'route' && !ctx.state.player.arrivalHandled) {
         ctx.state.player.arrivalHandled = true;
@@ -526,6 +643,8 @@ export function createAudioController(ctx) {
   function handleLanguageChange() {
     const nextAudioLang = normalizeLang(ctx.state.lang);
     if (ctx.state.audio === player && player.dataset?.audioLang && player.dataset.audioLang !== nextAudioLang) {
+      finalizeAnalyticsSession();
+      activeAnalytics = null;
       playbackSerial += 1;
       player.pause();
       player.currentTime = 0;
@@ -561,6 +680,11 @@ export function createAudioController(ctx) {
     if (!response.ok) throw new Error('audio unavailable');
     const cache = await caches.open(AUDIO_CACHE);
     await cache.put(url, response.clone());
+    ctx.analytics?.trackSave?.({
+      workId: id,
+      lang: targetLang,
+      durationSec: getKnownDuration(id, targetLang)
+    });
     if (normalizeLang(ctx.state.lang) === targetLang) {
       ctx.state.downloaded.add(`${id}-${length}`);
     }
@@ -573,7 +697,9 @@ export function createAudioController(ctx) {
       ctx.render();
       return;
     }
-    if (ctx.billing && !ctx.billing.canPlayAudio(id)) {
+    const canDownload = !ctx.billing
+      || (ctx.billing.canDownloadAudio ? ctx.billing.canDownloadAudio(id) : ctx.billing.canPlayAudio(id));
+    if (!canDownload) {
       ctx.openPaywallModal?.({
         reason: 'audio',
         workId: id,
@@ -604,7 +730,9 @@ export function createAudioController(ctx) {
       ctx.render();
       return;
     }
-    const lockedWork = ctx.billing ? targets.find(work => !ctx.billing.canPlayAudio(work.id)) : null;
+    const canDownloadWork = work => !ctx.billing
+      || (ctx.billing.canDownloadAudio ? ctx.billing.canDownloadAudio(work.id) : ctx.billing.canPlayAudio(work.id));
+    const lockedWork = ctx.billing ? targets.find(work => !canDownloadWork(work)) : null;
     if (lockedWork) {
       ctx.openPaywallModal?.({
         reason: 'audio',
@@ -673,6 +801,7 @@ export function createAudioController(ctx) {
   return {
     player,
     miniPlayerContext,
+    getKnownDuration,
     getSavedPosition,
     saveCurrentPosition,
     syncSeekBars,
@@ -689,6 +818,7 @@ export function createAudioController(ctx) {
     saveAudioButton,
     downloadCurrentPlanAudio,
     clearAudioCache,
-    loadDownloads
+    loadDownloads,
+    flushAnalyticsSession: finalizeAnalyticsSession
   };
 }

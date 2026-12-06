@@ -1,5 +1,6 @@
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
+import {isActivePlanCompleted} from '../app/plan-actions.js';
 import {creatorMeta, esc, formatClock, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, skipBackIconSvg, skipForwardIconSvg, thumbMarkup} from '../app/ui-helpers.js';
 
 export function openWorkDetail(ctx, workId, roomWorkIds = null) {
@@ -33,6 +34,15 @@ export function workDetailSheetMarkup(ctx) {
   const length = ctx.preferredLengthFor(work);
   const inMyPlan = state.myPlanIds.includes(work.id);
   const myPlanOrder = inMyPlan ? state.myPlanIds.indexOf(work.id) + 1 : 0;
+  const isCompleted = !plan.isShared && isActivePlanCompleted(state, plan);
+  const optionalIds = plan.isShared ? [] : (ctx.optionalIdsFor ? ctx.optionalIdsFor(plan) : (state.optionalWorkIds?.[plan.id] || []));
+  const inOptional = optionalIds.includes(work.id);
+  const inActiveRoute = plan.ids.includes(work.id);
+  const planBtnActive = isCompleted ? (inOptional || inActiveRoute) : inMyPlan;
+  const planBtnDisabled = isCompleted && inActiveRoute && !inOptional;
+  const planBtnLabel = isCompleted
+    ? (inOptional ? tr('catalog.addedPill') : inActiveRoute ? tr('plan.completedOnlyOptionalBadge') : tr('plan.addOptionalChoice'))
+    : (inMyPlan ? tr('detail.inMyPlanOrder', {order: myPlanOrder}) : tr('detail.addMyPlan'));
   const isViewed = state.viewed.has(work.id);
   const isPlaying = state.playing === work.id;
   const hasAudio = !ctx.hasAudioFor || ctx.hasAudioFor(work.id, lang);
@@ -40,11 +50,13 @@ export function workDetailSheetMarkup(ctx) {
   const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const isLoaded = state.audio === player
     && state.player.workId === work.id
-    && player.dataset?.audioLength === String(length);
+    && player.dataset?.audioLength === String(length)
+    && (!player.dataset?.audioLang || player.dataset.audioLang === lang);
   const savedPos = !isLoaded ? ctx.audio.getSavedPosition(work.id, length) : null;
+  const knownDuration = ctx.audio.getKnownDuration?.(work.id, lang) || 0;
   const duration = isLoaded && Number.isFinite(player.duration) && player.duration > 0
     ? player.duration
-    : (savedPos?.duration || length);
+    : (knownDuration || savedPos?.duration || length);
   const current = isLoaded && Number.isFinite(player.currentTime)
     ? player.currentTime
     : (savedPos?.time || 0);
@@ -88,7 +100,7 @@ export function workDetailSheetMarkup(ctx) {
       </div>
 
       <div class="detail-quick-actions">
-        <button type="button" class="action-pill action-pill-myplan ${inMyPlan ? 'active' : ''} ${canCustomize ? '' : 'is-locked-feature'}" data-toggle-myplan="${esc(work.id)}" aria-pressed="${inMyPlan}">${canCustomize ? '' : lockIconSvg()}<span>${esc(inMyPlan ? tr('detail.inMyPlanOrder', {order: myPlanOrder}) : tr('detail.addMyPlan'))}</span></button>
+        <button type="button" class="action-pill action-pill-myplan ${planBtnActive ? 'active' : ''} ${canCustomize ? '' : 'is-locked-feature'}" data-toggle-myplan="${esc(work.id)}" aria-pressed="${planBtnActive}" ${planBtnDisabled ? 'disabled' : ''}>${canCustomize ? '' : lockIconSvg()}<span>${esc(planBtnLabel)}</span></button>
         <button type="button" class="action-pill action-pill-done ${isViewed ? 'done' : ''}" data-toggle-viewed="${esc(work.id)}" aria-pressed="${isViewed}">${esc(isViewed ? tr('detail.viewed') : tr('detail.markViewed'))}</button>
         ${hasMap ? `<button type="button" class="action-pill" data-show-map="${esc(work.id)}">${esc(tr('detail.showOnMap'))}</button>` : ''}
       </div>

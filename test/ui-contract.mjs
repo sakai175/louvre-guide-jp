@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readdir, readFile} from 'node:fs/promises';
 import {mapTabView} from '../src/views/map-tab.js';
+import {planTabView} from '../src/views/plan-tab.js';
+import {catalogAddSheetMarkup} from '../src/views/audio-tab.js';
 import {courseSelectView, languageSelectView} from '../src/views/course-select.js';
 import {planCompletePopupMarkup} from '../src/views/plan-complete-popup.js';
 import {createPlanActions} from '../src/app/plan-actions.js';
@@ -231,6 +233,9 @@ const baseCss = await readFile(new URL('../src/style.css', import.meta.url), 'ut
 assert.match(indexHtml, /fonts\.googleapis\.com\/css2\?family=Cormorant\+Garamond:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Noto\+Sans\+JP:wght@400;500;600;700&family=Noto\+Serif\+JP:wght@400;600;700&subset=latin,latin-ext&display=swap/, 'Google Fonts must load Inter, Noto Sans JP, Cormorant Garamond, and Noto Serif JP with latin-ext and 400/600/700 weights');
 assert.match(baseCss, /--font-sans:\s*'Inter',\s*-apple-system,\s*BlinkMacSystemFont,\s*'Segoe UI',\s*Roboto,\s*'Noto Sans JP',\s*'Hiragino Kaku Gothic ProN',\s*'Hiragino Sans',\s*Meiryo,\s*sans-serif;/, 'sans-serif stack must prioritize Latin Inter/system fonts before Japanese Gothic fallback');
 assert.match(baseCss, /--font-serif:\s*'Cormorant Garamond',\s*Georgia,\s*'Times New Roman',\s*'Noto Serif JP',\s*'Hiragino Mincho ProN',\s*YuMincho,\s*serif;/, 'serif stack must prioritize Latin Cormorant Garamond/Georgia before Japanese Mincho fallback');
+assert.match(css, /font-variant-numeric:\s*lining-nums/, 'update.css must enforce lining numerals across the app');
+assert.match(css, /:root:lang\(ja\)\s*\{[^}]*--font-serif:\s*'Noto Serif JP'/s, 'Japanese serif headings must avoid oldstyle numerals from Cormorant Garamond/Georgia');
+assert.match(css, /font-family:\s*'Louvre Serif Numerals'[^}]*unicode-range:\s*U\+0030-0039/s, 'non-Japanese serif headings must override U+0030-0039 with lining numerals');
 assert.match(baseCss, /:root:lang\(ja\)\s*\{[^}]*--body-line-height:/s, 'Japanese lang attribute must tune body typography variables');
 assert.match(baseCss, /:root:lang\(en\),\s*:root:lang\(fr\)\s*\{[^}]*--body-line-height:/s, 'English and French lang attributes must tune Latin typography variables');
 assert.match(baseCss, /--color-ink:\s*#111111;/, 'primary text ink must use crisp dark black');
@@ -699,6 +704,137 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.equal(cState.navigation.journeyStartNodeId, 'work:mona', 'optional route must start from the completed route final room');
   assert.deepEqual([...cState.routeEdits['preset-45']].sort(), ['liberty', 'victory'], 'optional works must become the active route');
   assert.equal(cState.optionalWorkIds['preset-45'], undefined, 'promoted optional works must be cleared from optional list');
+
+  // After completing a plan, choosing "Create New" resets viewed works & completed history and reproduces the exact 1st route
+  cState.viewed = new Set();
+  cState.lastCompletedRoute = null;
+  cState.routeEdits = {};
+  actions.chooseTimedCourse(45, 4, {goMap: true, animate: false});
+  const firstRouteIds = [...cState.customTimedIds];
+  assert.equal(firstRouteIds.length, 4, 'first route should contain 4 artworks');
+
+  firstRouteIds.forEach(id => cState.viewed.add(id));
+  cState.navigation = {...cState.navigation, routeComplete: true, currentNodeId: `work:${firstRouteIds.at(-1)}`, destinationNodeId: null};
+  cState.lastCompletedRoute = {
+    planId: 'preset-45',
+    completedCount: firstRouteIds.length,
+    lastWorkId: firstRouteIds.at(-1),
+    lastNodeId: `work:${firstRouteIds.at(-1)}`,
+    lastRoom: byId[firstRouteIds.at(-1)]?.room ?? null,
+    lastFloor: byId[firstRouteIds.at(-1)]?.floor ?? null,
+    lastWing: byId[firstRouteIds.at(-1)]?.wing ?? null,
+    completedAt: Date.now()
+  };
+  actions.openCourseSelectForContinue({preferLastRoom: true});
+  cState.courseCreateMode = 'new';
+  const freshNewHtml = courseSelectView(cCtx);
+  assert.doesNotMatch(freshNewHtml, /data-course-start-mode="last-room"/, 'New route mode must hide 2nd+ start-point picker');
+
+  // Plan edit screen after completion exposes both "Create 2nd+ Route" and "Create New"
+  cState.appPhase = 'main';
+  cState.planEditOpen = true;
+  cState.downloaded = new Set();
+  cState.bulkDownload = {active: false, done: 0, total: 0};
+  const completedPlanEditHtml = planTabView({
+    ...cCtx,
+    planWorks: () => cCtx.currentPlan().ids.map(id => byId[id]).filter(Boolean),
+    currentEstimates: () => ({}),
+    preferredLengthFor: () => 60
+  }, false);
+  assert.match(completedPlanEditHtml, /data-plan-edit-continue-route/, 'completed plan edit must show 2nd+ route button');
+  assert.match(completedPlanEditHtml, /data-plan-edit-new-route/, 'completed plan edit must show Create New button');
+
+  // After plan completion, adding works from audio catalog / plan edit / detail is restricted to "optional" only
+  const postCompleteExtra = realWorks.find(w => w.locationPrecision === 'room' && navIndex.nodes.has(`work:${w.id}`) && !firstRouteIds.includes(w.id));
+  const postCompleteExtra2 = realWorks.find(w => w.locationPrecision === 'room' && navIndex.nodes.has(`work:${w.id}`) && !firstRouteIds.includes(w.id) && w.id !== postCompleteExtra.id);
+  assert.ok(postCompleteExtra && postCompleteExtra2);
+
+  cState.catalogAddWorkId = postCompleteExtra.id;
+  const completedCatalogAddHtml = catalogAddSheetMarkup({...cCtx, artworkImages: {}, appBase: new URL('../', import.meta.url)});
+  assert.match(completedCatalogAddHtml, /data-catalog-add-mode="route"[^>]*disabled/, 'catalog add sheet must disable route option after plan completion');
+  assert.doesNotMatch(completedCatalogAddHtml, /data-catalog-add-mode="optional"[^>]*disabled/, 'catalog add sheet must keep optional option enabled after plan completion');
+  cState.catalogAddWorkId = null;
+
+  cState.planEditOpen = false;
+  cState.planAddOpen = true;
+  cState.planAddMode = null;
+  const completedPlanAddChoiceHtml = planTabView({
+    ...cCtx,
+    planWorks: () => cCtx.currentPlan().ids.map(id => byId[id]).filter(Boolean),
+    currentEstimates: () => ({}),
+    preferredLengthFor: () => 60
+  }, false);
+  assert.match(completedPlanAddChoiceHtml, /data-plan-add-mode="route"[^>]*disabled/, 'plan add screen must disable route option after plan completion');
+  cState.planAddOpen = false;
+
+  assert.equal(actions.addWorkToActivePlan(postCompleteExtra.id, {animate: false}), false, 'adding to route must be blocked after plan completion');
+  assert.equal(actions.addOptionalWorkToActivePlan(postCompleteExtra.id, {animate: false}), true, 'adding to optional works must succeed after plan completion');
+  assert.ok((cState.optionalWorkIds['preset-45'] || []).includes(postCompleteExtra.id));
+  assert.equal(cState.navigation.routeComplete, true, 'adding optional works after completion must keep completed route state until started');
+  // Even after adding 1 optional work, route additions remain blocked because all main plan works are completed
+  assert.equal(actions.addWorkToActivePlan(postCompleteExtra2.id, {animate: false}), false, 'route addition must remain blocked even after adding an optional work');
+  actions.handleToggleMyPlan(postCompleteExtra2.id);
+  assert.ok((cState.optionalWorkIds['preset-45'] || []).includes(postCompleteExtra2.id), 'detail sheet toggle after plan completion must add to optional works');
+  const completedPlanListHtml = planTabView({
+    ...cCtx,
+    artworkImages: {},
+    appBase: new URL('../', import.meta.url),
+    planWorks: () => cCtx.currentPlan().ids.map(id => byId[id]).filter(Boolean),
+    currentEstimates: () => ({}),
+    preferredLengthFor: () => 60
+  }, false);
+  assert.match(completedPlanListHtml, /data-promote-optional="[^"]+"[^>]*disabled/, 'promote-to-route button on optional works must be disabled after plan completion');
+  assert.match(completedPlanListHtml, /data-start-optional-route/, 'completed plan list must show start button inside optional works section');
+  const lastMainId = firstRouteIds.at(-1);
+  assert.ok(completedPlanListHtml.includes(byId[lastMainId].title), 'optional start note must indicate the last artwork of the original plan');
+
+  // Starting optional works from the completed plan list sets the original plan's last artwork as the current location
+  const startedFromPlanList = actions.startOptionalWorksRoute({animate: false});
+  assert.equal(startedFromPlanList, true, 'starting optional works route from plan list must succeed');
+  assert.equal(cState.navigation.journeyStartNodeId, `work:${lastMainId}`, 'optional route must start from the original plan last artwork');
+  assert.equal(cState.navigation.currentNodeId, `work:${lastMainId}`, 'current location must be set to the original plan last artwork');
+  assert.equal(cState.navigation.routeComplete, false, 'started optional route must become active');
+  assert.equal(cState.tab, 'map', 'starting optional route must open the map tab');
+  assert.deepEqual([...cState.routeEdits['preset-45']].sort(), [postCompleteExtra.id, postCompleteExtra2.id].sort());
+  delete cState.routeEdits['preset-45'];
+  delete cState.optionalWorkIds['preset-45'];
+  // Restore completed state for subsequent Create New test
+  cState.customTimedIds = [...firstRouteIds];
+  cState.navigation = {...cState.navigation, routeComplete: true, currentNodeId: `work:${lastMainId}`, destinationNodeId: null};
+
+  cState.planEditOpen = true;
+  actions.openCourseSelectForContinue({preferLastRoom: false, mode: 'new'});
+  assert.equal(cState.appPhase, 'select_time');
+  assert.equal(cState.planEditOpen, false);
+  assert.equal(cState.courseCreateMode, 'new');
+  assert.equal(cState.courseStartMode, 'entrance');
+
+  actions.chooseTimedCourse(45, 4, {
+    goMap: true,
+    animate: false,
+    excludeViewed: false,
+    resetViewed: true,
+    startNodeId: 'entrance:pyramid:fm2'
+  });
+  assert.equal(cState.viewed.size, 0, 'Create New after completion must reset all viewed artworks');
+  assert.equal(cState.lastCompletedRoute, null, 'Create New after completion must clear completed route history');
+  assert.equal(cState.navigation.routeComplete, false, 'Create New route must start as incomplete');
+  assert.equal(cState.navigation.journeyStartNodeId, 'entrance:pyramid:fm2', 'Create New route must start from Pyramid entrance');
+  assert.equal(cState.navigation.currentNodeId, 'entrance:pyramid:fm2', 'Create New currentNodeId must reset to Pyramid entrance');
+  assert.equal(cState.floor, -2, 'Create New map must start on Level -2');
+  assert.deepEqual(cState.customTimedIds, firstRouteIds, 'Create New must reproduce the exact same artworks and order as the 1st route');
+  assert.match(courseSource, /resetViewed\s*=\s*hasCompletedHistory && !isContinueMode\(\)/, 'course-select must pass resetViewed when creating a new route after completion');
+
+  // Plan edit screen before completion hides post-completion route creation actions
+  cState.planEditOpen = true;
+  const incompletePlanEditHtml = planTabView({
+    ...cCtx,
+    planWorks: () => cCtx.currentPlan().ids.map(id => byId[id]).filter(Boolean),
+    currentEstimates: () => ({}),
+    preferredLengthFor: () => 60
+  }, false);
+  assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-continue-route/, 'incomplete plan edit must not show 2nd+ route button');
+  assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-new-route/, 'incomplete plan edit must not show Create New button');
 }
 
 console.log('support and information UI contract: passed');

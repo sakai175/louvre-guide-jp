@@ -2,6 +2,7 @@ import {catalogWorks, priorityTierFor} from '../catalog.js';
 import {activePlanMeta} from '../my-plan.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
+import {isActivePlanCompleted} from '../app/plan-actions.js';
 import {creatorMeta, esc, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function savedAudioWorkIds(downloaded = []) {
@@ -265,6 +266,7 @@ export function catalogAddSheetMarkup(ctx) {
   const plan = ctx.currentPlan();
   const mapped = navigationIndex.nodes.has(`work:${workId}`);
   const inRoute = plan.ids.includes(workId);
+  const isCompleted = isActivePlanCompleted(state, plan);
   const optionalIds = plan.isShared ? [] : (ctx.optionalIdsFor ? ctx.optionalIdsFor(plan) : (state.optionalWorkIds?.[plan.id] || []));
   const inOptional = !inRoute && optionalIds.includes(workId);
   return `<div class="sheet-backdrop" data-close-catalog-add></div>
@@ -285,14 +287,14 @@ export function catalogAddSheetMarkup(ctx) {
     ${plan.isShared ? `<div class="catalog-add-shared-note">
       <p>${esc(tr('share.copyToMyPlanBtn'))}</p>
       <button type="button" class="primary compact-btn" data-copy-active-shared>${esc(tr('share.copyToMyPlanBtn'))}</button>
-    </div>` : `<p class="catalog-add-intro">${esc(tr('plan.addMethodIntro'))}</p>
+    </div>` : `<p class="catalog-add-intro">${esc(isCompleted ? tr('plan.completedOnlyOptionalNotice') : tr('plan.addMethodIntro'))}</p>
     <div class="plan-add-choices">
-      <button type="button" class="plan-add-choice" data-catalog-add-mode="route" ${!mapped || inRoute ? 'disabled' : ''}>
+      <button type="button" class="plan-add-choice" data-catalog-add-mode="route" ${!mapped || inRoute || isCompleted ? 'disabled' : ''}>
         <div class="catalog-add-choice-head">
           <strong>${esc(tr('plan.addRouteChoice'))}</strong>
-          ${inRoute ? `<span class="status-pill done">${esc(tr('catalog.addedPill'))}</span>` : !mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
+          ${inRoute ? `<span class="status-pill done">${esc(tr('catalog.addedPill'))}</span>` : isCompleted ? `<span class="status-pill done">${esc(tr('plan.completedOnlyOptionalBadge'))}</span>` : !mapped ? `<span class="status-pill warn">${esc(tr('plan.statusUnmapped'))}</span>` : ''}
         </div>
-        <span>${esc(tr('plan.addRouteDescription'))}</span>
+        <span>${esc(isCompleted && !inRoute ? tr('plan.completedOnlyOptionalNotice') : tr('plan.addRouteDescription'))}</span>
       </button>
       <button type="button" class="plan-add-choice" data-catalog-add-mode="optional" ${inRoute || inOptional ? 'disabled' : ''}>
         <div class="catalog-add-choice-head">
@@ -327,6 +329,7 @@ export function wireCatalogAddSheet(ctx, root = document) {
       const workId = state.catalogAddWorkId;
       const mode = btn.dataset.catalogAddMode;
       if (!workId) return;
+      if (mode === 'route' && isActivePlanCompleted(state, ctx.currentPlan())) return;
       state.catalogAddWorkId = null;
       if (mode === 'route') {
         planActions.addWorkToActivePlan(workId);

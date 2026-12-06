@@ -2,6 +2,7 @@ import {destinationWorkId} from '../route-progress.js';
 import {catalogWorks} from '../catalog.js';
 import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
+import {isActivePlanCompleted} from '../app/plan-actions.js';
 import {creatorMeta, esc, formatAudioLengthLabel, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
 
 export function bulkSaveSheetMarkup(ctx, items = ctx.planWorks()) {
@@ -78,6 +79,14 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
   if (!optionalIds.length) return '';
   const canCustomize = !ctx.billing || ctx.billing.canCustomizePlan();
   const canPlay = id => !ctx.billing || ctx.billing.canPlayAudio(id);
+  const isCompleted = isActivePlanCompleted(state, plan);
+  const lastMainRoutableId = (plan?.routableIds || []).slice().reverse().find(id => navigationIndex?.nodes?.has(`work:${id}`))
+    || (plan?.ids || []).at(-1)
+    || state.lastCompletedRoute?.lastWorkId
+    || null;
+  const lastMainWork = lastMainRoutableId && byId[lastMainRoutableId]
+    ? localizeWork(byId[lastMainRoutableId], lang)
+    : null;
   return `<div class="plan-optional-divider" aria-hidden="true"><span>${esc(tr('plan.optionalDivider'))}</span></div>
   <section class="plan-optional-section" aria-label="${esc(tr('plan.optionalTitle'))}">
     <div class="plan-optional-heading">
@@ -85,6 +94,10 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
       <span class="plan-optional-count">${optionalIds.length}</span>
     </div>
     <p>${esc(tr('plan.optionalNote'))}</p>
+    ${isCompleted ? `<div class="plan-optional-start-box">
+      <button type="button" class="primary plan-optional-start-btn" data-start-optional-route>${esc(tr('plan.startOptionalBtn'))}</button>
+      ${lastMainWork?.title ? `<p class="plan-optional-start-note">${esc(tr('plan.startOptionalFromLast', {title: lastMainWork.title}))}</p>` : ''}
+    </div>` : ''}
     <ol class="plan-optional-list">${optionalIds.map((id, index) => {
       const work = localizeWork(byId[id], lang);
       const mapped = navigationIndex.nodes.has(`work:${id}`);
@@ -118,7 +131,7 @@ function optionalWorksMarkup(ctx, plan, destId = null) {
             ${mapped ? `<button type="button" class="action-chip" data-show-map="${esc(id)}">${esc(tr('plan.mapBtn'))}</button>` : ''}
           </div>
           <div class="plan-card-action-row">
-            ${mapped ? `<button type="button" class="action-chip ${canCustomize ? '' : 'is-locked-feature'}" data-promote-optional="${esc(id)}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.promoteOptional'))}</span></button>` : ''}
+            ${mapped ? `<button type="button" class="action-chip ${canCustomize ? '' : 'is-locked-feature'}" data-promote-optional="${esc(id)}" ${isCompleted ? 'disabled' : ''}>${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.promoteOptional'))}</span></button>` : ''}
             <button type="button" class="action-chip ${canCustomize ? '' : 'is-locked-feature'}" data-remove-optional="${esc(id)}">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.removeOptional'))}</span></button>
           </div>
         </div>
@@ -132,13 +145,19 @@ export function planTabView(ctx, hasMini) {
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   if (state.planAddOpen && !state.planAddMode) {
+    const activePlan = ctx.currentPlan();
+    const isCompleted = isActivePlanCompleted(state, activePlan);
     return `<main class="tab-screen plan-add-screen ${hasMini ? 'has-mini-player' : ''}">
       <button type="button" class="text-back-btn" data-plan-add-back>← ${esc(tr('app.close'))}</button>
       <h1>${esc(tr('plan.addMethodTitle'))}</h1>
-      <p class="plan-add-intro">${esc(tr('plan.addMethodIntro'))}</p>
+      <p class="plan-add-intro">${esc(isCompleted ? tr('plan.completedOnlyOptionalNotice') : tr('plan.addMethodIntro'))}</p>
       <div class="plan-add-choices">
-        <button type="button" class="plan-add-choice" data-plan-add-mode="route">
-          <strong>${esc(tr('plan.addRouteChoice'))}</strong><span>${esc(tr('plan.addRouteDescription'))}</span>
+        <button type="button" class="plan-add-choice" data-plan-add-mode="route" ${isCompleted ? 'disabled' : ''}>
+          <div class="catalog-add-choice-head">
+            <strong>${esc(tr('plan.addRouteChoice'))}</strong>
+            ${isCompleted ? `<span class="status-pill done">${esc(tr('plan.completedOnlyOptionalBadge'))}</span>` : ''}
+          </div>
+          <span>${esc(isCompleted ? tr('plan.completedOnlyOptionalNotice') : tr('plan.addRouteDescription'))}</span>
         </button>
         <button type="button" class="plan-add-choice" data-plan-add-mode="optional">
           <strong>${esc(tr('plan.addOptionalChoice'))}</strong><span>${esc(tr('plan.addOptionalDescription'))}</span>
@@ -170,12 +189,14 @@ export function planTabView(ctx, hasMini) {
     : 0;
   const optionalIds = (state.optionalWorkIds[plan.id] || []).filter(id => ctx.byId[id] && !plan.ids.includes(id));
   const optionalItems = optionalIds.map(id => ctx.byId[id]).filter(Boolean);
-  const nextRawWork = (destId && !state.viewed.has(destId) ? [...items, ...optionalItems].find(w => w.id === destId) : null)
-    || items.find(w => !state.viewed.has(w.id))
-    || optionalItems.find(w => !state.viewed.has(w.id))
-    || null;
+  const isMainDone = items.length > 0 && viewedInPlan === items.length;
+  const nextRawWork = isMainDone
+    ? null
+    : ((destId && !state.viewed.has(destId) ? items.find(w => w.id === destId) : null)
+      || items.find(w => !state.viewed.has(w.id))
+      || null);
   const nextWork = nextRawWork ? localizeWork(nextRawWork, lang) : null;
-  const isAllDone = items.length > 0 && viewedInPlan === items.length && optionalItems.every(w => state.viewed.has(w.id));
+  const isAllDone = isMainDone;
   const availableAudioItems = items.filter(w => !ctx.hasAudioFor || ctx.hasAudioFor(w.id, lang));
   const hasAnyAudio = availableAudioItems.length > 0;
   const allSaved = hasAnyAudio && availableAudioItems.every(w => state.downloaded.has(`${w.id}-${ctx.preferredLengthFor(w)}`));
@@ -195,11 +216,17 @@ export function planTabView(ctx, hasMini) {
         : tr('plan.saveCourseBtn');
 
   if (state.planEditOpen) {
+    const isPlanCompleted = Boolean(isAllDone || state.navigation?.routeComplete || state.lastCompletedRoute);
+    const unviewedRoutableCount = isPlanCompleted
+      ? (works || []).filter(w => w && w.locationPrecision === 'room' && navigationIndex?.nodes?.has(`work:${w.id}`) && !state.viewed.has(w.id)).length
+      : 0;
     return `<main class="tab-screen plan-edit-screen ${hasMini ? 'has-mini-player' : ''}">
       <button type="button" class="text-back-btn" data-plan-edit-back>← ${esc(tr('app.close'))}</button>
       <h1>${esc(tr('plan.editBtn'))}</h1>
       <p class="plan-edit-subtitle">${esc(plan.label)}</p>
       <div class="plan-edit-list">
+        ${isPlanCompleted ? `<button type="button" class="plan-edit-card is-route-action" data-plan-edit-continue-route ${unviewedRoutableCount === 0 ? 'disabled' : ''}><span class="plan-edit-card-copy"><strong>${esc(tr('course.modeContinueTitle'))}</strong><small>${esc(unviewedRoutableCount > 0 ? tr('course.modeContinueSub', {count: unviewedRoutableCount}) : tr('completePopup.noUnviewedSub'))}</small></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+        ${isPlanCompleted ? `<button type="button" class="plan-edit-card is-route-action" data-plan-edit-new-route><span class="plan-edit-card-copy"><strong>${esc(tr('course.modeNewTitle'))}</strong><small>${esc(tr('course.modeNewSub'))}</small></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-optimize-myplan><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.optimizeBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         ${!plan.isShared ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         <button type="button" class="plan-edit-card" data-open-share-modal="${items.length ? 'export' : 'import'}"><span class="plan-edit-card-label"><span>${esc(tr('share.shareBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>
@@ -347,6 +374,12 @@ export function wirePlanTab(ctx) {
     ctx.render();
     window.scrollTo({top: 0});
   });
+  document.querySelector('[data-plan-edit-continue-route]')?.addEventListener('click', () => {
+    planActions.openCourseSelectForContinue({preferLastRoom: true, mode: 'continue'});
+  });
+  document.querySelector('[data-plan-edit-new-route]')?.addEventListener('click', () => {
+    planActions.openCourseSelectForContinue({preferLastRoom: false, mode: 'new'});
+  });
 
   document.querySelectorAll('[data-plan-step-route]').forEach(btn => {
     btn.addEventListener('click', () => planActions.stepMapRoute(Number(btn.dataset.planStepRoute)));
@@ -380,6 +413,7 @@ export function wirePlanTab(ctx) {
   });
   document.querySelectorAll('[data-plan-add-mode]').forEach(btn => {
     btn.onclick = () => {
+      if (btn.dataset.planAddMode === 'route' && isActivePlanCompleted(state, ctx.currentPlan())) return;
       state.planAddMode = btn.dataset.planAddMode;
       state.planAddQuery = '';
       state.planAddSelected = [];
@@ -463,6 +497,9 @@ export function wirePlanTab(ctx) {
   document.querySelector('[data-optimize-myplan]')?.addEventListener('click', () => {
     state.planEditOpen = false;
     planActions.handleOptimizeMyPlan();
+  });
+  document.querySelector('[data-start-optional-route]')?.addEventListener('click', () => {
+    planActions.startOptionalWorksRoute();
   });
   document.querySelectorAll('[data-promote-optional]').forEach(btn => {
     btn.onclick = () => planActions.addWorkToActivePlan(btn.dataset.promoteOptional);
