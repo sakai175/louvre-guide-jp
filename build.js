@@ -1,2 +1,2 @@
 import fs from 'node:fs';
-fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});fs.cpSync('public','dist',{recursive:true});fs.cpSync('src','dist/src',{recursive:true});fs.copyFileSync('index.html','dist/index.html');console.log('dist/ created');
+fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});fs.cpSync('public','dist',{recursive:true});fs.cpSync('src','dist/src',{recursive:true});fs.copyFileSync('index.html','dist/index.html');fs.copyFileSync('privacy.html','dist/privacy.html');fs.copyFileSync('support.html','dist/support.html');fs.copyFileSync('terms.html','dist/terms.html');fs.copyFileSync('tokushoho.html','dist/tokushoho.html');console.log('dist/ created');

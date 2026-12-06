@@ -300,23 +300,41 @@ export function settingsTabView(ctx, hasMini) {
       <button type="button" class="secondary compact-btn" data-force-refresh-app>${esc(tr('settings.refreshCacheBtn'))}</button>
     </div>`;
 
+  const formatCreditArtist = artist => String(artist || '')
+    .replace(/<div[^>]*display:\s*none[^>]*>[\s\S]*?<\/div>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const renderImageCredit = c => {
+    const artist = formatCreditArtist(c.artist);
+    const licenseMarkup = c.licenseUrl
+      ? `<a target="_blank" rel="noreferrer" href="${esc(c.licenseUrl)}">${esc(c.license)}</a>`
+      : esc(c.license);
+    const modifiedNote = /^CC\s+BY/i.test(c.license || '') ? ` · ${esc(tr('settings.creditResized'))}` : '';
+    const sourceUrl = `https://commons.wikimedia.org/wiki/${encodeURIComponent(c.file)}`;
+    return `<p>${esc(c.file)} · ${esc(artist)} · ${licenseMarkup}${modifiedNote} <a target="_blank" rel="noreferrer" href="${sourceUrl}">${esc(tr('settings.creditSource'))}</a></p>`;
+  };
+
+  const legalHash = (lang === 'en' || lang === 'fr') ? `#${lang}` : '#ja';
   const informationBody = `<div class="visit-note settings-information-body">
       <ul class="information-list">
         <li><strong>${esc(tr('settings.infoLocLabel'))}</strong><span>${esc(tr('settings.infoLocBody'))}</span></li>
         <li><strong>${esc(tr('settings.infoDateLabel'))}</strong><span>${esc(tr('settings.infoDateBody', {date: sources.checkedAt}))}</span></li>
-        <li><strong>${esc(tr('settings.infoMapLabel'))}</strong><a href="${esc(sources.officialMap)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoMapLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoPlanLabel'))}</strong><a href="${esc(sources.collectionsPlan || 'https://collections.louvre.fr/en/plan')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoPlanLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoDbLabel'))}</strong><a href="${esc(sources.collections || 'https://collections.louvre.fr/')}" target="_blank" rel="noreferrer">${esc(tr('settings.infoDbLink'))}</a></li>
-        <li><strong>${esc(tr('settings.infoAvailLabel'))}</strong><a href="${esc(sources.availability)}" target="_blank" rel="noreferrer">${esc(tr('settings.infoAvailLink'))}</a></li>
+        <li><strong>${esc(tr('settings.infoMapLabel'))}</strong><span>${esc(tr('settings.infoMapSource'))}</span></li>
+        <li><strong>${esc(tr('settings.infoPlanLabel'))}</strong><span>${esc(tr('settings.infoPlanSource'))}</span></li>
+        <li><strong>${esc(tr('settings.infoDbLabel'))}</strong><span>${esc(tr('settings.infoDbSource'))}</span></li>
+        <li><strong>${esc(tr('settings.infoAvailLabel'))}</strong><span>${esc(tr('settings.infoAvailSource'))}</span></li>
         <li><strong>${esc(tr('settings.infoPwaLabel'))}</strong><span>${esc(tr('settings.infoPwaBody'))}</span></li>
         <li><strong>${esc(tr('settings.infoServiceLabel'))}</strong><span>${esc(tr('settings.infoServiceBody'))}</span></li>
+        <li><strong>${esc(tr('settings.legalLinksLabel'))}</strong><span class="legal-links-inline"><a target="_blank" rel="noopener noreferrer" href="./terms.html${legalHash}">${esc(tr('settings.termsLink'))}</a><a target="_blank" rel="noopener noreferrer" href="./privacy.html${legalHash}">${esc(tr('settings.privacyLink'))}</a><a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a><a target="_blank" rel="noopener noreferrer" href="./support.html">${esc(tr('settings.supportLink'))}</a></span></li>
       </ul>
       <div class="data-scope">
         <h3>${esc(tr('settings.scopeTitle'))}</h3>
         <p>${esc(tr('settings.scopeBody'))}</p>
         <details class="image-credits">
           <summary>${esc(tr('settings.creditsSummary', {count: imageCredits.length}))}</summary>
-          ${imageCredits.map(c => `<p>${esc(c.file)} · ${esc(c.artist.replace(/<[^>]*>/g, ''))} · ${esc(c.license)} <a target="_blank" rel="noreferrer" href="https://commons.wikimedia.org/wiki/${encodeURIComponent(c.file)}">${esc(tr('settings.creditSource'))}</a></p>`).join('')}
+          ${imageCredits.map(renderImageCredit).join('')}
         </details>
       </div>
     </div>`;

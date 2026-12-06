@@ -187,6 +187,12 @@ export function paywallView(ctx) {
             ${esc(tr('paywall.restoreBtn'))}
           </button>
         </div>
+        <p class="unofficial-guide-note" role="note">${esc(tr('settings.infoServiceBody'))}</p>
+        <nav class="legal-links-inline paywall-legal-links" aria-label="${esc(tr('settings.legalLinksLabel'))}">
+          <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
+          <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
+          <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
+        </nav>
         ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: false}) : ''}
       </div>
     </section>
@@ -288,6 +294,12 @@ export function paywallModalMarkup(ctx) {
           ${esc(tr('paywall.restoreBtn'))}
         </button>
       </div>
+      <p class="unofficial-guide-note is-compact" role="note">${esc(tr('settings.infoServiceBody'))}</p>
+      <nav class="legal-links-inline paywall-legal-links is-compact" aria-label="${esc(tr('settings.legalLinksLabel'))}">
+        <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
+        <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
+        <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
+      </nav>
       ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: true}) : ''}
     </div>
   </section>`;

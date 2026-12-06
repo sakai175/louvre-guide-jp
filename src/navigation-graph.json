@@ -1,9 +1,9 @@
 {
   "meta": {
     "version": 3,
-    "status": "osm-geojson-aligned",
-    "checkedAt": "2026-11-20",
-    "note": "全5階層の公式準拠GeoJSON建築座標に合わせて生成した廊下・階段・エレベーター・展示室・作品の接続グラフ。",
+    "status": "custom-plan-aligned",
+    "checkedAt": "2026-11-21",
+    "note": "全5階層の独自簡易フロアマップ座標に合わせて生成した廊下・階段・エレベーター・展示室・作品の接続グラフ。",
     "futureFilters": [
       "available",
       "kind",

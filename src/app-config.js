@@ -1,7 +1,7 @@
 import {formatWingLocalized, getFloorName, getLang, localizeLocationLabel, t} from './i18n.js';
 
-export const APP_NAME = 'Louvre Audio Map';
-export const APP_SHORT_NAME = 'Louvre Map';
+export const APP_NAME = 'Curio Guide';
+export const APP_SHORT_NAME = 'Curio Guide';
 export const APP_TAGLINE = '美術との出会いを、あなたのペースで。';
 
 export const FLOORS = [2, 1, 0, -1, -2];

@@ -134,7 +134,7 @@ export function workDetailSheetMarkup(ctx) {
         <p>${esc(work.look)}</p>` : ''}
       </div>
 
-      <p class="source">${esc(tr('detail.sourceLine'))}<a href="${esc(work.source)}" target="_blank" rel="noreferrer">${esc(tr('detail.officialLink'))}</a>${esc(tr('detail.verifiedAt', {date: work.verifiedAt || sources.checkedAt}))}</p>
+      <p class="source">${esc(tr('detail.sourceLine'))}${esc(tr(String(work.source || '').includes('collections.louvre.fr') ? 'detail.sourceCollections' : 'detail.sourceOfficialSite'))}${esc(tr('detail.verifiedAt', {date: work.verifiedAt || sources.checkedAt}))}</p>
     </article>
   </section>`;
 }

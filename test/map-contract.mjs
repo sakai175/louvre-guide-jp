@@ -54,7 +54,8 @@ function roomBounds(room) {
   return {x0, y0, x1, y1};
 }
 
-assert.ok(floorGeoData.footprintPolys.length > 50, 'shared palace footprint polygons must be built from GeoJSON');
+assert.equal(floorGeoData.footprintPolys.length, 0, 'unused OSM footprintPolys must not be shipped in floor-map-geo.js');
+assert.doesNotMatch(String(floorGeoData.meta?.source || ''), /OpenStreetMap/i, 'floor-map-geo.js metadata must not declare unused OSM source');
 
 for (const floor of [2, 1, 0, -1, -2]) {
   const plan = floorGeoData.floors[String(floor)];
@@ -234,11 +235,10 @@ for (const floor of [2, 1, 0, -1, -2]) {
     assert.ok(Math.abs(screenLeft - 10) < 0.01, `${scenario.label}: HUD must pin to left=10px (got ${screenLeft})`);
     assert.ok(Math.abs(screenTop - 10) < 0.01, `${scenario.label}: HUD must pin to top=10px (got ${screenTop})`);
   }
-  for (const poly of floorGeoData.footprintPolys) {
-    for (const pt of poly.split(' ')) {
-      const [px, py] = pt.split(',').map(Number);
-      assert.equal(px >= hx && px <= hx + hw && py >= hy && py <= hy + hh, false, `floor ${floor} HUD must never overlap palace geometry`);
-    }
+  const fpVertices = [...String(plan.customPlan?.footprintPath || '').matchAll(/[ML]\s*([0-9.-]+)\s+([0-9.-]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+  assert.ok(fpVertices.length > 10, `floor ${floor} customPlan footprintPath must define palace vertices`);
+  for (const [px, py] of fpVertices) {
+    assert.equal(px >= hx && px <= hx + hw && py >= hy && py <= hy + hh, false, `floor ${floor} HUD must never overlap palace geometry`);
   }
   assert.doesNotMatch(markup, /route-arrow|marker-end|pin-number/, `floor ${floor} must not render a dummy route`);
   assert.doesNotMatch(markup, /概略|検証用/, `floor ${floor} must not retain legacy schematic copy`);

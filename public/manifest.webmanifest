@@ -1,6 +1,6 @@
 {
-  "name": "Louvre Audio Map",
-  "short_name": "Louvre Map",
+  "name": "Curio Guide",
+  "short_name": "Curio Guide",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

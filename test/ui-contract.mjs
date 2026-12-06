@@ -51,6 +51,9 @@ const splashSource = await readFile(new URL('../src/main.js', import.meta.url), 
 const planSource = await readFile(new URL('../src/views/plan-tab.js', import.meta.url), 'utf8');
 const courseSource = await readFile(new URL('../src/views/course-select.js', import.meta.url), 'utf8');
 const settingsSource = await readFile(new URL('../src/views/settings-tab.js', import.meta.url), 'utf8');
+const workDetailSource = await readFile(new URL('../src/views/work-detail-sheet.js', import.meta.url), 'utf8');
+const authGateSource = await readFile(new URL('../src/views/auth-gate.js', import.meta.url), 'utf8');
+const paywallSource = await readFile(new URL('../src/views/paywall.js', import.meta.url), 'utf8');
 const routes = JSON.parse(await readFile(new URL('../src/routes.json', import.meta.url), 'utf8'));
 const css = await readFile(new URL('../src/update.css', import.meta.url), 'utf8');
 const support = await readFile(new URL('../src/location-support.js', import.meta.url), 'utf8');
@@ -59,10 +62,38 @@ const config = await readFile(new URL('../src/app-config.js', import.meta.url), 
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
 
-assert.match(config, /APP_NAME = 'Louvre Audio Map'/, 'app name must be Louvre Audio Map');
+assert.match(config, /APP_NAME = 'Curio Guide'/, 'app name must be Curio Guide');
+assert.match(authGateSource, /settings\.infoServiceBody/, 'auth gate must display unofficial guide disclaimer');
+assert.match(paywallSource, /settings\.infoServiceBody/, 'paywall must display unofficial guide disclaimer');
+assert.match(paywallSource, /\.\/terms\.html[\s\S]*\.\/privacy\.html[\s\S]*\.\/tokushoho\.html/, 'paywall must link to terms, privacy policy, and commercial transactions notice');
+assert.match(settingsSource, /\.\/terms\.html[\s\S]*\.\/privacy\.html[\s\S]*\.\/tokushoho\.html[\s\S]*\.\/support\.html/, 'settings tab must link to all legal and support pages');
+assert.doesNotMatch(settingsSource, /<a\b[^>]*louvre\.fr/i, 'settings tab must not contain direct hyperlinks to louvre.fr');
+assert.doesNotMatch(settingsSource, /<a\b[^>]*sources\.(?:officialMap|collectionsPlan|collections|availability)/, 'settings tab must render Louvre public sources as plain text');
+assert.match(settingsSource, /c\.licenseUrl[\s\S]*href="\$\{esc\(c\.licenseUrl\)\}"/, 'image credits must link license names to their licenseUrl when present');
+assert.match(settingsSource, /settings\.creditResized/, 'CC-licensed image credits must note that images are resized');
+assert.doesNotMatch(workDetailSource, /<a\b[^>]*work\.source/, 'work detail sheet must not render direct hyperlinks to Louvre pages');
+assert.match(workDetailSource, /detail\.sourceCollections[\s\S]*detail\.sourceOfficialSite[\s\S]*detail\.verifiedAt/, 'work detail sheet must keep plain-text source and verification date');
+
+const artworkImages = JSON.parse(await readFile(new URL('../src/artwork-images.json', import.meta.url), 'utf8'));
+const imageCredits = JSON.parse(await readFile(new URL('../src/image-credits.json', import.meta.url), 'utf8'));
+const publicImageFiles = (await readdir(new URL('../public/images/', import.meta.url))).sort();
+const referencedImageFiles = Object.values(artworkImages).map(v => v.src.replace(/^images\//, '')).sort();
+assert.deepEqual(publicImageFiles, referencedImageFiles, 'every file in public/images must match artwork-images.json without orphan files');
+for (const c of imageCredits) {
+  assert.doesNotMatch(c.file, /C2RMF|Google Art|Google_Art|RMN/i, `image credit file must not originate from C2RMF/RMN/Google Art: ${c.file}`);
+  assert.doesNotMatch(c.license, /\bNC\b|\bND\b/i, `image credit license must allow commercial use and resizing: ${c.file}`);
+  assert.doesNotMatch(c.artist, /<[^>]+>|QS:P\d+|Wikimedia Commons contributor/i, `image credit artist must be clean plain text: ${c.file}`);
+  if (/^CC\s+BY/i.test(c.license)) {
+    assert.match(String(c.licenseUrl || ''), /^https:\/\/creativecommons\.org\//, `CC BY/BY-SA credit must include an HTTPS licenseUrl: ${c.file}`);
+  }
+}
+for (const [workId, entry] of Object.entries(artworkImages)) {
+  assert.doesNotMatch(entry.original, /C2RMF|Google_Art|Google_Arts|louvre\.fr/i, `artwork image original URL must not originate from C2RMF/Google Arts/louvre.fr: ${workId}`);
+}
 assert.match(indexHtml, /icons\/icon-192\.png/, 'index.html must reference custom app icon');
 assert.match(indexHtml, /icons\/apple-touch-icon\.png/, 'index.html must reference apple-touch-icon');
 assert.match(indexHtml, /meta name="description"[^>]*非公式/, 'index.html must include an unofficial self-guide meta description');
+assert.doesNotMatch(indexHtml, /louvre-guide-jp|6言語/, 'index.html must not keep legacy louvre-guide-jp URLs or outdated 6-language copy');
 assert.match(indexHtml, /property="og:image" content="https:\/\/[^"]+\/og-image\.png"/, 'index.html must declare an absolute og:image URL');
 assert.match(indexHtml, /meta name="mobile-web-app-capable" content="yes"/, 'index.html must declare mobile-web-app-capable');
 assert.match(indexHtml, /<noscript>/, 'index.html must include a noscript fallback');
@@ -117,9 +148,12 @@ assert.match(support, /map\.errRouteFromHere/);
 assert.match(main, /情報更新日：\{date\}/);
 assert.match(main, /sources\.checkedAt/);
 assert.match(main, /ご利用前の確認・情報について/);
-assert.match(main, /sources\.officialMap/);
-assert.match(main, /sources\.availability/);
+assert.match(settingsSource, /settings\.infoMapSource/);
+assert.match(settingsSource, /settings\.infoPlanSource/);
+assert.match(settingsSource, /settings\.infoDbSource/);
+assert.match(settingsSource, /settings\.infoAvailSource/);
 assert.match(main, /公認サービスではありません/);
+assert.match(main, /公式館内マップの複製ではありません/);
 assert.doesNotMatch(main, /map-caution|route-data-note|GPS現在地|GPS不使用/);
 assert.doesNotMatch(main, /単独再生/, 'audio rows must show tier badges instead of 単独再生');
 assert.doesNotMatch(main, /作品タップで解説を読みながら再生できます/, 'verbose audio catalog intro paragraph must stay removed');

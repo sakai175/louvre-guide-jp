@@ -1,4 +1,4 @@
-# Louvre Audio Map
+# Curio Guide
 
 日本語の非公式ルーブル美術館セルフガイド。既存の解析コードとは独立した静的ウェブアプリ（PWA）です。
 
@@ -271,7 +271,7 @@ npm run build        # dist/ ビルド確認
 
 ## 5. UI・UXの固定方針（ユーザー合意済み・勝手に戻さないこと）
 
-- アプリ名は **`Louvre Audio Map`**（`src/app-config.js`）。
+- アプリ名は **`Curio Guide`**（`src/app-config.js`）。
 - 下部4タブ固定（片手操作）：`マップ` / `プラン一覧` / `音声一覧` / `案内・設定`。
 - マップタブは **最上部に `map-frame` を配置**し、大きな案内カード（`navigationPanel`）は置かない。
 - **入れない機能（ユーザー方針により不採用）**：

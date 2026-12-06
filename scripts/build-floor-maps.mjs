@@ -5,8 +5,6 @@ import {
   ROOM_ANCHORS,
   VIEW_H,
   VIEW_W,
-  floorsOutput,
-  footprintPolys,
   navOutPath,
   outGeoPath,
   round1,
@@ -20,20 +18,21 @@ import {buildCustomFloorM2Plan} from './map-builder/floor-m2.mjs';
 import {verticalLinks} from './map-builder/vertical-links.mjs';
 import {buildAndWriteNavigationGraph} from './map-builder/navigation-graph.mjs';
 
-floorsOutput['2'] = buildCustomFloor2Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS});
-floorsOutput['1'] = buildCustomFloor1Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS});
-floorsOutput['0'] = buildCustomFloor0Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS});
-floorsOutput['-1'] = buildCustomFloorM1Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS});
-floorsOutput['-2'] = buildCustomFloorM2Plan({round1, FLOOR_SUBTITLES});
+const floorsOutput = {
+  '2': buildCustomFloor2Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS}),
+  '1': buildCustomFloor1Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS}),
+  '0': buildCustomFloor0Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS}),
+  '-1': buildCustomFloorM1Plan({round1, FLOOR_SUBTITLES, ROOM_ANCHORS}),
+  '-2': buildCustomFloorM2Plan({round1, FLOOR_SUBTITLES})
+};
 
 const geoData = {
   meta: {
-    source: 'OpenStreetMap Louvre indoor GeoJSON (floors -2 to 2)',
+    source: 'Curio Guide original schematic floor plans (floors -2 to 2)',
     viewBox: {x: 0, y: 0, width: VIEW_W, height: VIEW_H},
-    rotationDeg: 19.631,
-    generatedAt: '2026-11-22'
+    generatedAt: '2026-12-07'
   },
-  footprintPolys,
+  footprintPolys: [],
   verticalLinks,
   floors: floorsOutput
 };

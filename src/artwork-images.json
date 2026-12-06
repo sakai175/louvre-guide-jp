@@ -5,13 +5,13 @@
     "src": "images/cheat.jpg"
   },
   "mona": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/3840px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Mona_Lisa",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Mona_Lisa_in_the_Louvre.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AMona_Lisa_in_the_Louvre.jpg",
     "src": "images/mona.jpg"
   },
   "clubfoot": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/a/ad/El_patizambo%2C_por_Jos%C3%A9_de_Ribera.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/The_Clubfoot",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/4/40/Jusepe_de_ribera%2C_lo_storpio%2C_1642.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AJusepe_de_ribera%2C_lo_storpio%2C_1642.JPG",
     "src": "images/clubfoot.jpg"
   },
   "liberty": {
@@ -40,8 +40,8 @@
     "src": "images/marly.jpg"
   },
   "lacemaker": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/0/03/Johannes_Vermeer_-_The_lacemaker_%28c.1669-1671%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/The_Lacemaker_(Vermeer)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/3/3a/La_Dentelli%C3%A8re.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALa_Dentelli%C3%A8re.jpg",
     "src": "images/lacemaker.jpg"
   },
   "money": {
@@ -50,8 +50,8 @@
     "src": "images/money.jpg"
   },
   "bather": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/4/44/Jean-Auguste-Dominique_Ingres_-_La_Baigneuse_Valpin%C3%A7on.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/The_Valpin%C3%A7on_Bather",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/1d/Jean-auguste-dominique_ingres%2C_la_bagnante_valpin%C3%A7on%2C_1808%2C_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AJean-auguste-dominique_ingres%2C_la_bagnante_valpin%C3%A7on%2C_1808%2C_01.JPG",
     "src": "images/bather.jpg"
   },
   "venus": {
@@ -60,18 +60,18 @@
     "src": "images/venus.jpg"
   },
   "catalog-0001": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Jacques-Louis_David_-_The_Coronation_of_Napoleon_%281805-1807%29.jpg/3840px-Jacques-Louis_David_-_The_Coronation_of_Napoleon_%281805-1807%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Coronation_of_Napoleon",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/a/a0/Le_Sacre_de_Napol%C3%A9on_-_Jacques-Louis_David_-_Mus%C3%A9e_du_Louvre_Peintures_INV_3699_%3B_MR_1437.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALe_Sacre_de_Napol%C3%A9on_-_Jacques-Louis_David_-_Mus%C3%A9e_du_Louvre_Peintures_INV_3699_%3B_MR_1437.jpg",
     "src": "images/catalog-0001.jpg"
   },
   "catalog-0002": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/JEAN_LOUIS_TH%C3%89ODORE_G%C3%89RICAULT_-_La_Balsa_de_la_Medusa_%28Museo_del_Louvre%2C_1818-19%29.jpg/3840px-JEAN_LOUIS_TH%C3%89ODORE_G%C3%89RICAULT_-_La_Balsa_de_la_Medusa_%28Museo_del_Louvre%2C_1818-19%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Raft_of_the_Medusa",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/8/85/Le_Radeau_de_la_M%C3%A9duse_-_Th%C3%A9odore_G%C3%A9ricault_-_Mus%C3%A9e_du_Louvre_Peintures_INV_4884_%3B_C_51.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALe_Radeau_de_la_M%C3%A9duse_-_Th%C3%A9odore_G%C3%A9ricault_-_Mus%C3%A9e_du_Louvre_Peintures_INV_4884_%3B_C_51.jpg",
     "src": "images/catalog-0002.jpg"
   },
   "catalog-0003": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/4/47/Marten_de_Vos_Cana.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Wedding_at_Cana",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Les_Noces_de_Cana_-_Paolo_Veronese_-_Mus%C3%A9e_du_Louvre_Peintures_INV_142_%3B_MR_384.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALes_Noces_de_Cana_-_Paolo_Veronese_-_Mus%C3%A9e_du_Louvre_Peintures_INV_142_%3B_MR_384.jpg",
     "src": "images/catalog-0003.jpg"
   },
   "catalog-0004": {
@@ -90,8 +90,8 @@
     "src": "images/catalog-0006.jpg"
   },
   "catalog-0007": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Iraqi_Museum.jpg/3840px-Iraqi_Museum.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Lamassu",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Lamassu_sous_la_forme_d%27un_taureau_androc%C3%A9phale_-_Mus%C3%A9e_du_Louvre_Antiquit%C3%A9s_orientales_AO_19857.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALamassu_sous_la_forme_d'un_taureau_androc%C3%A9phale_-_Mus%C3%A9e_du_Louvre_Antiquit%C3%A9s_orientales_AO_19857.jpg",
     "src": "images/catalog-0007.jpg"
   },
   "catalog-0008": {
@@ -110,18 +110,18 @@
     "src": "images/catalog-0011.jpg"
   },
   "catalog-0012": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Sainte_Anne_Leonard.jpg/3840px-Sainte_Anne_Leonard.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Virgin_and_Child_with_Saint_Anne_(Leonardo)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Sainte_Anne_%28da_Vinci%29.001_-_Louvre_%28Paris%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ASainte_Anne_(da_Vinci).001_-_Louvre_(Paris).jpg",
     "src": "images/catalog-0012.jpg"
   },
   "catalog-0013": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Leonardo_Da_Vinci_-_Vergine_delle_Rocce_%28Louvre%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Virgin_of_the_Rocks",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Madonna_of_the_Rocks_by_Leonardo_da_Vinci%2C_Louvre_version.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AMadonna_of_the_Rocks_by_Leonardo_da_Vinci%2C_Louvre_version.jpg",
     "src": "images/catalog-0013.jpg"
   },
   "catalog-0014": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Leonardo_da_Vinci_-_Saint_John_the_Baptist_C2RMF_retouched.jpg/3840px-Leonardo_da_Vinci_-_Saint_John_the_Baptist_C2RMF_retouched.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Saint_John_the_Baptist_(Leonardo)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/d/da/Leonardo_da_vinci%2C_san_giovanni_battista%2C_1513-16_ca..JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALeonardo_da_vinci%2C_san_giovanni_battista%2C_1513-16_ca..JPG",
     "src": "images/catalog-0014.jpg"
   },
   "catalog-0015": {
@@ -130,18 +130,18 @@
     "src": "images/catalog-0015.jpg"
   },
   "catalog-0016": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Le_Bain_Turc%2C_by_Jean_Auguste_Dominique_Ingres%2C_from_C2RMFFXD.jpg/3840px-Le_Bain_Turc%2C_by_Jean_Auguste_Dominique_Ingres%2C_from_C2RMFFXD.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Turkish_Bath",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/18/Jean_Auguste_Dominique_Ingres_-_The_Turkish_Bath_-_WGA11855.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AJean_Auguste_Dominique_Ingres_-_The_Turkish_Bath_-_WGA11855.jpg",
     "src": "images/catalog-0016.jpg"
   },
   "catalog-0017": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Baldassare_Castiglione%2C_by_Raffaello_Sanzio%2C_from_C2RMF_retouched.jpg/3840px-Baldassare_Castiglione%2C_by_Raffaello_Sanzio%2C_from_C2RMF_retouched.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Portrait_of_Baldassare_Castiglione",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/14/0_Portrait_de_Baldassare_Castiglione_-_INV_611_-_Louvre.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3A0_Portrait_de_Baldassare_Castiglione_-_INV_611_-_Louvre.JPG",
     "src": "images/catalog-0017.jpg"
   },
   "catalog-0018": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/4/4d/La_Belle_Ferroni%C3%A8re_-_Google_Arts.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/La_Belle_Ferronni%C3%A8re",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/2/2b/La_belle_ferronni%C3%A8re%2CLeonardo_da_Vinci_-_Louvre.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALa_belle_ferronni%C3%A8re%2CLeonardo_da_Vinci_-_Louvre.jpg",
     "src": "images/catalog-0018.jpg"
   },
   "catalog-0019": {
@@ -150,18 +150,18 @@
     "src": "images/catalog-0019.jpg"
   },
   "catalog-0020": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/L%27Embarquement_pour_Cyth%C3%A8re%2C_by_Antoine_Watteau%2C_from_C2RMF_retouched.jpg/3840px-L%27Embarquement_pour_Cyth%C3%A8re%2C_by_Antoine_Watteau%2C_from_C2RMF_retouched.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Embarkation_for_Cythera",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/8/85/Watteau%2C_pellegrinaggio_all%27isola_di_citera%2C_1717%2C_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AWatteau%2C_pellegrinaggio_all'isola_di_citera%2C_1717%2C_01.JPG",
     "src": "images/catalog-0020.jpg"
   },
   "catalog-0021": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Johannes_Vermeer_-_The_Astronomer_-_1668.jpg/3840px-Johannes_Vermeer_-_The_Astronomer_-_1668.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Astronomer",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Jan_Vermeer_-_The_Astronomer.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AJan_Vermeer_-_The_Astronomer.JPG",
     "src": "images/catalog-0021.jpg"
   },
   "catalog-0022": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Death_of_the_Virgin-Caravaggio_%281606%29.jpg/3840px-Death_of_the_Virgin-Caravaggio_%281606%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Death_of_the_Virgin_(Caravaggio)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/8/8f/La_Mort_de_la_Vierge_-_Le_Caravage_-_Mus%C3%A9e_du_Louvre_Peintures_INV_54.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALa_Mort_de_la_Vierge_-_Le_Caravage_-_Mus%C3%A9e_du_Louvre_Peintures_INV_54.jpg",
     "src": "images/catalog-0022.jpg"
   },
   "catalog-0026": {
@@ -175,13 +175,13 @@
     "src": "images/catalog-0028.jpg"
   },
   "catalog-0029": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/2/2c/The_Virgin_with_Chancellor_Rolin_by_Jan_van_Eyck_%28Louvre%29.webp?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Madonna_of_Chancellor_Rolin",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/9/90/La_Vierge_du_chancelier_Rolin_-_Jan_van_Eyck_-_Mus%C3%A9e_du_Louvre_Peintures_INV_1271_%3B_MR_705.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALa_Vierge_du_chancelier_Rolin_-_Jan_van_Eyck_-_Mus%C3%A9e_du_Louvre_Peintures_INV_1271_%3B_MR_705.jpg",
     "src": "images/catalog-0029.jpg"
   },
   "catalog-0031": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Caravaggio_%28Michelangelo_Merisi%29_-_Good_Luck_-_Google_Art_Project.jpg/3840px-Caravaggio_%28Michelangelo_Merisi%29_-_Good_Luck_-_Google_Art_Project.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/The_Fortune_Teller_(Caravaggio)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/55/La_diseuse_de_bonne_aventure_-_Caravage_-_Mus%C3%A9e_du_Louvre_Peintures_INV_55.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ALa_diseuse_de_bonne_aventure_-_Caravage_-_Mus%C3%A9e_du_Louvre_Peintures_INV_55.jpg",
     "src": "images/catalog-0031.jpg"
   },
   "catalog-0037": {
@@ -190,13 +190,13 @@
     "src": "images/catalog-0037.jpg"
   },
   "catalog-0038": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Sarcophagus_of_the_Spouses_from_Villa_Giulia_in_Rome.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Sarcophagus_of_the_Spouses",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/54/Sarcophage_des_%C3%A9poux_-_Mus%C3%A9e_du_Louvre_AGER_Cp_5194.1_-_photo_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ASarcophage_des_%C3%A9poux_-_Mus%C3%A9e_du_Louvre_AGER_Cp_5194.1_-_photo_3.jpg",
     "src": "images/catalog-0038.jpg"
   },
   "catalog-0041": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/6/68/Arcimboldo_-_Les_saisons_-_Le_printemps_-_Sans_cadre.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/The_Four_Seasons_(Arcimboldo)",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/8/84/Giuseppe_Arcimboldo_-_Winter_-_WGA00813.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3AGiuseppe_Arcimboldo_-_Winter_-_WGA00813.jpg",
     "src": "images/catalog-0041.jpg"
   },
   "catalog-0042": {
@@ -205,8 +205,8 @@
     "src": "images/catalog-0042.jpg"
   },
   "catalog-0044": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/3/36/Gustave_Moreau_-_%C3%89tude_t%C3%AAte_d%27%C5%92dipe.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Oedipus_and_the_Sphinx",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/b/b3/%C5%92dipe_explique_l%27%C3%A9nigme_du_sphinx_-_Jean-Auguste_Dominique_Ingres_-_Mus%C3%A9e_du_Louvre_Peintures_RF_218.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3A%C5%92dipe_explique_l'%C3%A9nigme_du_sphinx_-_Jean-Auguste_Dominique_Ingres_-_Mus%C3%A9e_du_Louvre_Peintures_RF_218.jpg",
     "src": "images/catalog-0044.jpg"
   },
   "catalog-0045": {
@@ -215,8 +215,8 @@
     "src": "images/catalog-0045.jpg"
   },
   "catalog-0049": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Flanders_exposition_at_the_Richelieu_wing_of_the_Louvre.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Marie_de'_Medici_cycle",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/7/7c/Peter_Paul_Rubens_049.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3APeter_Paul_Rubens_049.jpg",
     "src": "images/catalog-0049.jpg"
   },
   "catalog-0051": {
@@ -225,13 +225,13 @@
     "src": "images/catalog-0051.jpg"
   },
   "catalog-0052": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Ghirlandaio%2C_Domenico_-_An_Old_Man_and_His_Grandson_-_Louvre_-_Google_Art_Project.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/An_Old_Man_and_his_Grandson",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/58/Domenico_ghirlandaio%2C_ritratto_di_anziano_con_fanciullo%2C_1490_ca._01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ADomenico_ghirlandaio%2C_ritratto_di_anziano_con_fanciullo%2C_1490_ca._01.JPG",
     "src": "images/catalog-0052.jpg"
   },
   "catalog-0054": {
-    "original": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Le_Concert_champ%C3%AAtre%2C_by_Titian%2C_from_C2RMF_retouchedFXD.jpg/3840px-Le_Concert_champ%C3%AAtre%2C_by_Titian%2C_from_C2RMF_retouchedFXD.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "source": "https://en.wikipedia.org/wiki/Pastoral_Concert",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/63/Tiziano_%28e_forse_giorgione%29%2C_concerto_campestre%2C_1509_ca._01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ATiziano_(e_forse_giorgione)%2C_concerto_campestre%2C_1509_ca._01.JPG",
     "src": "images/catalog-0054.jpg"
   },
   "catalog-0055": {
@@ -240,8 +240,8 @@
     "src": "images/catalog-0055.jpg"
   },
   "catalog-0056": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/a/a5/La_Vierge_au_Lapin_%C3%A0_la_Loupe.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Madonna_of_the_Rabbit",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Tiziano%2C_madonna_del_coniglio%2C_1525-30_ca._01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3ATiziano%2C_madonna_del_coniglio%2C_1525-30_ca._01.JPG",
     "src": "images/catalog-0056.jpg"
   },
   "catalog-0077": {
@@ -255,8 +255,8 @@
     "src": "images/catalog-0079.jpg"
   },
   "catalog-0086": {
-    "original": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Flanders_exposition_at_the_Richelieu_wing_of_the_Louvre.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
-    "source": "https://en.wikipedia.org/wiki/Marie_de'_Medici_cycle",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Peter_Paul_Rubens_039.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File%3APeter_Paul_Rubens_039.jpg",
     "src": "images/catalog-0086.jpg"
   },
   "catalog-0025": {
