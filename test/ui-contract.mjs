@@ -256,6 +256,9 @@ assert.doesNotMatch(main, /data-audio-length|data-default-duration|data-detail-d
 assert.match(audioTabSrc, /!canCustomize && inActivePlan[\s\S]*?myplan-status-badge/, 'free-plan included works in audio catalog must render a non-locked status badge instead of a contradictory lock+added button');
 assert.match(css, /\.audio-row-controls\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*width:\s*100%/s, 'audio catalog row controls must align the 3 remaining buttons evenly across the full card width');
 assert.match(css, /\.audio-row-controls\s+\.save-btn\s*\{[^}]*min-height:\s*54px/s, 'audio catalog row controls must be 1.5x taller (54px)');
+assert.match(indexHtml, /<html\b[^>]*data-theme="light"/, 'index.html must default to light theme before scripts run');
+assert.match(main, /themeMode:\s*\['light',\s*'dark',\s*'system'\]\.includes\(persistedBoot\?\.themeMode\)\s*\?\s*persistedBoot\.themeMode\s*:\s*'light'/, 'initial themeMode must default to light for all users');
+assert.match(splashSource, /applyTheme\(persistedBoot\?\.themeMode \|\| 'light'\)/, 'boot theme application must default to light');
 assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define light theme-color meta tag');
 assert.match(indexHtml, /<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#[0-9a-fA-F]{6}">/, 'index.html must define dark theme-color meta tag');
 assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/s, 'CSS must activate OS-linked dark mode via prefers-color-scheme: dark');

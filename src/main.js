@@ -118,7 +118,7 @@ function resolveTheme(mode) {
 }
 
 function applyTheme(mode) {
-  const normalized = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+  const normalized = ['light', 'dark', 'system'].includes(mode) ? mode : 'light';
   const resolved = resolveTheme(normalized);
   if (typeof document !== 'undefined') {
     if (normalized === 'system') {
@@ -141,7 +141,7 @@ function applyTheme(mode) {
   return resolved;
 }
 
-applyTheme(persistedBoot?.themeMode || 'system');
+applyTheme(persistedBoot?.themeMode || 'light');
 
 document.title = APP_NAME;
 const app = document.querySelector('#app');

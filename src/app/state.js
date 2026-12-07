@@ -98,7 +98,7 @@ export function createAppStore({
     facilityFilter: 'none',
     autoPlayNext: Boolean(persistedBoot?.autoPlayNext),
     largeText: Boolean(persistedBoot?.largeText),
-    themeMode: ['light', 'dark', 'system'].includes(persistedBoot?.themeMode) ? persistedBoot.themeMode : 'system',
+    themeMode: ['light', 'dark', 'system'].includes(persistedBoot?.themeMode) ? persistedBoot.themeMode : 'light',
     offline: typeof navigator !== 'undefined' && navigator.onLine === false,
     myPlanIds: Array.isArray(persistedBoot?.myPlanIds) ? persistedBoot.myPlanIds.filter(id => byId[id]) : [],
     sharedPlan: initialSharedPlan,
