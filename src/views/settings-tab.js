@@ -2,6 +2,7 @@ import {PLAYBACK_RATES} from '../app-config.js';
 import {navigationStateFromRoute} from '../navigation.js';
 import {SUPPORTED_LANGS, t} from '../i18n.js';
 import {esc, formatRate} from '../app/ui-helpers.js';
+import {curioSlotMarkup, mountCurioInstances} from '../curio/curio-controller.js';
 import {startOnboardingTour} from './onboarding-tour.js';
 
 function settingsIconSvg(kind) {
@@ -340,8 +341,17 @@ export function settingsTabView(ctx, hasMini) {
     </div>`;
 
   return `<main class="tab-screen other-page ${hasMini ? 'has-mini-player' : ''}">
-    <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
-    <h1>${esc(tr('settings.title'))}</h1>
+    <div class="settings-header-row">
+      <div class="settings-header-title">
+        <div class="eyebrow">${esc(tr('settings.eyebrow'))}</div>
+        <h1>${esc(tr('settings.title'))}</h1>
+      </div>
+      <div class="settings-curio-track" aria-hidden="true">
+        <div class="settings-curio-runner">
+          ${curioSlotMarkup({pose: 'runRight', facing: 'front', size: 'sm', variant: 'runner'})}
+        </div>
+      </div>
+    </div>
 
     <div class="settings-groups-wrap">
       <section class="settings-group" aria-labelledby="settings-group-visit">
@@ -374,6 +384,8 @@ export function settingsTabView(ctx, hasMini) {
 
 export function wireSettingsTab(ctx) {
   const {state, navigationIndex, audio, cloudSync} = ctx;
+  const curioTrack = typeof document !== 'undefined' ? document.querySelector('.settings-curio-track') : null;
+  if (curioTrack) mountCurioInstances(curioTrack, {maxPerRoot: 1});
 
   const setDisclosureOpen = (section, open) => {
     const toggle = section.querySelector('[data-settings-toggle]');

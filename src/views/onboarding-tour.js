@@ -4,6 +4,8 @@ import {buildNavigationView, navigationStateForSelection, navigationStateFromRou
 import {planStopEstimates} from '../my-plan.js';
 import {runWithRouteLoader} from '../app/route-loader.js';
 import {closeIconSvg, creatorMeta, esc, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {planOnboardingCurioMotions} from '../curio/curio-animations.js';
+import {curioSlotMarkup, destroyCurioInstances, mountCurioInstances, resetCurioTransitionMemory} from '../curio/curio-controller.js';
 
 export const DEMO_WORK_IDS = Object.freeze(['mona', 'venus']);
 export const DEMO_STEP_COUNT = 11;
@@ -48,10 +50,15 @@ function clearPositionListeners() {
   }
 }
 
-export function cleanupOnboardingPositioning() {
+export function cleanupOnboardingPositioning({resetTransition = false} = {}) {
   clearDemoTimers();
   stopDemoAudio();
   clearPositionListeners();
+  if (typeof document !== 'undefined') {
+    const overlay = document.querySelector('[data-tour-overlay]');
+    if (overlay) destroyCurioInstances(overlay);
+  }
+  if (resetTransition) resetCurioTransitionMemory('tour');
 }
 
 function initialDemoNavigation(ctx) {
@@ -84,13 +91,21 @@ function createDemoSession(ctx) {
   };
 }
 
-function createOnboardingState(ctx) {
+function createOnboardingState(ctx, {motionSeed = null} = {}) {
+  const plan = planOnboardingCurioMotions({
+    stepCount: DEMO_STEP_COUNT,
+    audioSteps: [7],
+    slowTurnCandidates: [0, 2, 4, 9, 10],
+    seed: motionSeed
+  });
   return {
     active: true,
     tour: 'demo',
     step: 0,
     stage: 'location',
     bounceMode: 'enter',
+    motionSeed: plan.seed,
+    motionPlan: plan.motions,
     demo: createDemoSession(ctx)
   };
 }
@@ -106,7 +121,7 @@ export function ensureOnboardingDemoState(ctx) {
 }
 
 export function startOnboardingTour(ctx) {
-  cleanupOnboardingPositioning();
+  cleanupOnboardingPositioning({resetTransition: true});
   ctx.state.detailWorkId = null;
   ctx.state.audioSettingsOpen = false;
   ctx.state.bulkSaveOpen = false;
@@ -133,7 +148,7 @@ function previewImagesForUserPlan(ctx) {
 export function finishOnboardingTour(ctx, {withLoader = false, goToPlan = false, showFirstStop = true} = {}) {
   const {state} = ctx;
   const apply = () => {
-    cleanupOnboardingPositioning();
+    cleanupOnboardingPositioning({resetTransition: true});
     if (savedUserCamera) {
       setMapCameraView(savedUserCamera);
       savedUserCamera = null;
@@ -694,6 +709,35 @@ export function wireFirstStopPopup(ctx, root = document) {
   });
 }
 
+function ensureOnboardingMotionPlan(onboarding) {
+  if (!onboarding) return null;
+  if (!Array.isArray(onboarding.motionPlan) || onboarding.motionPlan.length < DEMO_STEP_COUNT) {
+    const plan = planOnboardingCurioMotions({
+      stepCount: DEMO_STEP_COUNT,
+      audioSteps: [7],
+      slowTurnCandidates: [0, 2, 4, 9, 10],
+      seed: onboarding.motionSeed ?? null
+    });
+    onboarding.motionSeed = plan.seed;
+    onboarding.motionPlan = plan.motions;
+  }
+  return onboarding.motionPlan;
+}
+
+function onboardingCurioPose(onboarding, step) {
+  const motions = ensureOnboardingMotionPlan(onboarding);
+  const idx = Math.max(0, Math.min(DEMO_STEP_COUNT - 1, Number(step) || 0));
+  const pose = (onboarding?.stage === 'playing' && idx === 7)
+    ? 'listenToMusic'
+    : (motions?.[idx] || 'groundedIdle');
+  const facing = idx === 1 || idx === 3 || idx === 5
+    ? 'quarter-right'
+    : idx === 7
+      ? 'quarter-left'
+      : 'front';
+  return {pose, facing};
+}
+
 export function onboardingTourMarkup(ctx) {
   const {state} = ctx;
   if (!state.onboarding?.active || state.appPhase !== 'main') return '';
@@ -701,6 +745,7 @@ export function onboardingTourMarkup(ctx) {
   const onboarding = state.onboarding;
   const spec = stepSpec(onboarding, tr);
   const bounceCls = onboarding.bounceMode === 'enter' ? 'is-pop-bounce' : 'is-step-bounce';
+  const curio = onboardingCurioPose(onboarding, spec.step);
 
   return `<div class="tour-overlay tour-live-overlay" data-tour-overlay data-tour-step="${spec.step}" data-tour-target="${esc(spec.selector)}" role="dialog" aria-modal="false" aria-label="${esc(tr('tour.dialogAria'))}">
     <div class="tour-mask tour-mask-top" data-tour-mask="top" aria-hidden="true"></div>
@@ -708,15 +753,22 @@ export function onboardingTourMarkup(ctx) {
     <div class="tour-mask tour-mask-bottom" data-tour-mask="bottom" aria-hidden="true"></div>
     <div class="tour-mask tour-mask-left" data-tour-mask="left" aria-hidden="true"></div>
     <div class="tour-spotlight is-spotlight-pop" data-tour-spotlight aria-hidden="true"></div>
-    <section class="tour-popover ${bounceCls}" data-tour-popover>
-      <div class="tour-popover-head">
-        <span class="tour-step-badge">${esc(tr('tour.stepCounter', {current: spec.step + 1, total: DEMO_STEP_COUNT}))}</span>
-        <button type="button" class="tour-skip-btn" data-tour-skip>${esc(tr('tour.skipBtn'))}</button>
+    <section class="tour-popover tour-popover-with-curio ${bounceCls}" data-tour-popover>
+      <div class="tour-popover-layout">
+        <div class="tour-popover-content">
+          <div class="tour-popover-head">
+            <span class="tour-step-badge">${esc(tr('tour.stepCounter', {current: spec.step + 1, total: DEMO_STEP_COUNT}))}</span>
+            <button type="button" class="tour-skip-btn" data-tour-skip>${esc(tr('tour.skipBtn'))}</button>
+          </div>
+          <h2>${esc(spec.title)}</h2>
+          <p>${esc(spec.body)}</p>
+          <div class="tour-dots" aria-hidden="true">${Array.from({length: DEMO_STEP_COUNT}, (_, i) => `<span class="${i === spec.step ? 'active' : i < spec.step ? 'done' : ''}"></span>`).join('')}</div>
+          ${spec.action ? `<div class="tour-actions"><button type="button" class="primary compact-btn tour-demo-confirm" data-demo-action="${esc(spec.action)}">${esc(spec.actionLabel)}</button></div>` : ''}
+        </div>
+        <div class="tour-curio-companion">
+          ${curioSlotMarkup({pose: curio.pose, facing: curio.facing, size: 'sm', variant: 'tour'})}
+        </div>
       </div>
-      <h2>${esc(spec.title)}</h2>
-      <p>${esc(spec.body)}</p>
-      <div class="tour-dots" aria-hidden="true">${Array.from({length: DEMO_STEP_COUNT}, (_, i) => `<span class="${i === spec.step ? 'active' : i < spec.step ? 'done' : ''}"></span>`).join('')}</div>
-      ${spec.action ? `<div class="tour-actions"><button type="button" class="primary compact-btn tour-demo-confirm" data-demo-action="${esc(spec.action)}">${esc(spec.actionLabel)}</button></div>` : ''}
     </section>
   </div>`;
 }
@@ -850,6 +902,7 @@ export function wireOnboardingTour(ctx) {
 
   const overlay = document.querySelector('[data-tour-overlay]');
   if (!overlay) return;
+  mountCurioInstances(overlay, {maxPerRoot: 1});
 
   const target = spec.selector ? document.querySelector(spec.selector) : null;
   if (target && !spec.allowDockBottom && typeof target.scrollIntoView === 'function') {

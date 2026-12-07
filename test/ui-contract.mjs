@@ -5,6 +5,10 @@ import {planTabView} from '../src/views/plan-tab.js';
 import {catalogAddSheetMarkup} from '../src/views/audio-tab.js';
 import {courseSelectView, languageSelectView} from '../src/views/course-select.js';
 import {planCompletePopupMarkup} from '../src/views/plan-complete-popup.js';
+import {paywallModalMarkup, passActivateConfirmPopupMarkup} from '../src/views/paywall.js';
+import {routeLoaderMarkup} from '../src/app/route-loader.js';
+import {CURIO_ANIMATIONS, CURIO_ONBOARDING_NEW_ANIMATIONS, CURIO_ONBOARDING_POOL, CURIO_PARTS, blendCurioPoses, evaluateCurioPose, planOnboardingCurioMotions} from '../src/curio/curio-animations.js';
+import {curioFallbackSvgMarkup} from '../src/curio/curio-fallback.js';
 import {createPlanActions} from '../src/app/plan-actions.js';
 import {PLAYBACK_RATES} from '../src/app-config.js';
 import {SUPPORTED_LANGS} from '../src/i18n.js';
@@ -880,6 +884,116 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-continue-route/, 'incomplete plan edit must not show 2nd+ route button');
   assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-new-route/, 'incomplete plan edit must not show Create New button');
   assert.match(incompletePlanEditHtml, /data-open-plan-add/, 'incomplete plan edit must show add-work button');
+}
+
+// Curio character contract: articulated parts, grounded animations, fallback, touchpoint-only placement, SW cache
+{
+  const requiredParts = ['body', 'armLeft', 'armRight', 'legLeft', 'legRight', 'earCupLeft', 'earCupRight', 'headband', 'eyeLeft', 'eyeRight', 'mouth', 'keyhole'];
+  for (const part of requiredParts) {
+    assert.ok(CURIO_PARTS.includes(part), `CURIO_PARTS must include ${part}`);
+  }
+  const requiredAnims = [
+    'groundedIdle', 'walk', 'runRight', 'walkIn', 'walkOut', 'stepAndLook', 'turnAround', 'listenGrounded', 'celebrateGrounded',
+    'listenToMusic', 'rhythmDance', 'slowTurn',
+    'idleFloat', 'gentleSway', 'wave', 'guide', 'tilt', 'listen', 'bow', 'jump', 'blink', 'happy', 'surprised'
+  ];
+  for (const anim of requiredAnims) {
+    assert.ok(CURIO_ANIMATIONS.includes(anim), `CURIO_ANIMATIONS must include ${anim}`);
+    const p = evaluateCurioPose(anim, 0.5, {reducedMotion: false});
+    const pr = evaluateCurioPose(anim, 0.5, {reducedMotion: true});
+    assert.ok(Number.isFinite(p.rootY) && Number.isFinite(pr.rootY), `evaluateCurioPose(${anim}) must produce finite transforms`);
+  }
+  // Verify grounded contact invariants: idle, listen, listenToMusic never lift feet; walk & rhythmDance keep at least one foot planted
+  for (const tSec of [0, 0.25, 0.6, 1.1, 2.3]) {
+    const idlePose = evaluateCurioPose('groundedIdle', tSec);
+    assert.equal(idlePose.legLeftLift, 0, 'groundedIdle must keep left foot grounded');
+    assert.equal(idlePose.legRightLift, 0, 'groundedIdle must keep right foot grounded');
+    assert.ok(idlePose.rootY <= 0.001, 'groundedIdle must not float upward');
+    const listenPose = evaluateCurioPose('listenGrounded', tSec);
+    assert.equal(listenPose.legLeftLift, 0, 'listenGrounded must keep left foot grounded');
+    assert.equal(listenPose.legRightLift, 0, 'listenGrounded must keep right foot grounded');
+    const musicPose = evaluateCurioPose('listenToMusic', tSec);
+    assert.equal(musicPose.legLeftLift, 0, 'listenToMusic must keep left foot grounded');
+    assert.equal(musicPose.legRightLift, 0, 'listenToMusic must keep right foot grounded');
+    assert.ok(musicPose.rootY <= 0.001, 'listenToMusic must not float upward');
+    const walkPose = evaluateCurioPose('walk', tSec);
+    assert.ok(walkPose.legLeftLift === 0 || walkPose.legRightLift === 0, 'walk must always keep at least one foot planted on the ground');
+    const dancePose = evaluateCurioPose('rhythmDance', tSec);
+    assert.ok(dancePose.legLeftLift === 0 || dancePose.legRightLift === 0, 'rhythmDance must always keep at least one foot planted');
+    const turnPose = evaluateCurioPose('slowTurn', tSec);
+    assert.ok(turnPose.legLeftLift === 0 || turnPose.legRightLift === 0, 'slowTurn must keep feet grounded during rotation');
+  }
+  const musicMid = evaluateCurioPose('listenToMusic', 0.8);
+  assert.ok(musicMid.musicFxLeft > 0 || musicMid.musicFxRight > 0, 'listenToMusic must emit staggered acoustic visual effects');
+  const blended = blendCurioPoses(evaluateCurioPose('groundedIdle', 0), evaluateCurioPose('slowTurn', 1.2), 0.5);
+  assert.ok(Number.isFinite(blended.rootRotY), 'blendCurioPoses must smoothly interpolate poses');
+
+  // Verify onboarding randomized motion planner guarantees
+  const planA = planOnboardingCurioMotions({stepCount: 11, audioSteps: [7], slowTurnCandidates: [0, 2, 4, 9, 10], seed: 42});
+  const planA2 = planOnboardingCurioMotions({stepCount: 11, audioSteps: [7], slowTurnCandidates: [0, 2, 4, 9, 10], seed: 42});
+  const planB = planOnboardingCurioMotions({stepCount: 11, audioSteps: [7], slowTurnCandidates: [0, 2, 4, 9, 10], seed: 999});
+  assert.deepEqual(planA.motions, planA2.motions, 'fixed seed must produce deterministic onboarding motion sequence');
+  assert.notDeepEqual(planA.motions, planB.motions, 'different seeds must produce varied onboarding motion sequences');
+  for (const requiredNew of CURIO_ONBOARDING_NEW_ANIMATIONS) {
+    assert.ok(planA.motions.includes(requiredNew), `onboarding plan must include ${requiredNew} at least once`);
+    assert.ok(planB.motions.includes(requiredNew), `onboarding plan B must include ${requiredNew} at least once`);
+  }
+  assert.equal(planA.motions[7], 'listenToMusic', 'audio-related onboarding step must prioritize listenToMusic');
+  for (let i = 1; i < planA.motions.length; i++) {
+    assert.notEqual(planA.motions[i], planA.motions[i - 1], 'onboarding motions must never repeat consecutively');
+    assert.ok(CURIO_ONBOARDING_POOL.includes(planA.motions[i]), 'onboarding motion must come from allowed pool');
+  }
+
+  const svg = curioFallbackSvgMarkup({uid: 'test-curio'});
+  assert.match(svg, /data-curio-part="body"[\s\S]*?data-curio-front-features[\s\S]*?data-curio-part="keyhole"/, 'fallback SVG must wrap front face & keyhole for back-view hiding');
+  assert.match(svg, /data-music-fx-left[\s\S]*?data-music-fx-right/, 'fallback SVG must include staggered acoustic note effects');
+  assert.doesNotMatch(svg, /data-curio-part="body"><path[^>]*stroke=/, 'Curio body silhouette must not have a brown outline stroke');
+
+  const loaderHtml = routeLoaderMarkup({title: 'ルートを編成しています', previewImages: []});
+  assert.equal((loaderHtml.match(/data-curio-slot/g) || []).length, 1, 'route loader must render exactly 1 Curio');
+  assert.match(loaderHtml, /data-curio-pose="walk"/, 'route loader Curio must use walk animation');
+
+  const curioTourCtx = {
+    state: {lang: 'ja', appPhase: 'main', onboarding: {active: true, step: 0, stage: 'location', bounceMode: 'enter', motionSeed: 42}}
+  };
+  const step0Html = onboardingTourMarkup(curioTourCtx);
+  assert.match(step0Html, /tour-popover-with-curio[\s\S]*data-curio-pose="/, 'onboarding step 0 must render Curio beside popover');
+  curioTourCtx.state.onboarding.step = 7;
+  assert.match(onboardingTourMarkup(curioTourCtx), /data-curio-pose="listenToMusic"/, 'onboarding audio step must prioritize listenToMusic');
+
+  const paywallCtx = {
+    state: {
+      lang: 'ja',
+      selectedBillingPlanId: 'day3',
+      paywallModal: {open: true, reason: 'audio', workId: 'mona'},
+      passActivateConfirm: {open: true, planId: 'day3', workId: 'mona'}
+    },
+    byId: {mona: {id: 'mona', title: 'モナ・リザ'}}
+  };
+  const pwModalHtml = paywallModalMarkup(paywallCtx);
+  assert.equal((pwModalHtml.match(/data-curio-slot/g) || []).length, 1, 'paywall modal must render exactly 1 Curio');
+  assert.match(pwModalHtml, /data-curio-pose="listenGrounded"/, 'paywall modal Curio must use listenGrounded pose');
+  const activateHtml = passActivateConfirmPopupMarkup(paywallCtx);
+  assert.match(activateHtml, /data-curio-pose="celebrateGrounded"/, 'pass activation confirmation must use celebrateGrounded pose');
+
+  const completeCtx = {
+    state: {lang: 'ja', appPhase: 'main', onboarding: {active: false}, planCompletePopup: {open: true, completedCount: 5}, viewed: new Set(['mona'])},
+    byId: {mona: {id: 'mona', title: 'モナ・リザ'}},
+    works: [],
+    currentPlan: () => ({id: 'route-90', ids: ['mona']})
+  };
+  const completeHtml = planCompletePopupMarkup(completeCtx);
+  assert.equal((completeHtml.match(/data-curio-slot/g) || []).length, 1, 'plan complete popup must render exactly 1 Curio');
+  assert.match(completeHtml, /data-curio-pose="celebrateGrounded"/, 'plan complete popup Curio must celebrateGrounded');
+
+  assert.doesNotMatch(workDetailSource, /data-curio-slot/, 'work detail sheet must never permanently show Curio');
+  for (const mod of ['curio-animations.js', 'curio-fallback.js', 'curio-webgl.js', 'curio-controller.js']) {
+    assert.ok(sw.includes(`./src/curio/${mod}`), `Service Worker SHELL_ASSETS must include ./src/curio/${mod}`);
+  }
+  for (const token of ['--surface-base', '--surface-raised', '--surface-floating', '--shadow-soft', '--shadow-pressed', '--border-soft', '--highlight-soft', '--radius-card', '--radius-button', '--depth-low', '--depth-medium']) {
+    assert.ok(css.includes(token), `update.css must define unified 2.5D/3D design token ${token}`);
+  }
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.floor-tabs button:hover/, 'update.css must disable 3D hover/press motion under prefers-reduced-motion');
 }
 
 console.log('support and information UI contract: passed');

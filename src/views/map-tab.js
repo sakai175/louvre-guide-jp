@@ -3,6 +3,7 @@ import {floorMapMarkup, getMapZoomPercent, wireFloorMap} from '../floor-map.js';
 import {floorGeoData} from '../floor-map-geo.js';
 import {getFloorName, localizeWork, t} from '../i18n.js';
 import {esc, workStatus} from '../app/ui-helpers.js';
+import {curioSlotMarkup, mountCurioInstances} from '../curio/curio-controller.js';
 
 export function navigationPanel(ctx, view, plan) {
   const {works, byId, state} = ctx;
@@ -72,7 +73,10 @@ export function movementSupportMarkup(ctx) {
     : '';
   const editor = support.editing
     ? `<form class="room-correction-form" data-room-search novalidate>
-        <label for="room-number">${esc(tr('map.roomLabel'))}</label>
+        <div class="room-correction-head">
+          ${curioSlotMarkup({pose: support.error ? 'surprised' : 'turnAround', facing: 'front', size: 'sm', variant: 'support'})}
+          <label for="room-number">${esc(tr('map.roomLabel'))}</label>
+        </div>
         <div class="room-input-row">
           <input id="room-number" name="room" inputmode="numeric" autocomplete="off" value="${esc(support.room)}" placeholder="${esc(tr('map.roomPlaceholder'))}" aria-describedby="room-help room-error">
           <button class="secondary" type="submit">${esc(tr('map.checkCandidates'))}</button>
@@ -250,6 +254,8 @@ export function mapTabView(ctx, hasMini) {
 
 export function wireMapTab(ctx) {
   const {state, planActions} = ctx;
+  const supportEl = typeof document !== 'undefined' ? document.querySelector('.movement-support') : null;
+  if (supportEl) mountCurioInstances(supportEl, {maxPerRoot: 1});
 
   document.querySelectorAll('[data-facility-filter]').forEach(btn => {
     btn.onclick = () => {

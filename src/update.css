@@ -6848,5 +6848,565 @@ button:not(:disabled):active {
   }
 }
 
+/* ==================== CURIO CHARACTER COMPANION ==================== */
+.curio-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: scale(.92);
+  transition: opacity .24s ease, transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+.curio-stage.is-curio-ready {
+  opacity: 1;
+  transform: scale(1);
+}
+.curio-stage[hidden] {
+  display: none !important;
+}
+.curio-size-sm {
+  width: 68px;
+  height: 76px;
+}
+.curio-size-md {
+  width: 96px;
+  height: 106px;
+}
+.curio-size-lg {
+  width: 118px;
+  height: 130px;
+}
+.curio-webgl-canvas,
+.curio-fallback-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.curio-music-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.curio-music-fx svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Onboarding tour: side-by-side on standard screens, stacked below on narrow screens */
+.tour-popover-with-curio {
+  max-width: min(392px, calc(100vw - 24px));
+}
+.tour-popover-layout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tour-popover-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tour-curio-companion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+@media (max-width: 420px) {
+  .tour-popover-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .tour-curio-companion {
+    justify-content: center;
+    padding-top: 2px;
+  }
+  .tour-curio-companion .curio-size-sm {
+    width: 60px;
+    height: 68px;
+  }
+}
+
+/* Paywall & pass activation */
+.paywall-curio-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 6px auto 2px;
+}
+.paywall-curio-stage.is-activate {
+  margin: 0 auto 8px;
+}
+.paywall-modal-curio-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.paywall-modal-curio-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.paywall-modal-curio-copy .paywall-modal-reason {
+  margin-bottom: 0;
+}
+.paywall-curio-stage.is-modal {
+  margin: 0;
+}
+.dev-code-error-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.dev-code-error-row .curio-size-sm {
+  width: 52px;
+  height: 58px;
+}
+@media (max-width: 380px) {
+  .paywall-modal-curio-head {
+    flex-direction: column;
+    text-align: center;
+    gap: 6px;
+  }
+}
+
+/* Route loader */
+.route-loader-curio {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+/* Plan complete popup */
+.plan-complete-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.plan-complete-hero .plan-complete-emblem {
+  margin: 0;
+}
+.plan-complete-curio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Lost-location support & empty states */
+.room-correction-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.room-correction-head .curio-size-sm {
+  width: 52px;
+  height: 58px;
+}
+.empty-catalog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Settings screen: dedicated non-overlapping left-to-right Curio runway */
+.settings-header-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.settings-header-title {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.settings-header-title h1 {
+  margin-bottom: 0;
+}
+.settings-curio-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 76px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.settings-curio-runner {
+  position: absolute;
+  bottom: 0;
+  left: -76px;
+  will-change: left;
+  animation: curio-settings-run 9.2s linear infinite;
+}
+@keyframes curio-settings-run {
+  0% { left: -76px; }
+  62% { left: calc(100% + 12px); }
+  100% { left: calc(100% + 12px); }
+}
+@media (max-width: 520px) {
+  .settings-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .settings-curio-track {
+    width: 100%;
+    height: 68px;
+  }
+  .settings-curio-track .curio-size-sm {
+    width: 60px;
+    height: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curio-stage {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .settings-curio-runner {
+    animation: none !important;
+    left: auto;
+    right: 8px;
+  }
+}
+
+/* ==================== UNIFIED 2.5D / 3D VISUAL SYSTEM ==================== */
+/* Consistent top-left soft lighting matching Curio's matte marshmallow 3D shading.
+ * Depth hierarchy: 1. Canvas -> 2. Base -> 3. Cards/Panels -> 4. Interactive Controls -> 5. Curio & Key Popovers */
+:root {
+  --curio-accent-beige: #f0d7b5;
+  --curio-accent-brown: #533120;
+  --curio-accent-red: #9c2720;
+
+  --surface-base: #f5f0e6;
+  --surface-raised: #fdfbf7;
+  --surface-floating: #fffdf9;
+  --border-soft: rgba(83, 49, 32, 0.14);
+  --border-edge-soft: rgba(83, 49, 32, 0.22);
+  --border-edge-primary: rgba(16, 56, 48, 0.48);
+  --highlight-soft: rgba(255, 255, 255, 0.78);
+  --highlight-primary: rgba(255, 255, 255, 0.24);
+
+  --radius-card: 18px;
+  --radius-button: 13px;
+  --depth-low: 2px;
+  --depth-medium: 3px;
+
+  --shadow-soft: 0 3px 10px rgba(61, 34, 23, 0.08), 0 1px 2px rgba(61, 34, 23, 0.06);
+  --shadow-hover: 0 7px 16px rgba(61, 34, 23, 0.12), 0 2px 4px rgba(61, 34, 23, 0.07);
+  --shadow-pressed: 0 1px 3px rgba(61, 34, 23, 0.10);
+  --shadow-panel: 0 6px 18px rgba(61, 34, 23, 0.08), 0 2px 4px rgba(61, 34, 23, 0.05);
+  --shadow-floating: 0 14px 34px rgba(45, 26, 16, 0.16), 0 4px 10px rgba(45, 26, 16, 0.08);
+  --focus-ring-3d: rgba(156, 39, 32, 0.28);
+}
+
+:root[data-theme="dark"] {
+  --surface-base: #13181e;
+  --surface-raised: #1b222a;
+  --surface-floating: #222b35;
+  --border-soft: rgba(240, 215, 181, 0.14);
+  --border-edge-soft: rgba(0, 0, 0, 0.42);
+  --border-edge-primary: rgba(6, 26, 22, 0.65);
+  --highlight-soft: rgba(255, 250, 240, 0.10);
+  --highlight-primary: rgba(255, 255, 255, 0.16);
+
+  --shadow-soft: 0 3px 10px rgba(0, 0, 0, 0.30), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-hover: 0 8px 18px rgba(0, 0, 0, 0.38), 0 2px 5px rgba(0, 0, 0, 0.28);
+  --shadow-pressed: 0 1px 3px rgba(0, 0, 0, 0.36);
+  --shadow-panel: 0 8px 22px rgba(0, 0, 0, 0.34), 0 2px 5px rgba(0, 0, 0, 0.24);
+  --shadow-floating: 0 16px 38px rgba(0, 0, 0, 0.48), 0 4px 12px rgba(0, 0, 0, 0.32);
+  --focus-ring-3d: rgba(240, 215, 181, 0.34);
+}
+
+/* 1. Unified soft 3D buttons (matte extruded edge, subtle top highlight, hover lift, press sink) */
+button.primary,
+button.secondary,
+.header-course-btn,
+.header-audio-btn,
+.tour-skip-btn,
+.sheet-close-btn,
+.first-stop-close-btn,
+.paywall-buy-btn,
+.paywall-free-btn,
+.done-quick-cta,
+.play-btn,
+.save-btn,
+.action-chip,
+.chip,
+.lang-pill,
+.text-back-btn,
+.map-zoom-bar button,
+.map-zoom-controls button {
+  transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .16s ease, background-color .16s ease, border-color .16s ease, opacity .16s ease;
+}
+
+button.primary,
+.paywall-buy-btn,
+.done-quick-cta {
+  box-shadow: inset 0 1px 0 var(--highlight-primary), 0 var(--depth-medium) 0 var(--border-edge-primary), var(--shadow-soft);
+}
+
+button.secondary,
+.header-course-btn,
+.header-audio-btn,
+.tour-skip-btn,
+.sheet-close-btn,
+.first-stop-close-btn,
+.paywall-free-btn,
+.play-btn,
+.save-btn,
+.action-chip,
+.chip,
+.lang-pill,
+.map-zoom-bar button,
+.map-zoom-controls button {
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-low) 0 var(--border-edge-soft), var(--shadow-soft);
+}
+
+@media (hover: hover) {
+  button.primary:not(:disabled):hover,
+  .paywall-buy-btn:not(:disabled):hover,
+  .done-quick-cta:not(:disabled):hover {
+    transform: translateY(-1.5px);
+    box-shadow: inset 0 1px 0 var(--highlight-primary), 0 calc(var(--depth-medium) + 1px) 0 var(--border-edge-primary), var(--shadow-hover);
+  }
+  button.secondary:not(:disabled):hover,
+  .header-course-btn:not(:disabled):hover,
+  .header-audio-btn:not(:disabled):hover,
+  .tour-skip-btn:not(:disabled):hover,
+  .sheet-close-btn:not(:disabled):hover,
+  .first-stop-close-btn:not(:disabled):hover,
+  .paywall-free-btn:not(:disabled):hover,
+  .play-btn:not(:disabled):hover,
+  .save-btn:not(:disabled):hover,
+  .action-chip:not(:disabled):hover,
+  .chip:not(:disabled):hover,
+  .lang-pill:not(:disabled):hover,
+  .map-zoom-bar button:not(:disabled):hover,
+  .map-zoom-controls button:not(:disabled):hover {
+    transform: translateY(-1.5px);
+    box-shadow: inset 0 1px 0 var(--highlight-soft), 0 calc(var(--depth-low) + 1px) 0 var(--border-edge-soft), var(--shadow-hover);
+  }
+}
+
+button.primary:not(:disabled):active,
+.paywall-buy-btn:not(:disabled):active,
+.done-quick-cta:not(:disabled):active {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 0 var(--border-edge-primary), var(--shadow-pressed);
+}
+
+button.secondary:not(:disabled):active,
+.header-course-btn:not(:disabled):active,
+.header-audio-btn:not(:disabled):active,
+.tour-skip-btn:not(:disabled):active,
+.sheet-close-btn:not(:disabled):active,
+.first-stop-close-btn:not(:disabled):active,
+.paywall-free-btn:not(:disabled):active,
+.play-btn:not(:disabled):active,
+.save-btn:not(:disabled):active,
+.action-chip:not(:disabled):active,
+.chip:not(:disabled):active,
+.lang-pill:not(:disabled):active,
+.map-zoom-bar button:not(:disabled):active,
+.map-zoom-controls button:not(:disabled):active {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 2px rgba(61, 34, 23, 0.12), 0 0 0 var(--border-edge-soft), var(--shadow-pressed);
+}
+
+button:focus-visible,
+.paywall-plan-card:focus-visible,
+.floor-tabs button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring-3d), var(--shadow-soft);
+}
+
+button:disabled,
+button[disabled] {
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* 2. Cards & panels: subtle museum exhibition-board depth */
+.plan-card,
+.audio-row,
+.theme-course-card,
+.settings-disclosure,
+.paywall-card,
+.paywall-plan-card,
+.paywall-compare-wrap,
+.paywall-activation-notice,
+.course-step-card,
+.movement-support {
+  border-color: var(--border-soft);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), var(--shadow-panel);
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease, border-color .18s ease;
+}
+
+.paywall-plan-card {
+  border-radius: var(--radius-button);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-low) 0 var(--border-edge-soft), var(--shadow-soft);
+}
+.paywall-plan-card.is-selected {
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-medium) 0 var(--border-edge-primary), var(--shadow-hover);
+}
+@media (hover: hover) {
+  .paywall-plan-card:not(:disabled):hover {
+    transform: translateY(-1.5px);
+  }
+}
+.paywall-plan-card:not(:disabled):active {
+  transform: translateY(1.5px);
+}
+
+/* Subtle paper/frame depth on artwork thumbnails without altering artwork pixels */
+.thumb,
+.work-thumb,
+.thumb-first-stop {
+  box-shadow: 0 3px 8px rgba(61, 34, 23, 0.12), 0 1px 2px rgba(61, 34, 23, 0.08);
+}
+
+/* Floating dialogs, popovers, and sheets (layer 5: harmonizing with Curio) */
+.tour-popover,
+.plan-complete-dialog,
+.first-stop-dialog,
+.paywall-modal-sheet,
+.pass-activate-confirm-dialog,
+.dev-code-dialog,
+.paywall-example-dialog {
+  border: 1px solid var(--border-soft);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), var(--shadow-floating);
+}
+
+/* 3. Map board & controls: thin exhibition board feel while preserving 100% map legibility */
+.map-frame {
+  border-radius: var(--radius-card);
+  border-color: var(--border-soft);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-medium) 0 var(--border-edge-soft), var(--shadow-panel);
+}
+
+.floor-tabs button {
+  border-radius: var(--radius-button);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-low) 0 var(--border-edge-soft), var(--shadow-soft);
+  transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .16s ease, background-color .16s ease, border-color .16s ease;
+}
+.floor-tabs button.active {
+  box-shadow: inset 0 1px 0 var(--highlight-primary), 0 var(--depth-medium) 0 var(--border-edge-primary), var(--shadow-soft);
+}
+.floor-tabs button.has-destination:not(.active) {
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 var(--depth-low) 0 rgba(156, 39, 32, 0.34), var(--shadow-soft);
+}
+@media (hover: hover) {
+  .floor-tabs button:not(:disabled):hover {
+    transform: translateY(-1.5px);
+    box-shadow: inset 0 1px 0 var(--highlight-soft), 0 calc(var(--depth-low) + 1px) 0 var(--border-edge-soft), var(--shadow-hover);
+  }
+  .floor-tabs button.active:not(:disabled):hover {
+    box-shadow: inset 0 1px 0 var(--highlight-primary), 0 calc(var(--depth-medium) + 1px) 0 var(--border-edge-primary), var(--shadow-hover);
+  }
+}
+.floor-tabs button:not(:disabled):active {
+  transform: translateY(1.5px);
+}
+
+/* Subtle shallow drop-shadow on current-location & destination map pins only (never blurs labels) */
+.floor-map-svg .current-marker {
+  filter: drop-shadow(0 1.5px 2px rgba(45, 26, 16, 0.24));
+}
+.floor-map-svg .map-pin.is-destination {
+  filter: drop-shadow(0 2px 3px rgba(156, 39, 32, 0.28));
+}
+
+/* 4. Route loader unification: floating exhibition panel + framed artworks + Curio ground plane */
+.route-loader-card {
+  background: var(--surface-floating);
+  border: 1px solid var(--border-soft);
+  border-radius: calc(var(--radius-card) + 4px);
+  box-shadow: inset 0 1px 0 var(--highlight-soft), 0 4px 0 var(--border-edge-soft), var(--shadow-floating);
+}
+.route-loader-art {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 5px 12px rgba(61, 34, 23, 0.16), 0 2px 0 rgba(83, 49, 32, 0.18);
+}
+.route-loader-curio {
+  position: relative;
+  padding-bottom: 4px;
+}
+.route-loader-curio::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 66px;
+  height: 9px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(83, 49, 32, 0.18) 0%, rgba(83, 49, 32, 0) 74%);
+  pointer-events: none;
+}
+
+/* Subtle ground plane under Curio in paywall & completion modals so Curio sits inside the card space */
+.paywall-curio-stage,
+.plan-complete-curio {
+  position: relative;
+}
+.paywall-curio-stage::after,
+.plan-complete-curio::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 54px;
+  height: 7px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(83, 49, 32, 0.14) 0%, rgba(83, 49, 32, 0) 74%);
+  pointer-events: none;
+}
+
+/* 5. Responsive depth scaling: softer shadows on smartphones to preserve breathing room */
+@media (max-width: 600px) {
+  :root {
+    --depth-low: 1.5px;
+    --depth-medium: 2px;
+    --shadow-soft: 0 2px 6px rgba(61, 34, 23, 0.07), 0 1px 2px rgba(61, 34, 23, 0.05);
+    --shadow-panel: 0 4px 12px rgba(61, 34, 23, 0.07), 0 1px 3px rgba(61, 34, 23, 0.04);
+  }
+}
+
+/* 6. Accessibility: disable hover lift, press sink, and motion cues under prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .paywall-plan-card,
+  .floor-tabs button,
+  .plan-card,
+  .audio-row,
+  .theme-course-card,
+  .settings-disclosure {
+    transition: none !important;
+  }
+  button:hover,
+  button:active,
+  .paywall-plan-card:hover,
+  .paywall-plan-card:active,
+  .floor-tabs button:hover,
+  .floor-tabs button:active {
+    transform: none !important;
+  }
+}
+
 
 

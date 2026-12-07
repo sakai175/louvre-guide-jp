@@ -4,6 +4,7 @@ import {localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {isActivePlanCompleted} from '../app/plan-actions.js';
 import {creatorMeta, esc, lockIconSvg, pauseIconSvg, playIconSvg, priorityBadgeMarkup, thumbMarkup, workStatus} from '../app/ui-helpers.js';
+import {curioSlotMarkup, mountCurioInstances} from '../curio/curio-controller.js';
 
 export function savedAudioWorkIds(downloaded = []) {
   const ids = new Set();
@@ -35,7 +36,7 @@ export function audioRowsMarkup(ctx, items) {
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   if (!items.length) {
-    return `<div class="empty-catalog"><p>${esc(tr('catalog.emptyMsg'))}</p><button type="button" class="secondary compact-btn" data-reset-audio-filter>${esc(tr('catalog.resetFilterBtn'))}</button></div>`;
+    return `<div class="empty-catalog">${curioSlotMarkup({pose: 'turnAround', facing: 'front', size: 'sm', variant: 'empty'})}<p>${esc(tr('catalog.emptyMsg'))}</p><button type="button" class="secondary compact-btn" data-reset-audio-filter>${esc(tr('catalog.resetFilterBtn'))}</button></div>`;
   }
   const plan = ctx.currentPlan ? ctx.currentPlan() : {id: 'myplan', ids: state.myPlanIds || [], isShared: false};
   const activeRouteSet = new Set(plan.ids || []);
@@ -172,6 +173,8 @@ export function audioTabView(ctx, hasMini) {
 
 export function wireAudioRows(ctx) {
   const {state, byId, audio, planActions} = ctx;
+  const emptyEl = typeof document !== 'undefined' ? document.querySelector('.empty-catalog') : null;
+  if (emptyEl) mountCurioInstances(emptyEl, {maxPerRoot: 1});
 
   document.querySelectorAll('[data-audio-play]').forEach(btn => {
     btn.onclick = event => {

@@ -1,5 +1,6 @@
 import {formatWingLocalized, getFloorName, localizeWork, t} from '../i18n.js';
 import {closeIconSvg, esc} from '../app/ui-helpers.js';
+import {curioSlotMarkup, destroyCurioInstances, mountCurioInstances} from '../curio/curio-controller.js';
 
 export function formatCompletedRoomLabel(ctx, record) {
   if (!record) return '';
@@ -37,7 +38,11 @@ export function planCompletePopupMarkup(ctx) {
   return `<div class="sheet-backdrop plan-complete-backdrop" data-complete-finish></div>
   <section class="plan-complete-dialog" role="dialog" aria-modal="true" aria-label="${esc(tr('completePopup.aria'))}">
     <button type="button" class="first-stop-close-btn" data-complete-finish aria-label="${esc(tr('app.close'))}">${closeIconSvg()}</button>
-    <div class="plan-complete-emblem" aria-hidden="true">
+    <div class="plan-complete-hero">
+      <div class="plan-complete-curio">
+        ${curioSlotMarkup({pose: 'celebrateGrounded', facing: 'front', size: 'md', variant: 'celebration'})}
+      </div>
+      <div class="plan-complete-emblem" aria-hidden="true">
       <svg viewBox="0 0 72 72" fill="none">
         <defs>
           <linearGradient id="louvre-gold-medal" x1="10" y1="8" x2="62" y2="64" gradientUnits="userSpaceOnUse">
@@ -64,6 +69,7 @@ export function planCompletePopupMarkup(ctx) {
       <span class="plan-complete-sparkle is-left">✦</span>
       <span class="plan-complete-sparkle is-right">✦</span>
     </div>
+    </div>
     <span class="first-stop-badge">${esc(tr('completePopup.badge', {total: completedCount}))}</span>
     <h2 class="plan-complete-title">${esc(tr('completePopup.title'))}</h2>
     <div class="plan-complete-ornament-rule" aria-hidden="true"><span></span><i>◆</i><span></span></div>
@@ -85,7 +91,11 @@ export function planCompletePopupMarkup(ctx) {
 
 export function wirePlanCompletePopup(ctx, root = document) {
   if (!ctx?.state?.planCompletePopup?.open || typeof document === 'undefined') return;
+  const dialog = root.querySelector('.plan-complete-dialog');
+  const mounted = dialog ? mountCurioInstances(dialog, {maxPerRoot: 1}) : [];
+  const curio = mounted[0] || null;
   const close = () => {
+    if (dialog) destroyCurioInstances(dialog);
     ctx.state.planCompletePopup = null;
     ctx.render({overlayOnly: true});
   };
@@ -93,9 +103,15 @@ export function wirePlanCompletePopup(ctx, root = document) {
     el.addEventListener('click', close);
   });
   root.querySelector('[data-complete-next-route]')?.addEventListener('click', () => {
+    if (dialog) destroyCurioInstances(dialog);
     ctx.planActions?.openCourseSelectForContinue?.({preferLastRoom: true});
   });
   root.querySelector('[data-complete-start-optional]')?.addEventListener('click', () => {
+    if (dialog) destroyCurioInstances(dialog);
     ctx.planActions?.startOptionalWorksRoute?.();
+  });
+  root.querySelectorAll('[data-open-share-modal], [data-complete-share]').forEach(btn => {
+    btn.addEventListener('pointerenter', () => curio?.setPose('wave'));
+    btn.addEventListener('focus', () => curio?.setPose('wave'));
   });
 }

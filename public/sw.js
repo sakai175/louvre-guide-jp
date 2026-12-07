@@ -1,4 +1,4 @@
-const SHELL = 'louvre-shell-v194';
+const SHELL = 'louvre-shell-v201';
 const AUDIO = 'louvre-audio-v3';
 const IMAGES = 'louvre-images-v4';
 const NAVIGATE_TIMEOUT_MS = 2500;
@@ -34,6 +34,10 @@ const SHELL_ASSETS = [
   './src/app/audio-analytics.js',
   './src/app/audio-controller.js',
   './src/app/plan-actions.js',
+  './src/curio/curio-animations.js',
+  './src/curio/curio-fallback.js',
+  './src/curio/curio-webgl.js',
+  './src/curio/curio-controller.js',
   './src/views/auth-gate.js',
   './src/views/paywall.js',
   './src/views/course-select.js',

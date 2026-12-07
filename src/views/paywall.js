@@ -3,6 +3,7 @@ import {DEFAULT_SELECTED_PLAN_ID} from '../billing-config.js';
 import {SUPPORTED_LANGS, localizeWork, t} from '../i18n.js';
 import {wireSheetSwipeDismiss} from '../app/sheet-swipe.js';
 import {esc} from '../app/ui-helpers.js';
+import {curioSlotMarkup, destroyCurioInstances, mountCurioInstances} from '../curio/curio-controller.js';
 
 function paywallReasonMessage(ctx) {
   const {state, byId} = ctx;
@@ -216,6 +217,9 @@ export function passActivateConfirmPopupMarkup(ctx) {
       <button type="button" class="sheet-close-btn" data-cancel-pass-activate aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
     </div>
     <div class="pass-activate-confirm-body">
+      <div class="paywall-curio-stage is-activate">
+        ${curioSlotMarkup({pose: 'celebrateGrounded', facing: 'front', size: 'sm', variant: 'paywall'})}
+      </div>
       <p class="pass-activate-confirm-lead">${esc(tr('paywall.activateConfirmBody', {plan, duration}))}</p>
       ${workTitle ? `<p class="pass-activate-confirm-work">${esc(tr('paywall.activateConfirmWork', {title: workTitle}))}</p>` : ''}
       <p class="pass-activate-confirm-hint">${esc(tr('paywall.activateConfirmHint'))}</p>
@@ -229,11 +233,15 @@ export function passActivateConfirmPopupMarkup(ctx) {
 
 export function wirePassActivateConfirmPopup(ctx, root = document) {
   if (!ctx?.state?.passActivateConfirm?.open) return;
+  const dialog = root.querySelector('.pass-activate-confirm-dialog');
+  if (dialog) mountCurioInstances(dialog, {maxPerRoot: 1});
   root.querySelector('[data-confirm-pass-activate]')?.addEventListener('click', () => {
+    if (dialog) destroyCurioInstances(dialog);
     ctx.resolvePassActivateConfirm?.(true);
   });
   root.querySelectorAll('[data-cancel-pass-activate]').forEach(el => {
     el.addEventListener('click', () => {
+      if (dialog) destroyCurioInstances(dialog);
       ctx.resolvePassActivateConfirm?.(false);
     });
   });
@@ -268,7 +276,10 @@ export function devCodePopupMarkup(ctx) {
         autocapitalize="characters"
         spellcheck="false"
       >
-      ${errorText ? `<p class="dev-code-error" role="alert">${esc(errorText)}</p>` : ''}
+      ${errorText ? `<div class="dev-code-error-row">
+        ${curioSlotMarkup({pose: 'surprised', facing: 'front', size: 'sm', variant: 'error'})}
+        <p class="dev-code-error" role="alert">${esc(errorText)}</p>
+      </div>` : ''}
       <div class="paywall-example-actions">
         <button type="submit" class="primary" data-submit-dev-code>${esc(tr('paywall.devCodeSubmitBtn'))}</button>
         <button type="button" class="secondary" data-close-dev-code>${esc(tr('app.closeBtn'))}</button>
@@ -279,8 +290,13 @@ export function devCodePopupMarkup(ctx) {
 
 export function wireDevCodePopup(ctx, root = document) {
   if (!ctx?.state?.devCodeModal?.open) return;
+  const dialog = root.querySelector('.dev-code-dialog');
+  if (dialog) mountCurioInstances(dialog, {maxPerRoot: 1});
   root.querySelectorAll('[data-close-dev-code]').forEach(el => {
-    el.addEventListener('click', () => ctx.closeDevCodeModal?.());
+    el.addEventListener('click', () => {
+      if (dialog) destroyCurioInstances(dialog);
+      ctx.closeDevCodeModal?.();
+    });
   });
   const input = root.querySelector('[data-dev-code-input]');
   if (input && typeof input.focus === 'function') {
@@ -322,6 +338,9 @@ export function paywallView(ctx) {
           <img class="course-brand-icon" src="${iconUrl}" alt="${esc(APP_NAME)}">
           <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
         </div>
+        <div class="paywall-curio-stage">
+          ${curioSlotMarkup({pose: 'listenGrounded', facing: 'quarter-right', size: 'md', variant: 'paywall'})}
+        </div>
       </div>
 
       ${compareTableMarkup(tr)}
@@ -357,6 +376,10 @@ export function paywallView(ctx) {
 }
 
 export function wirePaywallView(ctx) {
+  const screen = typeof document !== 'undefined' ? document.querySelector('.paywall-screen') : null;
+  const mounted = screen ? mountCurioInstances(screen, {maxPerRoot: 1}) : [];
+  const curio = mounted[0] || null;
+
   document.querySelector('[data-paywall-back-lang]')?.addEventListener('click', () => {
     ctx.state.appPhase = 'select_language';
     ctx.render();
@@ -380,14 +403,20 @@ export function wirePaywallView(ctx) {
     const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
     if (btn) btn.disabled = true;
     const ok = await ctx.completeStorePurchase({fromPhase: 'paywall', planId});
-    if (!ok && btn && btn.isConnected) btn.disabled = false;
+    if (!ok) {
+      curio?.setPose('surprised');
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
   });
 
   document.querySelector('[data-restore-purchase]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     if (btn) btn.disabled = true;
     const ok = await ctx.restoreStorePurchases({fromPhase: 'paywall'});
-    if (!ok && btn && btn.isConnected) btn.disabled = false;
+    if (!ok) {
+      curio?.setPose('surprised');
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
   });
 
   document.querySelector('.paywall-screen [data-open-dev-code]')?.addEventListener('click', () => {
@@ -441,8 +470,15 @@ export function paywallModalMarkup(ctx) {
     </div>
 
     <div class="paywall-modal-body">
-      <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
-      <p class="paywall-modal-reason">${esc(reasonText)}</p>
+      <div class="paywall-modal-curio-head">
+        <div class="paywall-curio-stage is-modal">
+          ${curioSlotMarkup({pose: 'listenGrounded', facing: 'quarter-right', size: 'sm', variant: 'paywall'})}
+        </div>
+        <div class="paywall-modal-curio-copy">
+          <span class="paywall-plan-pill">${esc(tr('paywall.threeTierBadge'))}</span>
+          <p class="paywall-modal-reason">${esc(reasonText)}</p>
+        </div>
+      </div>
       ${compareTableMarkup(tr, {compact: true})}
       ${planSelectorMarkup(ctx, tr, {compact: true})}
       ${activationNoticeMarkup(tr, {compact: true})}
@@ -475,13 +511,22 @@ export function paywallModalMarkup(ctx) {
 }
 
 export function wirePaywallModal(ctx, root = document) {
+  const sheet = root.querySelector('.paywall-modal-sheet');
+  const mounted = sheet ? mountCurioInstances(sheet, {maxPerRoot: 1}) : [];
+  const curio = mounted[0] || null;
   root.querySelectorAll('[data-close-paywall-modal]').forEach(el => {
-    el.addEventListener('click', () => ctx.closePaywallModal());
+    el.addEventListener('click', () => {
+      if (sheet) destroyCurioInstances(sheet);
+      ctx.closePaywallModal();
+    });
   });
   wireSheetSwipeDismiss({
-    sheet: root.querySelector('.paywall-modal-sheet'),
+    sheet,
     backdrop: root.querySelector('.sheet-backdrop[data-close-paywall-modal]'),
-    onDismiss: () => ctx.closePaywallModal({skipTransition: true})
+    onDismiss: () => {
+      if (sheet) destroyCurioInstances(sheet);
+      ctx.closePaywallModal({skipTransition: true});
+    }
   });
   root.querySelectorAll('.paywall-modal-sheet [data-select-billing-plan]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -498,13 +543,19 @@ export function wirePaywallModal(ctx, root = document) {
     const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
     if (btn) btn.disabled = true;
     const ok = await ctx.completeStorePurchase({fromModal: true, planId});
-    if (!ok && btn && btn.isConnected) btn.disabled = false;
+    if (!ok) {
+      curio?.setPose('surprised');
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
   });
   root.querySelector('[data-restore-purchase-modal]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     if (btn) btn.disabled = true;
     const ok = await ctx.restoreStorePurchases({fromModal: true});
-    if (!ok && btn && btn.isConnected) btn.disabled = false;
+    if (!ok) {
+      curio?.setPose('surprised');
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
   });
   root.querySelector('.paywall-modal-sheet [data-open-dev-code]')?.addEventListener('click', () => {
     ctx.openDevCodeModal?.({fromPhase: null, fromModal: true});
