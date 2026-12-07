@@ -103,8 +103,8 @@ for (const [workId, entry] of Object.entries(artworkImages)) {
 assert.match(indexHtml, /icons\/icon-192\.png/, 'index.html must reference custom app icon');
 assert.match(indexHtml, /icons\/apple-touch-icon\.png/, 'index.html must reference apple-touch-icon');
 assert.match(indexHtml, /meta name="description"[^>]*非公式/, 'index.html must include an unofficial self-guide meta description');
-assert.doesNotMatch(indexHtml, /louvre-guide-jp|6言語/, 'index.html must not keep legacy louvre-guide-jp URLs or outdated 6-language copy');
-assert.match(indexHtml, /property="og:image" content="https:\/\/[^"]+\/og-image\.png"/, 'index.html must declare an absolute og:image URL');
+assert.doesNotMatch(indexHtml, /6言語/, 'index.html must not keep outdated 6-language copy');
+assert.match(indexHtml, /property="og:image" content="https:\/\/sakai175\.github\.io\/louvre-guide-jp\/og-image\.png(?:\?[^"]+)?"/, 'index.html must declare an absolute og:image URL for the published site');
 assert.match(indexHtml, /meta name="mobile-web-app-capable" content="yes"/, 'index.html must declare mobile-web-app-capable');
 assert.match(indexHtml, /<noscript>/, 'index.html must include a noscript fallback');
 assert.ok(manifest.icons.some(i => i.src.includes('icon-512.png')), 'manifest must include custom 512px PNG icon');

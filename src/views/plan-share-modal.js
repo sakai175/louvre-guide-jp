@@ -94,7 +94,7 @@ export function sharePlanModalMarkup(ctx) {
   const currentTitle = modal.titleDraft ?? defaultTitle;
   const baseHref = typeof location !== 'undefined'
     ? `${location.origin}${location.pathname}`
-    : 'https://sakai175.github.io/curio-guide/';
+    : 'https://sakai175.github.io/louvre-guide-jp/';
   const shareUrl = shareIds.length ? buildSharedPlanUrl(baseHref, {ids: shareIds, title: currentTitle}) : '';
   const qrSvg = shareUrl ? renderQrSvg(shareUrl, {label: tr('share.qrAria')}) : '';
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
