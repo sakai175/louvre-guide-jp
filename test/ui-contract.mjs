@@ -65,6 +65,12 @@ const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanife
 assert.match(config, /APP_NAME = 'Curio Guide'/, 'app name must be Curio Guide');
 assert.match(authGateSource, /settings\.infoServiceBody/, 'auth gate must display unofficial guide disclaimer');
 assert.match(paywallSource, /settings\.infoServiceBody/, 'paywall must display unofficial guide disclaimer');
+assert.match(paywallSource, /data-open-activation-example[\s\S]*?class="paywall-help-badge"[\s\S]*?class="paywall-example-dialog"[\s\S]*?class="paywall-example-steps"[\s\S]*?paywall\.activationExampleFreeAudio/, 'paywall activation notice must open a popup dialog with example steps and free audio list');
+assert.match(paywallSource, /class="pass-activate-confirm-dialog"[\s\S]*?data-confirm-pass-activate[\s\S]*?data-cancel-pass-activate/, 'paywall view must provide a confirmation popup before starting a pass on paid audio');
+assert.match(paywallSource, /data-restore-purchase[\s\S]*?data-open-dev-code="paywall"/, 'paywall screen must place developer code trigger next to restore purchases');
+assert.match(paywallSource, /data-restore-purchase-modal[\s\S]*?data-open-dev-code="modal"/, 'paywall modal must place developer code trigger next to restore purchases');
+assert.match(paywallSource, /class="dev-code-dialog"[\s\S]*?data-dev-code-input[\s\S]*?data-submit-dev-code/, 'paywall view must provide a developer code input popup');
+assert.doesNotMatch(main, /'paywall\.activation(?:DeadlineNotice|RuleSub|ExampleStep\d|ExampleFreeAudio)':\s*'[^']*アクティベート/, 'paywall activation copy in Japanese must avoid technical jargon like アクティベート');
 assert.match(paywallSource, /\.\/terms\.html[\s\S]*\.\/privacy\.html[\s\S]*\.\/tokushoho\.html/, 'paywall must link to terms, privacy policy, and commercial transactions notice');
 assert.match(settingsSource, /\.\/terms\.html[\s\S]*\.\/privacy\.html[\s\S]*\.\/tokushoho\.html[\s\S]*\.\/support\.html/, 'settings tab must link to all legal and support pages');
 assert.doesNotMatch(settingsSource, /<a\b[^>]*louvre\.fr/i, 'settings tab must not contain direct hyperlinks to louvre.fr');
@@ -780,6 +786,7 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   }, false);
   assert.match(completedPlanEditHtml, /data-plan-edit-continue-route/, 'completed plan edit must show 2nd+ route button');
   assert.match(completedPlanEditHtml, /data-plan-edit-new-route/, 'completed plan edit must show Create New button');
+  assert.doesNotMatch(completedPlanEditHtml, /data-open-plan-add/, 'completed plan edit must hide add-work button');
 
   // After plan completion, adding works from audio catalog / plan edit / detail is restricted to "optional" only
   const postCompleteExtra = realWorks.find(w => w.locationPrecision === 'room' && navIndex.nodes.has(`work:${w.id}`) && !firstRouteIds.includes(w.id));
@@ -872,6 +879,7 @@ assert.match(css, /\.bottom-tabs \{[^}]*position:\s*fixed;[^}]*bottom:\s*0/s, 'b
   }, false);
   assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-continue-route/, 'incomplete plan edit must not show 2nd+ route button');
   assert.doesNotMatch(incompletePlanEditHtml, /data-plan-edit-new-route/, 'incomplete plan edit must not show Create New button');
+  assert.match(incompletePlanEditHtml, /data-open-plan-add/, 'incomplete plan edit must show add-work button');
 }
 
 console.log('support and information UI contract: passed');

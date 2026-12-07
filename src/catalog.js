@@ -51,6 +51,7 @@ export function catalogWorks(works, {query = '', sort = 'title-asc', filter = 'a
     const tier = priorityTierFor(work, lang);
     const tierEn = priorityTierFor(work, 'en');
     if (filter === 'mapped' && work.locationPrecision !== 'room') return false;
+    if (filter === 'unmapped' && work.locationPrecision === 'room') return false;
     if (filter === 'top' && tier.key !== 'gold') return false;
     if (filter === 'famous' && tier.key !== 'silver') return false;
     if (filter === 'masterpiece' && tier.key !== 'bronze') return false;

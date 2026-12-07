@@ -197,6 +197,8 @@ for (const planId of BILLING_PLAN_IDS) {
   assert.equal(billing.getMyPassSummary().activationDaysRemaining, 90);
   // 事前ダウンロードおよび無料音声再生ではタイマーを進めない
   assert.equal(billing.canDownloadAudio('lacemaker'), true, 'unused pass holder must be allowed to pre-download paid audio');
+  assert.equal(billing.needsActivationForAudio('mona'), false, 'free audio must not require pass activation');
+  assert.equal(billing.needsActivationForAudio('lacemaker'), true, 'paid audio with unused pass must require activation confirmation');
   const freePlayRes = await billing.ensurePassActivatedForAudio('mona');
   assert.equal(freePlayRes.ok, true);
   assert.equal(freePlayRes.activatedNow, false, 'playing free audio must not activate the pass');
@@ -207,6 +209,7 @@ for (const planId of BILLING_PLAN_IDS) {
   assert.equal(paidPlayRes.ok, true);
   assert.equal(paidPlayRes.activatedNow, true, 'first paid audio play must activate the pass');
   assert.equal(billing.getMyPassSummary().status, PASS_STATUS.ACTIVE);
+  assert.equal(billing.needsActivationForAudio('lacemaker'), false, 'already active pass must not ask for activation again');
   assert.ok(billing.getMyPassSummary().expiresAt, 'active pass must have expiresAt');
   // 有効化から25時間後に自動的に expired へ遷移すること
   fakeNow += 25 * 3600 * 1000;
@@ -316,9 +319,10 @@ for (const planId of BILLING_PLAN_IDS) {
   assert.match(pwDev, /24時間パス/);
   assert.match(pwDev, /72時間パス/);
   assert.match(pwDev, /年間パス/);
-  // 購入確認画面とプラン選択カードの両方に「購入から90日以内に利用を開始してください」が明記されていること
+  // プラン選択カード内の重複表記は出さず、購入確認エリアの注意ボックス（＋「？」具体例）に1箇所まとめて明記すること
+  assert.doesNotMatch(pwDev, /class="paywall-plan-deadline"/, 'plan cards must not repeat the 90-day activation deadline');
   const deadlineMentions = pwDev.match(/購入から90日以内に利用を開始してください/g) || [];
-  assert.ok(deadlineMentions.length >= 4, '90-day activation deadline must appear on all 3 plan cards and the purchase confirmation area');
+  assert.equal(deadlineMentions.length, 1, '90-day activation deadline must appear once in the consolidated purchase notice area');
   assert.match(modalDev, /購入から90日以内に利用を開始してください/, 'paywall modal must display 90-day activation deadline');
   assert.ok(pwDev.indexOf('data-continue-free') < pwDev.indexOf('data-restore-purchase'), 'restore button must appear below the free plan button');
   assert.match(pwDev, /data-select-billing-plan="day1"/);
@@ -517,6 +521,40 @@ for (const planId of BILLING_PLAN_IDS) {
   assert.match(schemaSql, /create or replace function public\.register_user_pass/i);
   assert.match(schemaSql, /create or replace function public\.activate_user_pass/i);
   assert.match(schemaSql, /create or replace function public\.sync_user_passes/i);
+}
+
+// 9. 開発者コードによる無料解放
+{
+  const storage = createMemoryStorage();
+  const billing = createBillingService({
+    storage,
+    platform: 'web',
+    config: {enableDebugBilling: false, developerUnlockCode: 'SECRET-DEV-777'}
+  });
+  assert.equal(billing.isDeveloperCodeEnabled(), true);
+  assert.equal(billing.isPaidUser(), false);
+
+  const wrong = billing.redeemDeveloperCode('WRONG-CODE', {planId: 'day3'});
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.reason, 'invalid_code');
+  assert.equal(billing.isPaidUser(), false);
+
+  const ok = billing.redeemDeveloperCode(' secret-dev-777 ', {planId: 'annual'});
+  assert.equal(ok.ok, true);
+  assert.equal(ok.provider, 'dev_code');
+  assert.equal(ok.status, PASS_STATUS.ACTIVE);
+  assert.equal(ok.planId, 'annual');
+  assert.equal(billing.isPaidUser(), true);
+  assert.equal(billing.canPlayAudio('lacemaker'), true);
+  assert.equal(billing.needsActivationForAudio('lacemaker'), false);
+
+  const disabledBilling = createBillingService({
+    storage: createMemoryStorage(),
+    platform: 'web',
+    config: {developerUnlockCode: ''}
+  });
+  assert.equal(disabledBilling.isDeveloperCodeEnabled(), false);
+  assert.equal(disabledBilling.redeemDeveloperCode('SECRET-DEV-777').reason, 'disabled');
 }
 
 console.log('3-tier consumable activation-based billing + My Pass + backend sync + 1-device enforcement: passed');

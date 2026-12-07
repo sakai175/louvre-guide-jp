@@ -502,7 +502,15 @@ export function createAudioController(ctx) {
       const allowed = await ctx.cloudSync.verifyActiveDevice({trigger: 'audio', force: true});
       if (!allowed) return;
     }
-    // 仕様3：初めて有料音声を再生する瞬間に未開始（unused）パスを自動アクティベートする
+    // 仕様3：初めて有料音声を再生する瞬間に未開始（unused）パスの開始確認を行い、承諾後にアクティベートする
+    if (ctx.billing?.needsActivationForAudio?.(id) && typeof ctx.confirmPassActivation === 'function') {
+      const summary = ctx.billing.getMyPassSummary?.();
+      const confirmed = await ctx.confirmPassActivation({
+        workId: id,
+        planId: summary?.unusedPass?.planId || null
+      });
+      if (!confirmed) return;
+    }
     if (ctx.billing?.ensurePassActivatedForAudio) {
       const activation = await ctx.billing.ensurePassActivatedForAudio(id);
       if (!activation?.ok) {

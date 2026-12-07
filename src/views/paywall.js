@@ -30,6 +30,12 @@ export function planLabelFor(planId, tr) {
   return tr('paywall.plan3DayTitle');
 }
 
+function planDurationLabelFor(planId, tr) {
+  if (planId === 'day1') return tr('paywall.plan1DayDuration');
+  if (planId === 'annual') return tr('paywall.planAnnualDuration');
+  return tr('paywall.plan3DayDuration');
+}
+
 function selectedPlanIdFor(ctx) {
   const raw = ctx.state?.selectedBillingPlanId;
   return (raw === 'day1' || raw === 'day3' || raw === 'annual') ? raw : DEFAULT_SELECTED_PLAN_ID;
@@ -56,7 +62,6 @@ function planSelectorMarkup(ctx, tr, {compact = false} = {}) {
         ${plan.recommended ? `<span class="paywall-plan-rec">${esc(tr('paywall.planRecommendedBadge'))}</span>` : ''}
         <strong class="paywall-plan-name">${esc(title)}</strong>
         <span class="paywall-plan-price">${esc(plan.priceString)}</span>
-        <small class="paywall-plan-deadline">${esc(tr('paywall.activationDeadlineNotice'))}</small>
       </button>`;
     }).join('')}
   </div>`;
@@ -145,12 +150,163 @@ function compareTableMarkup(tr, {compact = false} = {}) {
   </div>`;
 }
 
+function activationNoticeMarkup(tr, {compact = false} = {}) {
+  return `<div class="paywall-activation-notice ${compact ? 'is-compact' : ''}" role="note">
+    <div class="paywall-activation-help">
+      <button type="button" class="paywall-activation-summary" data-open-activation-example aria-haspopup="dialog" aria-label="${esc(tr('paywall.activationHelpAria'))}" title="${esc(tr('paywall.activationHelpAria'))}">
+        <div class="paywall-activation-copy">
+          <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
+          <p class="paywall-activation-body">${esc(tr('paywall.activationRuleSub'))}</p>
+        </div>
+        <span class="paywall-help-badge" aria-hidden="true">?</span>
+      </button>
+    </div>
+  </div>`;
+}
+
+export function activationExamplePopupMarkup(ctx) {
+  const {state} = ctx;
+  if (!state?.activationExampleOpen) return '';
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
+
+  return `<div class="sheet-backdrop paywall-example-backdrop" data-close-activation-example></div>
+  <section class="paywall-example-dialog" role="dialog" aria-modal="true" aria-labelledby="paywall-example-title">
+    <div class="paywall-example-head">
+      <h2 id="paywall-example-title" class="paywall-example-dialog-title">${esc(tr('paywall.activationExampleTitle'))}</h2>
+      <button type="button" class="sheet-close-btn" data-close-activation-example aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
+    </div>
+    <div class="paywall-example-body">
+      <ol class="paywall-example-steps">
+        <li>${esc(tr('paywall.activationExampleStep1'))}</li>
+        <li>${esc(tr('paywall.activationExampleStep2'))}</li>
+        <li>${esc(tr('paywall.activationExampleStep3'))}</li>
+      </ol>
+      <p class="paywall-example-free-note">${esc(tr('paywall.activationExampleFreeAudio'))}</p>
+    </div>
+    <div class="paywall-example-actions">
+      <button type="button" class="primary paywall-example-close-btn" data-close-activation-example>${esc(tr('app.closeBtn'))}</button>
+    </div>
+  </section>`;
+}
+
+export function wireActivationExamplePopup(ctx, root = document) {
+  if (!ctx?.state?.activationExampleOpen) return;
+  root.querySelectorAll('[data-close-activation-example]').forEach(el => {
+    el.addEventListener('click', () => ctx.closeActivationExample?.());
+  });
+}
+
+export function passActivateConfirmPopupMarkup(ctx) {
+  const {state, byId} = ctx;
+  const dialog = state?.passActivateConfirm;
+  if (!dialog?.open) return '';
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
+  const planId = dialog.planId || ctx.billing?.getMyPassSummary?.()?.unusedPass?.planId || DEFAULT_SELECTED_PLAN_ID;
+  const plan = planLabelFor(planId, tr);
+  const duration = planDurationLabelFor(planId, tr);
+  const rawWork = dialog.workId ? byId?.[dialog.workId] : null;
+  const workTitle = rawWork ? localizeWork(rawWork, lang).title : '';
+
+  return `<div class="sheet-backdrop pass-activate-confirm-backdrop" data-cancel-pass-activate></div>
+  <section class="pass-activate-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="pass-activate-confirm-title" aria-label="${esc(tr('paywall.activateConfirmAria'))}">
+    <div class="paywall-example-head">
+      <h2 id="pass-activate-confirm-title" class="paywall-example-dialog-title">${esc(tr('paywall.activateConfirmTitle'))}</h2>
+      <button type="button" class="sheet-close-btn" data-cancel-pass-activate aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
+    </div>
+    <div class="pass-activate-confirm-body">
+      <p class="pass-activate-confirm-lead">${esc(tr('paywall.activateConfirmBody', {plan, duration}))}</p>
+      ${workTitle ? `<p class="pass-activate-confirm-work">${esc(tr('paywall.activateConfirmWork', {title: workTitle}))}</p>` : ''}
+      <p class="pass-activate-confirm-hint">${esc(tr('paywall.activateConfirmHint'))}</p>
+    </div>
+    <div class="pass-activate-confirm-actions">
+      <button type="button" class="primary" data-confirm-pass-activate>${esc(tr('paywall.activateConfirmStartBtn'))}</button>
+      <button type="button" class="secondary" data-cancel-pass-activate>${esc(tr('paywall.activateConfirmCancelBtn'))}</button>
+    </div>
+  </section>`;
+}
+
+export function wirePassActivateConfirmPopup(ctx, root = document) {
+  if (!ctx?.state?.passActivateConfirm?.open) return;
+  root.querySelector('[data-confirm-pass-activate]')?.addEventListener('click', () => {
+    ctx.resolvePassActivateConfirm?.(true);
+  });
+  root.querySelectorAll('[data-cancel-pass-activate]').forEach(el => {
+    el.addEventListener('click', () => {
+      ctx.resolvePassActivateConfirm?.(false);
+    });
+  });
+}
+
+export function devCodePopupMarkup(ctx) {
+  const {state} = ctx;
+  const dialog = state?.devCodeModal;
+  if (!dialog?.open) return '';
+  const lang = state.lang;
+  const tr = (key, params) => t(key, params, lang);
+  const planId = selectedPlanIdFor(ctx);
+  const plan = planLabelFor(planId, tr);
+  const errorText = dialog.error ? tr(dialog.error) : '';
+
+  return `<div class="sheet-backdrop dev-code-backdrop" data-close-dev-code></div>
+  <section class="dev-code-dialog" role="dialog" aria-modal="true" aria-labelledby="dev-code-dialog-title">
+    <div class="paywall-example-head">
+      <h2 id="dev-code-dialog-title" class="paywall-example-dialog-title">${esc(tr('paywall.devCodeTitle'))}</h2>
+      <button type="button" class="sheet-close-btn" data-close-dev-code aria-label="${esc(tr('app.close'))}">${esc(tr('app.closeBtn'))}</button>
+    </div>
+    <form class="dev-code-form" data-dev-code-form>
+      <p class="dev-code-desc">${esc(tr('paywall.devCodeDesc', {plan}))}</p>
+      <input
+        type="text"
+        class="dev-code-input"
+        data-dev-code-input
+        value="${esc(dialog.value || '')}"
+        placeholder="${esc(tr('paywall.devCodePlaceholder'))}"
+        aria-label="${esc(tr('paywall.devCodeInputAria'))}"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+      >
+      ${errorText ? `<p class="dev-code-error" role="alert">${esc(errorText)}</p>` : ''}
+      <div class="paywall-example-actions">
+        <button type="submit" class="primary" data-submit-dev-code>${esc(tr('paywall.devCodeSubmitBtn'))}</button>
+        <button type="button" class="secondary" data-close-dev-code>${esc(tr('app.closeBtn'))}</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+export function wireDevCodePopup(ctx, root = document) {
+  if (!ctx?.state?.devCodeModal?.open) return;
+  root.querySelectorAll('[data-close-dev-code]').forEach(el => {
+    el.addEventListener('click', () => ctx.closeDevCodeModal?.());
+  });
+  const input = root.querySelector('[data-dev-code-input]');
+  if (input && typeof input.focus === 'function') {
+    setTimeout(() => {
+      if (input.isConnected) input.focus();
+    }, 0);
+  }
+  root.querySelector('[data-dev-code-form]')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const code = input ? input.value : '';
+    ctx.submitDeveloperCode?.({
+      code,
+      planId: selectedPlanIdFor(ctx),
+      fromPhase: ctx.state.devCodeModal?.fromPhase || null,
+      fromModal: Boolean(ctx.state.devCodeModal?.fromModal)
+    });
+  });
+}
+
 export function paywallView(ctx) {
   const {state, iconUrl} = ctx;
   const lang = state.lang;
   const tr = (key, params) => t(key, params, lang);
   const storeBuy = storeBuyCopy(ctx, tr);
   const devTestEnabled = ctx.billing ? ctx.billing.isDevTestControlsEnabled() : true;
+  const devCodeEnabled = ctx.billing?.isDeveloperCodeEnabled ? ctx.billing.isDeveloperCodeEnabled() : true;
 
   return `<main class="paywall-screen">
     <div class="paywall-top-bar">
@@ -170,10 +326,7 @@ export function paywallView(ctx) {
 
       ${compareTableMarkup(tr)}
       ${planSelectorMarkup(ctx, tr)}
-      <div class="paywall-activation-notice" role="note">
-        <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
-        <p>${esc(tr('paywall.activationRuleSub'))}</p>
-      </div>
+      ${activationNoticeMarkup(tr, {compact: false})}
 
       <div class="paywall-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
@@ -186,6 +339,10 @@ export function paywallView(ctx) {
           <button type="button" class="paywall-restore-btn" data-restore-purchase>
             ${esc(tr('paywall.restoreBtn'))}
           </button>
+          ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
+          <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="paywall">
+            ${esc(tr('paywall.devCodeBtn'))}
+          </button>` : ''}
         </div>
         <p class="unofficial-guide-note" role="note">${esc(tr('settings.infoServiceBody'))}</p>
         <nav class="legal-links-inline paywall-legal-links" aria-label="${esc(tr('settings.legalLinksLabel'))}">
@@ -212,6 +369,12 @@ export function wirePaywallView(ctx) {
     });
   });
 
+  document.querySelectorAll('.paywall-screen [data-open-activation-example]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctx.openActivationExample?.();
+    });
+  });
+
   document.querySelector('[data-store-purchase]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
@@ -225,6 +388,10 @@ export function wirePaywallView(ctx) {
     if (btn) btn.disabled = true;
     const ok = await ctx.restoreStorePurchases({fromPhase: 'paywall'});
     if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+
+  document.querySelector('.paywall-screen [data-open-dev-code]')?.addEventListener('click', () => {
+    ctx.openDevCodeModal?.({fromPhase: 'paywall', fromModal: false});
   });
 
   document.querySelector('[data-uat-purchase]')?.addEventListener('click', async event => {
@@ -263,6 +430,7 @@ export function paywallModalMarkup(ctx) {
   const reasonText = paywallReasonMessage(ctx);
   const storeBuy = storeBuyCopy(ctx, tr);
   const devTestEnabled = ctx.billing ? ctx.billing.isDevTestControlsEnabled() : true;
+  const devCodeEnabled = ctx.billing?.isDeveloperCodeEnabled ? ctx.billing.isDeveloperCodeEnabled() : true;
 
   return `<div class="sheet-backdrop" data-close-paywall-modal></div>
   <section class="paywall-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="paywall-modal-title">
@@ -277,10 +445,7 @@ export function paywallModalMarkup(ctx) {
       <p class="paywall-modal-reason">${esc(reasonText)}</p>
       ${compareTableMarkup(tr, {compact: true})}
       ${planSelectorMarkup(ctx, tr, {compact: true})}
-      <div class="paywall-activation-notice is-compact" role="note">
-        <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
-        <p>${esc(tr('paywall.activationRuleSub'))}</p>
-      </div>
+      ${activationNoticeMarkup(tr, {compact: true})}
       <div class="paywall-modal-actions">
         <button type="button" class="primary paywall-buy-btn" data-store-purchase-modal data-billing-platform="${esc(storeBuy.platform)}" data-billing-plan="${esc(storeBuy.planId)}">
           <span>${esc(storeBuy.title)}</span>
@@ -293,6 +458,10 @@ export function paywallModalMarkup(ctx) {
         <button type="button" class="paywall-restore-btn" data-restore-purchase-modal>
           ${esc(tr('paywall.restoreBtn'))}
         </button>
+        ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
+        <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="modal">
+          ${esc(tr('paywall.devCodeBtn'))}
+        </button>` : ''}
       </div>
       <p class="unofficial-guide-note is-compact" role="note">${esc(tr('settings.infoServiceBody'))}</p>
       <nav class="legal-links-inline paywall-legal-links is-compact" aria-label="${esc(tr('settings.legalLinksLabel'))}">
@@ -319,6 +488,11 @@ export function wirePaywallModal(ctx, root = document) {
       ctx.selectBillingPlan?.(btn.dataset.selectBillingPlan, {overlayOnly: true});
     });
   });
+  root.querySelectorAll('.paywall-modal-sheet [data-open-activation-example]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctx.openActivationExample?.();
+    });
+  });
   root.querySelector('[data-store-purchase-modal]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;
     const planId = btn?.dataset?.billingPlan || selectedPlanIdFor(ctx);
@@ -331,6 +505,9 @@ export function wirePaywallModal(ctx, root = document) {
     if (btn) btn.disabled = true;
     const ok = await ctx.restoreStorePurchases({fromModal: true});
     if (!ok && btn && btn.isConnected) btn.disabled = false;
+  });
+  root.querySelector('.paywall-modal-sheet [data-open-dev-code]')?.addEventListener('click', () => {
+    ctx.openDevCodeModal?.({fromPhase: null, fromModal: true});
   });
   root.querySelector('[data-uat-purchase-modal]')?.addEventListener('click', async event => {
     const btn = event.currentTarget;

@@ -38,15 +38,35 @@ export function planCompletePopupMarkup(ctx) {
   <section class="plan-complete-dialog" role="dialog" aria-modal="true" aria-label="${esc(tr('completePopup.aria'))}">
     <button type="button" class="first-stop-close-btn" data-complete-finish aria-label="${esc(tr('app.close'))}">${closeIconSvg()}</button>
     <div class="plan-complete-emblem" aria-hidden="true">
-      <svg viewBox="0 0 48 48" fill="none">
-        <circle cx="24" cy="24" r="22" fill="currentColor" opacity="0.12"/>
-        <path d="M12.5 32C8.5 27.5 8 20.5 11.2 14.5M35.5 32C39.5 27.5 40 20.5 36.8 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        <path d="M24 8.5l1.8 3.8 4.1.6-3 2.9.7 4.1-3.6-1.9-3.6 1.9.7-4.1-3-2.9 4.1-.6L24 8.5Z" fill="currentColor"/>
-        <path d="M17.5 25.5l4.5 4.5 9-9.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg viewBox="0 0 72 72" fill="none">
+        <defs>
+          <linearGradient id="louvre-gold-medal" x1="10" y1="8" x2="62" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f7e3a1"/>
+            <stop offset="38%" stop-color="#d8a332"/>
+            <stop offset="72%" stop-color="#b57d18"/>
+            <stop offset="100%" stop-color="#e8c25e"/>
+          </linearGradient>
+          <linearGradient id="louvre-gold-inner" x1="18" y1="14" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fff8df"/>
+            <stop offset="50%" stop-color="#efd07b"/>
+            <stop offset="100%" stop-color="#c48b20"/>
+          </linearGradient>
+        </defs>
+        <circle cx="36" cy="36" r="33" stroke="url(#louvre-gold-medal)" stroke-width="1.5" stroke-dasharray="2.5 3.5" opacity="0.72"/>
+        <circle cx="36" cy="36" r="28" fill="url(#louvre-gold-inner)" fill-opacity="0.28" stroke="url(#louvre-gold-medal)" stroke-width="2"/>
+        <circle cx="36" cy="36" r="23.5" stroke="url(#louvre-gold-medal)" stroke-width="1" opacity="0.65"/>
+        <path d="M20.5 47.5C15 41.5 14.2 31.5 18.8 23.2M51.5 47.5C57 41.5 57.8 31.5 53.2 23.2" stroke="url(#louvre-gold-medal)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M16.2 36.5l-3.2-1.8M17.2 30.5l-3-2.2M19.6 42.2l-3.4-.8M55.8 36.5l3.2-1.8M54.8 30.5l3-2.2M52.4 42.2l3.4-.8" stroke="url(#louvre-gold-medal)" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M36 14.5l2.2 4.6 5.1.7-3.7 3.6.9 5.1-4.5-2.4-4.5 2.4.9-5.1-3.7-3.6 5.1-.7L36 14.5Z" fill="url(#louvre-gold-medal)"/>
+        <path d="M27.5 40.2l5.8 5.8 11.7-12.4" stroke="#8f5d0c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M27.5 39.4l5.8 5.8 11.7-12.4" stroke="url(#louvre-gold-medal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
+      <span class="plan-complete-sparkle is-left">✦</span>
+      <span class="plan-complete-sparkle is-right">✦</span>
     </div>
     <span class="first-stop-badge">${esc(tr('completePopup.badge', {total: completedCount}))}</span>
     <h2 class="plan-complete-title">${esc(tr('completePopup.title'))}</h2>
+    <div class="plan-complete-ornament-rule" aria-hidden="true"><span></span><i>◆</i><span></span></div>
     <p class="plan-complete-body">${esc(tr('completePopup.body', {total: completedCount}))}</p>
     ${lastRoomLabel ? `<div class="plan-complete-room"><span>${esc(tr('completePopup.lastRoomLabel'))}</span><strong>${esc(lastRoomLabel)}</strong></div>` : ''}
     <div class="plan-complete-actions">

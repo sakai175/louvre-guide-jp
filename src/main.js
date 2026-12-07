@@ -13,7 +13,21 @@ import {AUTH_STORAGE_KEY, createAuthSyncController} from './app/cloud-sync.js';
 import {parseSharedPlanInput, readPendingSharedPlan, savePendingSharedPlan} from './app/plan-share.js';
 import {authGateView, wireAuthGate} from './views/auth-gate.js';
 import {courseSelectView, languageSelectView, wireCourseSelect} from './views/course-select.js';
-import {paywallModalMarkup, paywallView, uatBarMarkup, wirePaywallModal, wirePaywallView, wireUatBar} from './views/paywall.js';
+import {
+  activationExamplePopupMarkup,
+  devCodePopupMarkup,
+  passActivateConfirmPopupMarkup,
+  paywallModalMarkup,
+  paywallView,
+  planLabelFor,
+  uatBarMarkup,
+  wireActivationExamplePopup,
+  wireDevCodePopup,
+  wirePassActivateConfirmPopup,
+  wirePaywallModal,
+  wirePaywallView,
+  wireUatBar
+} from './views/paywall.js';
 import {mapTabView, wireMapTab} from './views/map-tab.js';
 import {bulkSaveSheetMarkup, planTabView, wireBulkSaveSheet, wirePlanTab} from './views/plan-tab.js';
 import {audioTabView, catalogAddSheetMarkup, visibleAudioWorks, wireAudioTab, wireCatalogAddSheet} from './views/audio-tab.js';
@@ -269,6 +283,91 @@ billing.setFreePlanWorkIdsProvider(() => {
 
 const notices = createNoticeController(store.state);
 let pendingPaywallAction = null;
+let pendingPassActivateResolver = null;
+
+function openActivationExample() {
+  store.state.activationExampleOpen = true;
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+}
+
+function closeActivationExample() {
+  if (!store.state.activationExampleOpen) return;
+  store.state.activationExampleOpen = false;
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+}
+
+function openDevCodeModal({fromPhase = null, fromModal = false} = {}) {
+  store.state.devCodeModal = {open: true, value: '', error: '', fromPhase, fromModal};
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+}
+
+function closeDevCodeModal() {
+  if (!store.state.devCodeModal?.open) return;
+  store.state.devCodeModal = null;
+  render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+}
+
+function submitDeveloperCode({code = '', planId = null, fromPhase = null, fromModal = false} = {}) {
+  const targetPlan = planId || store.state.selectedBillingPlanId;
+  const result = billing.redeemDeveloperCode(code, {planId: targetPlan});
+  if (!result?.ok) {
+    store.state.devCodeModal = {
+      ...(store.state.devCodeModal || {open: true, fromPhase, fromModal}),
+      open: true,
+      value: String(code || ''),
+      error: 'paywall.devCodeInvalidError'
+    };
+    render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+    return false;
+  }
+  store.state.devCodeModal = null;
+  store.state.isPaidUser = true;
+  store.state.hasSeenPaywall = true;
+  store.state.activationExampleOpen = false;
+  store.state.paywallModal = {open: false, reason: 'general', workId: null};
+  const nextAction = pendingPaywallAction;
+  pendingPaywallAction = null;
+  store.persistState();
+  const planName = planLabelFor(result.planId, (k, p) => t(k, p, store.state.lang));
+  notices.setNotice(t('paywall.devCodeUnlockedNotice', {plan: planName}, store.state.lang), false, 4200);
+  if (fromPhase === 'paywall') {
+    store.state.courseEntry = 'language';
+    store.state.appPhase = resolvePostPaywallPhase();
+    render();
+    window.scrollTo({top: 0});
+    return true;
+  }
+  render();
+  if (typeof nextAction === 'function') {
+    nextAction();
+  }
+  return true;
+}
+
+function confirmPassActivation({workId = null, planId = null} = {}) {
+  if (pendingPassActivateResolver) {
+    const prev = pendingPassActivateResolver;
+    pendingPassActivateResolver = null;
+    prev(false);
+  }
+  return new Promise(resolve => {
+    pendingPassActivateResolver = resolve;
+    store.state.passActivateConfirm = {open: true, workId, planId};
+    render({overlayOnly: store.state.appPhase === 'main'});
+  });
+}
+
+function resolvePassActivateConfirm(confirmed = false) {
+  const resolver = pendingPassActivateResolver;
+  pendingPassActivateResolver = null;
+  if (store.state.passActivateConfirm?.open) {
+    store.state.passActivateConfirm = null;
+    render({skipTransition: true, overlayOnly: store.state.appPhase === 'main'});
+  }
+  if (typeof resolver === 'function') {
+    resolver(Boolean(confirmed));
+  }
+}
 
 function openPaywallModal({reason = 'general', workId = null, onUnlocked = null} = {}) {
   pendingPaywallAction = typeof onUnlocked === 'function' ? onUnlocked : null;
@@ -279,6 +378,8 @@ function openPaywallModal({reason = 'general', workId = null, onUnlocked = null}
 function closePaywallModal({skipTransition = false} = {}) {
   if (!store.state.paywallModal?.open) return;
   pendingPaywallAction = null;
+  store.state.activationExampleOpen = false;
+  store.state.devCodeModal = null;
   store.state.paywallModal = {open: false, reason: 'general', workId: null};
   render({skipTransition, overlayOnly: store.state.appPhase === 'main'});
 }
@@ -388,6 +489,13 @@ function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
   state.isPaidUser = false;
   if (resetSeenPaywall) state.hasSeenPaywall = false;
   state.paywallModal = {open: false, reason: 'general', workId: null};
+  state.activationExampleOpen = false;
+  if (pendingPassActivateResolver) {
+    const prev = pendingPassActivateResolver;
+    pendingPassActivateResolver = null;
+    state.passActivateConfirm = null;
+    prev(false);
+  }
 
   // 無料対象外の有料音声を再生中だった場合は安全に停止する（ルート作成・保存機能は無料版でも維持）
   const activeAudioId = state.player?.workId || state.playing;
@@ -426,6 +534,13 @@ const ctx = {
   billing,
   openPaywallModal,
   closePaywallModal,
+  openActivationExample,
+  closeActivationExample,
+  openDevCodeModal,
+  closeDevCodeModal,
+  submitDeveloperCode,
+  confirmPassActivation,
+  resolvePassActivateConfirm,
   selectBillingPlan,
   completeStorePurchase,
   restoreStorePurchases,
@@ -586,6 +701,13 @@ function wireShell(root = document) {
     state.planAddOpen = false;
     state.bulkSaveOpen = false;
     state.paywallModal = {open: false, reason: 'general', workId: null};
+  state.activationExampleOpen = false;
+  if (pendingPassActivateResolver) {
+    const prev = pendingPassActivateResolver;
+    pendingPassActivateResolver = null;
+    state.passActivateConfirm = null;
+    prev(false);
+  }
     state.courseEntry = 'main';
     state.appPhase = 'select_time';
     window.scrollTo(0, 0);
@@ -624,6 +746,13 @@ function wireShell(root = document) {
       state.catalogAddWorkId = null;
       state.audioSettingsOpen = false;
       state.paywallModal = {open: false, reason: 'general', workId: null};
+  state.activationExampleOpen = false;
+  if (pendingPassActivateResolver) {
+    const prev = pendingPassActivateResolver;
+    pendingPassActivateResolver = null;
+    state.passActivateConfirm = null;
+    prev(false);
+  }
       pendingPaywallAction = null;
       ctx.persistState();
       window.scrollTo(0, 0);
@@ -733,6 +862,9 @@ function wireMain(activeCtx = ctx, isDemoTour = false) {
   wireBulkSaveSheet(ctx);
   wireCatalogAddSheet(ctx);
   wirePaywallModal(ctx);
+  wireActivationExamplePopup(ctx);
+  wireDevCodePopup(ctx);
+  wirePassActivateConfirmPopup(ctx);
   wireUatBar(ctx);
   wireMapTab(ctx);
   wirePlanTab(ctx);
@@ -809,6 +941,9 @@ function overlaysMarkup(hasMini) {
     ${bulkSaveSheetMarkup(ctx)}
     ${catalogAddSheetMarkup(ctx)}
     ${paywallModalMarkup(ctx)}
+    ${activationExamplePopupMarkup(ctx)}
+    ${devCodePopupMarkup(ctx)}
+    ${passActivateConfirmPopupMarkup(ctx)}
     ${sharePlanModalMarkup(ctx)}
     ${incomingSharedPopupMarkup(ctx)}
     ${firstStopPopupMarkup(ctx)}
@@ -824,6 +959,9 @@ function wireOverlayHost(host) {
   wireBulkSaveSheet(ctx, host);
   wireCatalogAddSheet(ctx, host);
   wirePaywallModal(ctx, host);
+  wireActivationExamplePopup(ctx, host);
+  wireDevCodePopup(ctx, host);
+  wirePassActivateConfirmPopup(ctx, host);
   wireWorkDetailSheet(ctx);
   wireMiniPlayer(ctx, host);
   wireSharedPlanUI(ctx, host);
@@ -836,9 +974,9 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   const {state} = ctx;
   if (state.appPhase === 'splash') return;
   const pageMeta = currentPageMeta(state);
-  const layerKey = [state.detailWorkId, state.firstStopPopupWorkId, Boolean(state.planCompletePopup?.open), state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, state.shareModal?.open,
+  const layerKey = [state.detailWorkId, state.firstStopPopupWorkId, Boolean(state.planCompletePopup?.open), state.audioSettingsOpen, state.bulkSaveOpen, state.catalogAddWorkId, state.paywallModal?.open, Boolean(state.activationExampleOpen), Boolean(state.devCodeModal?.open), Boolean(state.passActivateConfirm?.open), state.shareModal?.open,
     Boolean(state.incomingSharedPlan)].join(':');
-  const hasLayer = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.planCompletePopup?.open || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.shareModal?.open || state.incomingSharedPlan);
+  const hasLayer = Boolean(state.detailWorkId || state.firstStopPopupWorkId || state.planCompletePopup?.open || state.audioSettingsOpen || state.bulkSaveOpen || state.catalogAddWorkId || state.paywallModal?.open || state.activationExampleOpen || state.devCodeModal?.open || state.passActivateConfirm?.open || state.shareModal?.open || state.incomingSharedPlan);
   const prevPageMeta = renderedPageMeta;
   const prevLayerKey = renderedLayerKey;
   const prevHadLayer = renderedHadLayer;
@@ -932,8 +1070,10 @@ function renderContent() {
     return;
   }
   if (state.appPhase === 'paywall') {
-    app.innerHTML = paywallView(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
+    app.innerHTML = paywallView(ctx) + activationExamplePopupMarkup(ctx) + devCodePopupMarkup(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     wirePaywallView(ctx);
+    wireActivationExamplePopup(ctx);
+    wireDevCodePopup(ctx);
     wireLangButtons();
     wireUatBar(ctx);
     wireNoticeToast(ctx);
@@ -948,9 +1088,11 @@ function renderContent() {
     return;
   }
   if (state.appPhase === 'select_time') {
-    app.innerHTML = courseSelectView(ctx) + paywallModalMarkup(ctx) + incomingSharedPopupMarkup(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
+    app.innerHTML = courseSelectView(ctx) + paywallModalMarkup(ctx) + activationExamplePopupMarkup(ctx) + devCodePopupMarkup(ctx) + incomingSharedPopupMarkup(ctx) + uatBarMarkup(ctx) + noticeMarkup(ctx, false);
     wireCourseSelect(ctx);
     wirePaywallModal(ctx);
+    wireActivationExamplePopup(ctx);
+    wireDevCodePopup(ctx);
     wireSharedPlanUI(ctx);
     wireLangButtons();
     wireUatBar(ctx);
@@ -1053,7 +1195,10 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Escape') {
-    if (ctx.state.paywallModal?.open) { closePaywallModal(); }
+    if (ctx.state.devCodeModal?.open) { closeDevCodeModal(); }
+    else if (ctx.state.activationExampleOpen) { closeActivationExample(); }
+    else if (ctx.state.passActivateConfirm?.open) { resolvePassActivateConfirm(false); }
+    else if (ctx.state.paywallModal?.open) { closePaywallModal(); }
     else if (ctx.state.incomingSharedPlan) { ctx.state.incomingSharedPlan = null; savePendingSharedPlan(null); render({overlayOnly: true}); }
     else if (ctx.state.shareModal?.open) { stopQrScanner(); ctx.state.shareModal.open = false; ctx.state.shareModal.scanning = false; render({overlayOnly: true}); }
     else if (ctx.state.onboarding?.active) { finishOnboardingTour(ctx); }

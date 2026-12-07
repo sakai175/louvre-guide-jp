@@ -103,6 +103,7 @@ export function audioTabView(ctx, hasMini) {
   const famousCount = works.filter(w => priorityTierFor(w, lang).key === 'silver').length;
   const masterpieceCount = works.filter(w => priorityTierFor(w, lang).key === 'bronze').length;
   const mappedCount = works.filter(w => w.locationPrecision === 'room').length;
+  const unmappedCount = works.length - mappedCount;
   const savedIds = savedAudioWorkIds(state.downloaded);
   const savedCount = works.filter(w => savedIds.has(w.id)).length;
   const myPlanCount = state.myPlanIds.length;
@@ -137,6 +138,7 @@ export function audioTabView(ctx, hasMini) {
         <button type="button" class="filter-chip chip-silver ${state.audioFilter === 'famous' ? 'active' : ''}" data-audio-filter="famous">${esc(tr('catalog.filterFamous', {count: famousCount}))}</button>
         <button type="button" class="filter-chip chip-bronze ${state.audioFilter === 'masterpiece' ? 'active' : ''}" data-audio-filter="masterpiece">${esc(tr('catalog.filterMasterpiece', {count: masterpieceCount}))}</button>
         <button type="button" class="filter-chip ${state.audioFilter === 'mapped' ? 'active' : ''}" data-audio-filter="mapped">${esc(tr('catalog.filterMapped', {count: mappedCount}))}</button>
+        <button type="button" class="filter-chip ${state.audioFilter === 'unmapped' ? 'active' : ''}" data-audio-filter="unmapped">${esc(tr('catalog.filterUnmapped', {count: unmappedCount}))}</button>
         <button type="button" class="filter-chip chip-saved ${state.audioFilter === 'saved' ? 'active' : ''}" data-audio-filter="saved">${downloadCompleteIconMarkup('filter-download-icon')}<span>${esc(tr('catalog.filterSaved', {count: savedCount}))}</span></button>
         <button type="button" class="filter-chip ${state.audioFilter === 'myplan' ? 'active' : ''}" data-audio-filter="myplan">${esc(tr('catalog.filterMyPlan', {count: state.myPlanIds.length}))}</button>
       </div>

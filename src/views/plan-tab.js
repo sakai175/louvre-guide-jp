@@ -216,6 +216,7 @@ export function planTabView(ctx, hasMini) {
         : tr('plan.saveCourseBtn');
 
   if (state.planEditOpen) {
+    const isCurrentPlanCompleted = isActivePlanCompleted(state, plan);
     const isPlanCompleted = Boolean(isAllDone || state.navigation?.routeComplete || state.lastCompletedRoute);
     const unviewedRoutableCount = isPlanCompleted
       ? (works || []).filter(w => w && w.locationPrecision === 'room' && navigationIndex?.nodes?.has(`work:${w.id}`) && !state.viewed.has(w.id)).length
@@ -228,7 +229,7 @@ export function planTabView(ctx, hasMini) {
         ${isPlanCompleted ? `<button type="button" class="plan-edit-card is-route-action" data-plan-edit-continue-route ${unviewedRoutableCount === 0 ? 'disabled' : ''}><span class="plan-edit-card-copy"><strong>${esc(tr('course.modeContinueTitle'))}</strong><small>${esc(unviewedRoutableCount > 0 ? tr('course.modeContinueSub', {count: unviewedRoutableCount}) : tr('completePopup.noUnviewedSub'))}</small></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         ${isPlanCompleted ? `<button type="button" class="plan-edit-card is-route-action" data-plan-edit-new-route><span class="plan-edit-card-copy"><strong>${esc(tr('course.modeNewTitle'))}</strong><small>${esc(tr('course.modeNewSub'))}</small></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         ${items.length && plan.isCustom && plan.routableIds.length >= 2 ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-optimize-myplan><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.optimizeBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
-        ${!plan.isShared ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
+        ${!plan.isShared && !isCurrentPlanCompleted ? `<button type="button" class="plan-edit-card ${canCustomize ? '' : 'is-locked-feature'}" data-open-plan-add><span class="plan-edit-card-label">${canCustomize ? '' : lockIconSvg()}<span>${esc(tr('plan.addWorkBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         <button type="button" class="plan-edit-card" data-open-share-modal="${items.length ? 'export' : 'import'}"><span class="plan-edit-card-label"><span>${esc(tr('share.shareBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>
         ${plan.isShared ? `<button type="button" class="plan-edit-card" data-copy-active-shared><span class="plan-edit-card-label"><span>${esc(tr('share.copyToMyPlanBtn'))}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}
         ${items.length ? `<button type="button" class="plan-edit-card ${hasAnyAudio ? '' : 'is-audio-preparing'}" data-bulk-download ${state.bulkDownload.active || allSaved || !hasAnyAudio ? 'disabled' : ''}><span class="plan-edit-card-label"><span>${esc(saveBtnText)}</span></span><span class="plan-edit-card-arrow" aria-hidden="true">›</span></button>` : ''}

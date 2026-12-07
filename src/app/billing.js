@@ -337,8 +337,8 @@ export function createBillingService({
     const normalized = remotePasses
       .map(p => normalizePass(p, config, billingProvider.platform, now()))
       .filter(Boolean);
-    // ローカルの UAT テストパスはバックエンド同期で消さない
-    const localUat = record.passes.filter(p => p.provider === 'uat');
+    // ローカルの UAT / 開発者コードパスはバックエンド同期で消さない
+    const localUat = record.passes.filter(p => p.provider === 'uat' || p.provider === 'dev_code');
     const byId = new Map();
     for (const p of [...normalized, ...localUat]) {
       byId.set(p.id, p);
@@ -566,7 +566,7 @@ export function createBillingService({
       return {ok: false, activated: false, reason: 'activation_expired', pass: {...target}, status: PASS_STATUS.EXPIRED};
     }
 
-    if (target.provider !== 'uat' && passBackend && typeof passBackend.activatePass === 'function') {
+    if (target.provider !== 'uat' && target.provider !== 'dev_code' && passBackend && typeof passBackend.activatePass === 'function') {
       const synced = await passBackend.activatePass(target.id, {accessToken});
       if (synced?.ok && synced.pass) {
         const updated = normalizePass({...target, ...synced.pass}, config, target.platform, nowMs);
@@ -606,6 +606,17 @@ export function createBillingService({
       activatedAt: target.activatedAt,
       expiresAt: target.expiresAt
     };
+  }
+
+  /**
+   * 対象作品の再生時に未開始（unused）パスの初回有効化が必要かどうかを返す。
+   * - 無料対象作品、またはすでに利用中（active）パスがある場合は false。
+   */
+  function needsActivationForAudio(workId, {allowedPlanIds = null} = {}) {
+    if (isFreeAudioWork(workId, allowedPlanIds)) return false;
+    evaluatePassExpiries();
+    if (selectActivePass()) return false;
+    return Boolean(selectNextUnusedPass());
   }
 
   /**
@@ -696,6 +707,59 @@ export function createBillingService({
     };
   }
 
+  function isDeveloperCodeEnabled() {
+    return Boolean(String(config.developerUnlockCode || '').trim());
+  }
+
+  /**
+   * 開発者コードで有料プランを無料解放する（即座に active 状態で付与）。
+   */
+  function redeemDeveloperCode(inputCode, {planId = DEFAULT_SELECTED_PLAN_ID} = {}) {
+    const expected = String(config.developerUnlockCode || '').trim();
+    if (!expected) {
+      return {ok: false, reason: 'disabled', isPaidUser: isPaidUser()};
+    }
+    const entered = String(inputCode || '').trim();
+    if (!entered || entered.toUpperCase() !== expected.toUpperCase()) {
+      return {ok: false, reason: 'invalid_code', isPaidUser: isPaidUser()};
+    }
+    const targetPlanId = BILLING_PLAN_IDS.includes(planId) ? planId : DEFAULT_SELECTED_PLAN_ID;
+    const nowMs = now();
+    const nowIso = new Date(nowMs).toISOString();
+    const hours = durationHoursForPlan(targetPlanId, config);
+    const expiresAt = new Date(nowMs + hours * HOUR_MS).toISOString();
+    const activationDeadline = new Date(nowMs + activationWindowMsForPlan(targetPlanId, config)).toISOString();
+    const platformName = billingProvider.platform;
+
+    const pass = normalizePass({
+      id: generateLocalPassId(),
+      planId: targetPlanId,
+      status: PASS_STATUS.ACTIVE,
+      platform: platformName,
+      provider: 'dev_code',
+      productId: config.plans?.[targetPlanId]?.productIds?.[platformName] || null,
+      storeTransactionId: null,
+      purchasedAt: nowIso,
+      activationDeadline,
+      activatedAt: nowIso,
+      expiresAt,
+      entitlementId: config.entitlementId
+    }, config, platformName, nowMs);
+
+    upsertLocalPass(pass);
+    return {
+      ok: true,
+      isPaidUser: true,
+      status: pass.status,
+      planId: pass.planId,
+      activatedAt: pass.activatedAt,
+      expiresAt: pass.expiresAt,
+      provider: 'dev_code',
+      platform: platformName,
+      pass: {...pass}
+    };
+  }
+
   function resetToFree() {
     record = emptyRecord(billingProvider.platform);
     writePersistedBilling(record, storage);
@@ -709,6 +773,8 @@ export function createBillingService({
     getPlatform: () => billingProvider.platform,
     isStoreConfigured: () => billingProvider.isConfigured(),
     isDevTestControlsEnabled: () => Boolean(config.enableDebugBilling),
+    isDeveloperCodeEnabled,
+    redeemDeveloperCode,
     getPlanCatalog: () => billingProvider.getPlanCatalog(),
     getOfferingSummary: (planId = DEFAULT_SELECTED_PLAN_ID) => billingProvider.getOfferingSummary(planId),
     isPaidUser,
@@ -730,6 +796,7 @@ export function createBillingService({
     purchasePass,
     purchaseOneTimePass: purchasePass,
     activatePass,
+    needsActivationForAudio,
     ensurePassActivatedForAudio,
     restorePurchases,
     resetToFree

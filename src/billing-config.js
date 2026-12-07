@@ -91,6 +91,13 @@ export const ENABLE_DEBUG_BILLING = true;
 // 後方互換エイリアス
 export const ENABLE_DEV_BILLING_TEST_CONTROLS = ENABLE_DEBUG_BILLING;
 
+/**
+ * 開発者用無料解放コード（「購入を復元する」横の開発者コード入力から有料プランを無料解放）。
+ * 本番運用時は必要に応じて `src/billing-config.js` または環境変数 `VITE_DEV_UNLOCK_CODE` で任意の値へ変更してください。
+ * 空文字にすると開発者コードによる解放を無効化できます。
+ */
+export const DEVELOPER_UNLOCK_CODE = 'CURIO-DEV-2026';
+
 /** バンドラなしの Web 環境で @revenuecat/purchases-js を動的ロードする際の ESM URL */
 export const REVENUECAT_WEB_SDK_URL = 'https://esm.sh/@revenuecat/purchases-js@1';
 
@@ -172,6 +179,10 @@ export function resolveBillingConfig(overrides = {}) {
   );
   const enableDebugBilling = parseBoolFlag(rawDebugFlag, ENABLE_DEBUG_BILLING);
 
+  const developerUnlockCode = String(
+    pick(overrides?.developerUnlockCode, runtime?.developerUnlockCode, 'VITE_DEV_UNLOCK_CODE', DEVELOPER_UNLOCK_CODE) || ''
+  ).trim();
+
   return {
     apiKeys,
     entitlementId: String(pick(overrides?.entitlementId, runtime?.entitlementId, 'VITE_RC_ENTITLEMENT_ID', REVENUECAT_ENTITLEMENT_ID) || 'full_access').trim(),
@@ -179,6 +190,7 @@ export function resolveBillingConfig(overrides = {}) {
     plans,
     enableDebugBilling,
     enableDevTestControls: enableDebugBilling,
+    developerUnlockCode,
     webSdkUrl: String(pick(overrides?.webSdkUrl, runtime?.webSdkUrl, 'VITE_RC_WEB_SDK_URL', REVENUECAT_WEB_SDK_URL) || REVENUECAT_WEB_SDK_URL).trim()
   };
 }
