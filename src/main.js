@@ -2,7 +2,7 @@ import {APP_NAME} from './app-config.js';
 import {detectBrowserLang, ensureWorkLocale, getLangMeta, normalizeLang, setLang, t} from './i18n.js';
 import {indexNavigationGraph, navigationStateFromRoute} from './navigation.js';
 import {timeCourseBounds} from './my-plan.js';
-import {BILLING_STORAGE_KEY, FREE_AUDIO_MAX_COUNT, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
+import {BILLING_STORAGE_KEY, FREE_COUNT_BOUNDS, FREE_DEFAULT_MINUTES, createBillingService} from './app/billing.js';
 import {createPassBackendClient} from './app/pass-backend.js';
 import {createAppStore, readPersistedState, SESSION_PROGRESS_KEY, STORAGE_KEY} from './app/state.js';
 import {bottomTabsMarkup, createNoticeController, esc, noticeMarkup, wireNoticeToast} from './app/ui-helpers.js';
@@ -275,11 +275,7 @@ const store = createAppStore({
 });
 storeReady = true;
 
-// 無料版の音声ガイドは45分コース分（現在のプランの先頭最大5作品）のみ解放する
-billing.setFreePlanWorkIdsProvider(() => {
-  const plan = store.currentPlan();
-  return Array.isArray(plan?.ids) ? plan.ids.slice(0, FREE_AUDIO_MAX_COUNT) : [];
-});
+// 無料版の音声ガイドは固定3作品（モナ・リザ、サモトラケのニケ、ミロのヴィーナス）のみ解放する
 
 const notices = createNoticeController(store.state);
 let pendingPaywallAction = null;
@@ -497,7 +493,19 @@ function revertToLockedFreeState({resetSeenPaywall = false} = {}) {
     prev(false);
   }
 
-  // 無料対象外の有料音声を再生中だった場合は安全に停止する（ルート作成・保存機能は無料版でも維持）
+  // 無料版では45分コースのみ許可するため、有料コース・マイプラン選択中だった場合は45分コースへ戻す
+  const activeRoute = routes.find(r => r.id === state.routeId);
+  if (state.planMode === 'myplan' || !activeRoute || activeRoute.kind === 'theme' || !billing.canUseDuration(state.minutes)) {
+    const freeRoute = routes.find(r => r.kind === 'duration' && Number(r.minutes) === FREE_DEFAULT_MINUTES) || routes[0];
+    state.planMode = 'preset';
+    if (freeRoute) state.routeId = freeRoute.id;
+    state.minutes = FREE_DEFAULT_MINUTES;
+    state.draftMinutes = FREE_DEFAULT_MINUTES;
+    state.draftCount = FREE_COUNT_BOUNDS.recommended;
+    state.routeCounts = {...state.routeCounts, [FREE_DEFAULT_MINUTES]: FREE_COUNT_BOUNDS.recommended};
+  }
+
+  // 無料対象外の有料音声を再生中だった場合は安全に停止する
   const activeAudioId = state.player?.workId || state.playing;
   if (activeAudioId && !billing.canPlayAudio(activeAudioId)) {
     ctx.audio?.closeMiniPlayer?.();

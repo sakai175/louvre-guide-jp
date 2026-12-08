@@ -307,9 +307,23 @@ for (const planId of BILLING_PLAN_IDS) {
   const pwDev = paywallView(baseCtx(billingDev));
   const modalDev = paywallModalMarkup(baseCtx(billingDev));
   const barDev = uatBarMarkup(baseCtx(billingDev));
-  // 比較表の5項目（無料版はルート作成・保存が○、音声再生・事前保存のみ△）を検証
+  // 無料版の制限契約（音声は固定3作品のみ・コースは45分のみ・テーマ別/編集/マイプランは有料）
+  billingDev.setFreePlanWorkIdsProvider(() => ['lacemaker', 'liberty', 'scribe', 'dying', 'coronation']);
+  assert.equal(billingDev.canPlayAudio('mona'), true, 'free plan must allow Mona Lisa audio');
+  assert.equal(billingDev.canPlayAudio('venus'), true, 'free plan must allow Venus de Milo audio');
+  assert.equal(billingDev.canPlayAudio('victory'), true, 'free plan must allow Winged Victory audio');
+  assert.equal(billingDev.canPlayAudio('lacemaker'), false, 'free plan must lock non-fixed artworks even if placed in plan');
+  assert.equal(billingDev.canDownloadAudio('lacemaker'), false, 'free plan must lock downloading non-fixed artworks');
+  assert.equal(billingDev.canUseDuration(45), true, 'free plan must allow 45-min course');
+  assert.equal(billingDev.canUseDuration(90), false, 'free plan must lock 90-min course');
+  assert.equal(billingDev.canUseDuration(180), false, 'free plan must lock 180-min course');
+  assert.equal(billingDev.canUseThemeCourse(), false, 'free plan must lock themed courses');
+  assert.equal(billingDev.canCustomizePlan(), false, 'free plan must lock route customization');
+  assert.equal(billingDev.canCreateCustomPlan(), false, 'free plan must lock creating My Plan');
+
+  // 比較表の5項目（無料版はマップ○、45分のみ△、マイプラン×、音声3作品△、事前保存3作品△）を検証
   const freeMarks = [...pwDev.matchAll(/<td class="col-free"><span class="compare-mark[^"]*">([^<]+)<\/span>/g)].map(m => m[1]);
-  assert.deepEqual(freeMarks, ['○', '○', '○', '△', '△'], 'comparison table must reflect free routes (○) and audio-only limits (△)');
+  assert.deepEqual(freeMarks, ['○', '△', '×', '△', '△'], 'comparison table must reflect 45-min free course (△), locked My Plan (×), and 3-work audio limit (△)');
   assert.doesNotMatch(pwDev, /全200作品の音声ガイドと自由なルートを解放/, 'paywall hero heading must be removed');
   assert.match(pwDev, />館内マップ<\/th>/);
   assert.match(pwDev, />ルート作成・時間調整<\/th>/);

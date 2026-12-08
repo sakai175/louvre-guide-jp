@@ -309,8 +309,9 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   };
   const billing = createBillingService({storage: mockStorage});
   assert.equal(billing.isPaidUser(), false, 'billing must default to free user');
-  for (const m of [45, 90, 120, 150, 180]) {
-    assert.equal(billing.canUseDuration(m), true, `free user must be able to use ${m}-min course`);
+  assert.equal(billing.canUseDuration(45), true, 'free user must be able to use 45-min course');
+  for (const m of [90, 120, 150, 180]) {
+    assert.equal(billing.canUseDuration(m), false, `free user must be blocked from ${m}-min course`);
   }
   assert.deepEqual([...FREE_AUDIO_WORK_IDS], ['mona', 'victory', 'venus']);
   for (const freeId of ['mona', 'victory', 'venus']) {
@@ -319,9 +320,9 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   for (const lockedId of ['catalog-0001', 'lacemaker', 'marly']) {
     assert.equal(billing.canPlayAudio(lockedId), false, `free user must be blocked from playing ${lockedId}`);
   }
-  assert.equal(billing.canCustomizePlan(), true, 'free user must be able to customize and save plans');
-  assert.equal(billing.canCreateCustomPlan(), true, 'free user must be able to create My Plan');
-  assert.equal(billing.canUseThemeCourse(), true, 'free user must be able to use themed courses');
+  assert.equal(billing.canCustomizePlan(), false, 'free user must be blocked from customizing plans');
+  assert.equal(billing.canCreateCustomPlan(), false, 'free user must be blocked from creating My Plan');
+  assert.equal(billing.canUseThemeCourse(), false, 'free user must be blocked from themed courses');
 
   const openedModals = [];
   const billedCtx = {
@@ -335,24 +336,27 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   };
   const billedActions = createPlanActions(billedCtx);
 
-  // Free course UI: 45–180 min courses & My Plan are all unlocked for free users
+  // Free course UI: only 45-min course is unlocked; 90–180 min & My Plan are locked
   const freeCourseHtml = courseSelectView(billedCtx);
-  for (const m of [45, 90, 120, 150, 180]) {
+  const btn45 = freeCourseHtml.match(/<button[^>]*data-pick-minutes="45"[^>]*>/);
+  assert.ok(btn45, '45-min button must exist');
+  assert.doesNotMatch(btn45[0], /is-locked-dark/, '45-min button must be unlocked for free users');
+  for (const m of [90, 120, 150, 180]) {
     const match = freeCourseHtml.match(new RegExp(`<button[^>]*data-pick-minutes="${m}"[^>]*>`));
     assert.ok(match, `${m}-min button must exist`);
-    assert.doesNotMatch(match[0], /is-locked-dark/, `${m}-min button must be unlocked for free users`);
+    assert.match(match[0], /is-locked-dark/, `${m}-min button must be locked for free users`);
   }
-  assert.doesNotMatch(freeCourseHtml, /class="theme-course-card course-custom-card[^"]*is-locked-feature"[^>]*data-choose-myplan/, 'My Plan card must be unlocked for free users');
+  assert.match(freeCourseHtml, /class="theme-course-card course-custom-card[^"]*is-locked-feature"[^>]*data-choose-myplan/, 'My Plan card must be locked for free users');
 
-  // Free user can build timed 120-min route and customize plan freely
+  // Free user requesting 120-min route clamps to 45-min course and cannot add works
   billedActions.chooseTimedCourse(120, 12, {goMap: false, animate: false});
-  assert.equal(store.state.minutes, 120);
-  assert.equal(store.state.customTimedIds.length, 12);
+  assert.equal(store.state.minutes, 45);
+  assert.ok(store.state.customTimedIds.length <= 5, 'free timed route must stay within 45-min bounds');
 
   const planCountBefore = ctx.currentPlan().ids.length;
   const freeExtra = works.find(w => index.nodes.has(`work:${w.id}`) && !ctx.currentPlan().ids.includes(w.id));
-  assert.equal(billedActions.addWorkToActivePlan(freeExtra.id, {animate: false}), true);
-  assert.equal(ctx.currentPlan().ids.length, planCountBefore + 1);
+  assert.equal(billedActions.addWorkToActivePlan(freeExtra.id, {animate: false}), false);
+  assert.equal(ctx.currentPlan().ids.length, planCountBefore);
 
   // Paywall screen, modal, and persistent UAT bar markup checks
   const paywallScreenHtml = paywallView(billedCtx);
@@ -367,26 +371,21 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   assert.match(uatFreeHtml, /無料版/, 'UAT bar must indicate Free status');
   assert.match(uatFreeHtml, /data-uat-reset/, 'UAT bar must provide reset button');
 
-  // Audio catalog & dynamic first-5-works free audio unlocking
-  billing.setFreePlanWorkIdsProvider(() => {
-    const active = store.currentPlan();
-    return Array.isArray(active?.ids) ? active.ids.slice(0, 5) : [];
-  });
+  // Fixed 3-work free audio unlocking (Mona Lisa, Venus de Milo, Winged Victory only)
   for (const targetCount of [3, 4, 5]) {
     billedActions.chooseTimedCourse(45, targetCount, {goMap: false, animate: false});
     const activeIds = store.currentPlan().ids;
     assert.equal(activeIds.length, targetCount, `free 45-min plan must contain ${targetCount} works`);
-    for (const id of activeIds) {
-      assert.equal(billing.canPlayAudio(id), true, `free 45-min (${targetCount} works) must unlock audio for included work ${id}`);
+    for (const fixedFreeId of FREE_AUDIO_WORK_IDS) {
+      assert.equal(billing.canPlayAudio(fixedFreeId), true, `fixed free work ${fixedFreeId} must stay unlocked`);
     }
-    const outsideWork = works.find(w => !activeIds.includes(w.id));
-    assert.equal(billing.canPlayAudio(outsideWork.id), false, `free 45-min (${targetCount} works) must lock audio for non-plan work ${outsideWork.id}`);
-    const lastIncludedWork = works.find(w => w.id === activeIds.at(-1));
-    const sampleAudioHtml = audioRowsMarkup({...billedCtx, preferredLengthFor: () => 60, hasAudioFor: () => true}, [lastIncludedWork, outsideWork]);
-    assert.match(sampleAudioHtml, new RegExp(`class="play-btn\\s*"[^>]*data-audio-play="${lastIncludedWork.id}"`), `included work (${lastIncludedWork.id}) must render unlocked play button`);
-    assert.match(sampleAudioHtml, new RegExp(`class="play-btn[^"]*is-audio-locked"[^>]*data-audio-play="${outsideWork.id}"`), `non-plan work (${outsideWork.id}) must render locked play button`);
+    const lockedWork = works.find(w => !FREE_AUDIO_WORK_IDS.includes(w.id));
+    assert.equal(billing.canPlayAudio(lockedWork.id), false, `non-fixed work ${lockedWork.id} must stay locked`);
+    const monaWork = works.find(w => w.id === 'mona');
+    const sampleAudioHtml = audioRowsMarkup({...billedCtx, preferredLengthFor: () => 60, hasAudioFor: () => true}, [monaWork, lockedWork]);
+    assert.match(sampleAudioHtml, /class="play-btn\s*"[^>]*data-audio-play="mona"/, 'fixed free work (mona) must render unlocked play button');
+    assert.match(sampleAudioHtml, new RegExp(`class="play-btn[^"]*is-audio-locked"[^>]*data-audio-play="${lockedWork.id}"`), `non-fixed work (${lockedWork.id}) must render locked play button`);
   }
-  billing.setFreePlanWorkIdsProvider(null);
 
   // UAT purchase creates an unused pass (timer paused) that unlocks audio & pre-download and persists across reload
   const purchaseRes = await billing.purchaseOneTimePass({mode: 'uat'});
@@ -414,10 +413,11 @@ assert.equal(store.state.floor, -2, 'starting a preset course must open the map 
   assert.equal(store.state.minutes, 120);
   assert.equal(store.state.customTimedIds.length, 12);
 
-  // UAT reset reverts cleanly to free (routes stay unlocked, only paid audio locks)
+  // UAT reset reverts cleanly to free (only 45-min course & fixed 3 audio works unlocked)
   billing.resetToFree();
   assert.equal(billing.isPaidUser(), false);
-  assert.equal(billing.canUseDuration(90), true, 'free user retains full route creation after reset');
+  assert.equal(billing.canUseDuration(45), true);
+  assert.equal(billing.canUseDuration(90), false, 'free user must not use 90-min course after reset');
   assert.equal(billing.canPlayAudio('lacemaker'), false);
   assert.equal(billing.canPlayAudio('venus'), true);
   store.state.paywallModal = {open: false, reason: 'general', workId: null};

@@ -100,7 +100,7 @@ function devTestMarkup(tr, selectedPlanId, {isModal = false} = {}) {
 }
 
 function compareTableMarkup(tr, {compact = false} = {}) {
-  // 無料版：ルート作成・保存は全開放（○）、音声ガイド再生・事前ダウンロードのみ一部制限（△）
+  // 無料版：館内マップ（○）、ルートは45分コースのみ（△）、マイプラン不可（×）、音声・事前保存は固定3作品のみ（△）
   const rows = [
     {
       label: tr('paywall.row1Label'),
@@ -109,12 +109,12 @@ function compareTableMarkup(tr, {compact = false} = {}) {
     },
     {
       label: tr('paywall.row2Label'),
-      free: {mark: '○', tone: 'ok', sub: tr('paywall.row2FreeSub')},
+      free: {mark: '△', tone: 'part', sub: tr('paywall.row2FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row2PaidSub')}
     },
     {
       label: tr('paywall.row3Label'),
-      free: {mark: '○', tone: 'ok', sub: tr('paywall.row3FreeSub')},
+      free: {mark: '×', tone: 'no', sub: tr('paywall.row3FreeSub')},
       paid: {mark: '○', tone: 'best', sub: tr('paywall.row3PaidSub')}
     },
     {

@@ -10,14 +10,14 @@ export const BILLING_STORAGE_KEY = 'louvre-guide-billing-v1';
 
 /**
  * 無料版・有料版の境界定数
- * - ルート作成・保存・時間調整（最大180分）・テーマ別・マイプラン：無料版でもすべて開放
- * - 音声ガイドの再生のみ、無料版は45分コース分（最初の5作品）に制限
+ * - 無料版は45分コースのみ利用可（90〜180分・テーマ別・ルート編集・マイプランは有料）
+ * - 無料版の音声ガイド（再生・ダウンロード）はモナ・リザ、サモトラケのニケ、ミロのヴィーナスの3作品で固定
  * - 課金済み（unused / active）は事前ダウンロード可、ただしタイマーは初回有料音声再生または有効化ボタンで開始
  */
-export const FREE_ALLOWED_MINUTES = Object.freeze([45, 90, 120, 150, 180]);
+export const FREE_ALLOWED_MINUTES = Object.freeze([45]);
 export const FREE_DEFAULT_MINUTES = 45;
 export const FREE_COUNT_BOUNDS = Object.freeze({minutes: 45, min: 3, recommended: 4, max: 5});
-export const FREE_AUDIO_MAX_COUNT = 5;
+export const FREE_AUDIO_MAX_COUNT = 3;
 export const FREE_AUDIO_WORK_IDS = Object.freeze(['mona', 'victory', 'venus']);
 export const PASS_STATUS = Object.freeze({
   UNUSED: 'unused',
@@ -286,38 +286,33 @@ export function createBillingService({
     freePlanWorkIdsProvider = typeof provider === 'function' ? provider : null;
   }
 
-  function isFreeAudioWork(workId, allowedPlanIds = null) {
+  function isFreeAudioWork(workId) {
     const target = String(workId || '');
     if (!target) return false;
-    const rawPlanIds = Array.isArray(allowedPlanIds)
-      ? allowedPlanIds
-      : (freePlanWorkIdsProvider ? freePlanWorkIdsProvider() : null);
-    if (Array.isArray(rawPlanIds) && rawPlanIds.length > 0) {
-      const capped = rawPlanIds.slice(0, FREE_AUDIO_MAX_COUNT).map(id => String(id || ''));
-      return capped.includes(target);
-    }
     return FREE_AUDIO_SET.has(target);
   }
 
-  // 仕様1：無料版でもルート作成・保存・時間調整（最大180分）・作品数自由選択を開放
-  function canUseDuration() {
-    return true;
+  // 無料版は45分コースのみ利用可（90〜180分・テーマ別・ルート編集・マイプランは有料）
+  function canUseDuration(minutes) {
+    if (hasValidPass()) return true;
+    return FREE_ALLOWED_MINUTES.includes(Number(minutes));
   }
 
   function canCustomizePlan() {
-    return true;
+    return hasValidPass();
   }
 
   function canCreateCustomPlan() {
-    return true;
+    return hasValidPass();
   }
 
   function canUseThemeCourse() {
-    return true;
+    return hasValidPass();
   }
 
   function resolveDurationBounds(_minutes, baseBounds) {
-    return baseBounds;
+    if (hasValidPass()) return baseBounds;
+    return FREE_COUNT_BOUNDS;
   }
 
   // 仕様1 & 3：音声再生は無料対象または有効パス（unused / active）保持時に許可
