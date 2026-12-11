@@ -5460,7 +5460,7 @@ button:not(:disabled):active {
   background: var(--step-num-bg);
   color: var(--step-num-ink);
   border: 1px solid var(--border-gold-trim);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: .04em;
 }
@@ -5540,7 +5540,7 @@ button:not(:disabled):active {
   gap: 7px;
 }
 .paywall-buy-btn {
-  width: 80%;
+  width: 100%;
   margin-inline: auto;
   min-height: 43px;
   padding: 8px 13px;
@@ -5553,14 +5553,16 @@ button:not(:disabled):active {
   box-shadow: 0 5px 14px rgb(23 73 67 / 22%);
 }
 .paywall-buy-btn span {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .paywall-modal-actions .paywall-buy-btn {
   width: 100%;
 }
 .paywall-free-btn {
-  width: 80%;
+  width: 100%;
   margin-inline: auto;
   min-height: 37px;
   padding: 8px 13px;
@@ -5568,7 +5570,7 @@ button:not(:disabled):active {
   border-radius: 10.5px;
   background: var(--color-surface);
   color: var(--color-ink);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 700;
 }
 .paywall-free-btn:hover {
@@ -5578,6 +5580,12 @@ button:not(:disabled):active {
 .paywall-modal-sheet {
   z-index: 82;
   width: min(560px, 100%);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+.paywall-screen .lang-pill,
+.paywall-screen .text-back-btn,
+.paywall-modal-sheet .sheet-close-btn {
+  font-size: 14px;
 }
 .paywall-modal-sheet h2 {
   font: 700 17px/1.35 var(--font-serif);
@@ -5595,7 +5603,7 @@ button:not(:disabled):active {
   border-left: 3px solid var(--border-gold-trim);
   background: var(--surface-subtle);
   color: var(--color-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.55;
 }
@@ -5607,7 +5615,7 @@ button:not(:disabled):active {
   border: 1.5px solid var(--border-warm-strong);
   background: var(--color-surface);
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 .paywall-modal-cancel-btn:hover {
@@ -5627,7 +5635,7 @@ button:not(:disabled):active {
 }
 .paywall-compare-table thead th {
   padding: 6px 6px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: .04em;
   background: var(--surface-subtle);
@@ -5639,12 +5647,12 @@ button:not(:disabled):active {
 }
 .paywall-compare-table th.col-free,
 .paywall-compare-table td.col-free {
-  width: 78px;
+  width: 26%;
   text-align: center;
 }
 .paywall-compare-table th.col-paid,
 .paywall-compare-table td.col-paid {
-  width: 96px;
+  width: 32%;
   text-align: center;
   border-left: 1px solid rgb(23 73 67 / 12%);
 }
@@ -5658,10 +5666,10 @@ button:not(:disabled):active {
 }
 .paywall-compare-table tbody th.col-feature {
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.25;
-  word-break: keep-all;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   color: var(--color-ink);
 }
 .paywall-compare-table tbody td {
@@ -5694,11 +5702,12 @@ button:not(:disabled):active {
 .compare-sub {
   display: block;
   margin-top: 1px;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.4;
   color: var(--color-muted);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .paywall-compare-table td.col-paid .compare-sub {
   color: var(--color-primary-dark);
@@ -5737,7 +5746,7 @@ button:not(:disabled):active {
   }
   .paywall-modal-sheet {
     width: min(820px, calc(100vw - 48px));
-    padding: 14px 28px 28px;
+    padding: 14px 28px calc(16px + env(safe-area-inset-bottom));
   }
   .paywall-modal-sheet h2 {
     font-size: 20px;
@@ -5751,7 +5760,7 @@ button:not(:disabled):active {
   }
   .paywall-compare-table thead th {
     padding: 12px 16px;
-    font-size: 12.5px;
+    font-size: 14px;
   }
   .paywall-compare-table th.col-free,
   .paywall-compare-table td.col-free {
@@ -5775,7 +5784,7 @@ button:not(:disabled):active {
     font-size: 18px;
   }
   .compare-sub {
-    font-size: 11px;
+    font-size: 13px;
   }
   .paywall-feature-list li,
   .paywall-feature-list.is-compact li {
@@ -6303,6 +6312,9 @@ button:not(:disabled):active {
   color: var(--color-ink);
   text-align: center;
   cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 .paywall-plan-grid.is-compact .paywall-plan-card {
   padding: 9px 5px 7px;
@@ -6314,20 +6326,20 @@ button:not(:disabled):active {
 }
 .paywall-plan-rec {
   position: absolute;
-  top: -8px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 1px 7px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: var(--color-primary);
   color: #fff;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .03em;
   white-space: nowrap;
 }
 .paywall-plan-name {
-  font-size: clamp(11px, 3vw, 13px);
+  font-size: 14px;
   font-weight: 800;
   color: var(--color-ink);
 }
@@ -6338,7 +6350,7 @@ button:not(:disabled):active {
 }
 .paywall-plan-price {
   margin-top: 1px;
-  font-size: clamp(13.5px, 3.6vw, 16px);
+  font-size: 16px;
   font-weight: 800;
   color: var(--color-primary-dark);
   letter-spacing: -.01em;
@@ -6352,48 +6364,89 @@ button:not(:disabled):active {
   color: var(--color-muted);
 }
 .paywall-activation-notice {
-  margin: 12px 0 14px;
-  padding: 11px 13px;
+  margin: 0;
+  padding: 0;
   border-radius: 12px;
   border: 1px solid var(--border-warm);
   background: var(--color-primary-soft);
   text-align: left;
 }
 .paywall-activation-help {
-  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-dark);
+  font: 600 13px/1.5 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
 }
 .paywall-activation-summary {
   width: 100%;
-  padding: 0;
+  min-height: 44px;
+  padding: 10px 12px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   cursor: pointer;
 }
-.paywall-activation-summary:hover .paywall-help-badge,
-.paywall-activation-summary:focus-visible .paywall-help-badge {
+.paywall-activation-help:hover .paywall-help-badge,
+.paywall-activation-help:focus-visible .paywall-help-badge {
   background: var(--color-primary);
   color: var(--color-on-accent);
 }
 .paywall-activation-copy {
   min-width: 0;
-  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 12px;
+}
+.paywall-activation-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows .22s ease, visibility .22s;
+}
+.paywall-activation-details.is-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.paywall-activation-chevron {
+  flex: 0 0 24px;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-primary-dark);
+  transition: transform .22s ease;
+}
+.paywall-activation-summary[aria-expanded="true"] .paywall-activation-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .paywall-activation-details,
+  .paywall-activation-chevron {
+    transition: none;
+  }
 }
 .paywall-activation-notice strong {
   display: block;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--color-ink);
+  text-wrap: balance;
 }
 .paywall-activation-notice p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
+  margin: 0;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--color-muted);
 }
@@ -6511,8 +6564,8 @@ button:not(:disabled):active {
   width: 100%;
 }
 .paywall-activation-notice.is-compact {
-  margin: 10px 0 12px;
-  padding: 9px 11px;
+  margin: 0;
+  padding: 0;
 }
 .mypass-panel {
   display: grid;
@@ -6602,7 +6655,7 @@ button:not(:disabled):active {
 .paywall-dev-plan-chips .chip {
   min-height: 30px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 14px;
 }
 .paywall-sub-actions {
   display: flex;
@@ -6617,6 +6670,20 @@ button:not(:disabled):active {
   align-items: center;
   justify-content: center;
   gap: 2px;
+}
+.paywall-footer {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.paywall-footer .unofficial-guide-note,
+.paywall-footer .paywall-legal-links {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.paywall-footer .paywall-legal-links {
+  gap: 2px 10px;
 }
 .paywall-sub-divider {
   color: var(--color-muted);
@@ -6687,8 +6754,9 @@ button:not(:disabled):active {
   margin-top: 4px;
 }
 .paywall-legal-links a {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 .paywall-restore-btn {
   min-height: 28px;
@@ -6697,7 +6765,7 @@ button:not(:disabled):active {
   border-radius: 999px;
   background: transparent;
   color: var(--color-primary-dark);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -6720,7 +6788,7 @@ button:not(:disabled):active {
   padding: 8px 10px;
 }
 .paywall-dev-label {
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 800;
   letter-spacing: .04em;
   color: var(--color-muted);
@@ -6734,11 +6802,11 @@ button:not(:disabled):active {
   display: grid;
   gap: 2px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
 }
 .paywall-dev-btn small {
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--color-muted);
 }

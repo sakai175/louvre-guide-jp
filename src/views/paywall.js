@@ -152,17 +152,34 @@ function compareTableMarkup(tr, {compact = false} = {}) {
 }
 
 function activationNoticeMarkup(tr, {compact = false} = {}) {
+  const bodyId = compact ? 'paywall-modal-activation-body' : 'paywall-activation-body';
   return `<div class="paywall-activation-notice ${compact ? 'is-compact' : ''}" role="note">
-    <div class="paywall-activation-help">
-      <button type="button" class="paywall-activation-summary" data-open-activation-example aria-haspopup="dialog" aria-label="${esc(tr('paywall.activationHelpAria'))}" title="${esc(tr('paywall.activationHelpAria'))}">
-        <div class="paywall-activation-copy">
-          <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
-          <p class="paywall-activation-body">${esc(tr('paywall.activationRuleSub'))}</p>
-        </div>
-        <span class="paywall-help-badge" aria-hidden="true">?</span>
-      </button>
+    <button type="button" class="paywall-activation-summary" data-toggle-activation-notice aria-expanded="false" aria-controls="${bodyId}">
+      <strong>${esc(tr('paywall.activationDeadlineNotice'))}</strong>
+      <span class="paywall-activation-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div id="${bodyId}" class="paywall-activation-details" inert>
+      <div class="paywall-activation-copy">
+        <p class="paywall-activation-body">${esc(tr('paywall.activationRuleSub'))}</p>
+        <button type="button" class="paywall-activation-help" data-open-activation-example aria-haspopup="dialog">
+          <span class="paywall-help-badge" aria-hidden="true">?</span>
+          ${esc(tr('paywall.activationHelpAria'))}
+        </button>
+      </div>
     </div>
   </div>`;
+}
+
+function wireActivationNotice(root) {
+  root?.querySelectorAll('[data-toggle-activation-notice]').forEach(button => {
+    button.addEventListener('click', () => {
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      const details = button.nextElementSibling;
+      button.setAttribute('aria-expanded', String(expanded));
+      details.inert = !expanded;
+      details.classList.toggle('is-open', expanded);
+    });
+  });
 }
 
 export function activationExamplePopupMarkup(ctx) {
@@ -354,21 +371,23 @@ export function paywallView(ctx) {
         <button type="button" class="paywall-free-btn" data-continue-free>
           ${esc(tr('paywall.continueFreeBtn'))}
         </button>
-        <div class="paywall-sub-actions">
-          <button type="button" class="paywall-restore-btn" data-restore-purchase>
-            ${esc(tr('paywall.restoreBtn'))}
-          </button>
-          ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
-          <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="paywall">
-            ${esc(tr('paywall.devCodeBtn'))}
-          </button>` : ''}
+        <div class="paywall-footer">
+          <div class="paywall-sub-actions">
+            <button type="button" class="paywall-restore-btn" data-restore-purchase>
+              ${esc(tr('paywall.restoreBtn'))}
+            </button>
+            ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
+            <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="paywall">
+              ${esc(tr('paywall.devCodeBtn'))}
+            </button>` : ''}
+          </div>
+          <p class="unofficial-guide-note" role="note">${esc(tr('settings.infoServiceBody'))}</p>
+          <nav class="legal-links-inline paywall-legal-links" aria-label="${esc(tr('settings.legalLinksLabel'))}">
+            <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
+            <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
+            <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
+          </nav>
         </div>
-        <p class="unofficial-guide-note" role="note">${esc(tr('settings.infoServiceBody'))}</p>
-        <nav class="legal-links-inline paywall-legal-links" aria-label="${esc(tr('settings.legalLinksLabel'))}">
-          <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
-          <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
-          <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
-        </nav>
         ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: false}) : ''}
       </div>
     </section>
@@ -377,6 +396,7 @@ export function paywallView(ctx) {
 
 export function wirePaywallView(ctx) {
   const screen = typeof document !== 'undefined' ? document.querySelector('.paywall-screen') : null;
+  wireActivationNotice(screen);
   const mounted = screen ? mountCurioInstances(screen, {maxPerRoot: 1}) : [];
   const curio = mounted[0] || null;
 
@@ -490,21 +510,23 @@ export function paywallModalMarkup(ctx) {
           ${esc(tr('app.closeBtn'))}
         </button>
       </div>
-      <div class="paywall-modal-utility-row">
-        <button type="button" class="paywall-restore-btn" data-restore-purchase-modal>
-          ${esc(tr('paywall.restoreBtn'))}
-        </button>
-        ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
-        <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="modal">
-          ${esc(tr('paywall.devCodeBtn'))}
-        </button>` : ''}
+      <div class="paywall-footer">
+        <div class="paywall-modal-utility-row">
+          <button type="button" class="paywall-restore-btn" data-restore-purchase-modal>
+            ${esc(tr('paywall.restoreBtn'))}
+          </button>
+          ${devCodeEnabled ? `<span class="paywall-sub-divider" aria-hidden="true">・</span>
+          <button type="button" class="paywall-restore-btn paywall-dev-code-btn" data-open-dev-code="modal">
+            ${esc(tr('paywall.devCodeBtn'))}
+          </button>` : ''}
+        </div>
+        <p class="unofficial-guide-note is-compact" role="note">${esc(tr('settings.infoServiceBody'))}</p>
+        <nav class="legal-links-inline paywall-legal-links is-compact" aria-label="${esc(tr('settings.legalLinksLabel'))}">
+          <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
+          <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
+          <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
+        </nav>
       </div>
-      <p class="unofficial-guide-note is-compact" role="note">${esc(tr('settings.infoServiceBody'))}</p>
-      <nav class="legal-links-inline paywall-legal-links is-compact" aria-label="${esc(tr('settings.legalLinksLabel'))}">
-        <a target="_blank" rel="noopener noreferrer" href="./terms.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.termsLink'))}</a>
-        <a target="_blank" rel="noopener noreferrer" href="./privacy.html#${lang === 'en' || lang === 'fr' ? lang : 'ja'}">${esc(tr('settings.privacyLink'))}</a>
-        <a target="_blank" rel="noopener noreferrer" href="./tokushoho.html">${esc(tr('settings.tokushohoLink'))}</a>
-      </nav>
       ${devTestEnabled ? devTestMarkup(tr, storeBuy.planId, {isModal: true}) : ''}
     </div>
   </section>`;
@@ -512,6 +534,7 @@ export function paywallModalMarkup(ctx) {
 
 export function wirePaywallModal(ctx, root = document) {
   const sheet = root.querySelector('.paywall-modal-sheet');
+  wireActivationNotice(sheet);
   const mounted = sheet ? mountCurioInstances(sheet, {maxPerRoot: 1}) : [];
   const curio = mounted[0] || null;
   root.querySelectorAll('[data-close-paywall-modal]').forEach(el => {

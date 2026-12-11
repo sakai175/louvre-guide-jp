@@ -1,4 +1,5 @@
 import {APP_NAME} from './app-config.js';
+import {applyReadableTypography, watchTypography} from './app/typography.js';
 import {detectBrowserLang, ensureWorkLocale, getLangMeta, normalizeLang, setLang, t} from './i18n.js';
 import {indexNavigationGraph, navigationStateFromRoute} from './navigation.js';
 import {timeCourseBounds} from './my-plan.js';
@@ -159,6 +160,7 @@ applyTheme(persistedBoot?.themeMode || 'light');
 
 document.title = APP_NAME;
 const app = document.querySelector('#app');
+watchTypography(app);
 const appBase = new URL('../', import.meta.url);
 const iconUrl = new URL('icons/icon-192.png', appBase).href;
 const monaUrl = new URL('images/mona.jpg', appBase).href;
@@ -202,6 +204,8 @@ if (!skipSplashImmediate) {
 } else {
   app.innerHTML = `<div class="boot-loading"><p>${esc(t('app.loading', null, bootLang))}</p></div>`;
 }
+
+applyReadableTypography(app);
 
 const [[works, routes, sources, navigationGraph, artworkImages, imageCredits], r2Manifest] = await Promise.all([
   Promise.all([
@@ -1003,6 +1007,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
     const hasMini = Boolean(ctx.audio.miniPlayerContext());
     overlayHost.innerHTML = overlaysMarkup(hasMini);
     wireOverlayHost(overlayHost);
+    applyReadableTypography(app);
     ctx.audio.syncSeekBars();
     if (shouldAnimateLayer) {
       const sheet = overlayHost.querySelector('.work-sheet, .audio-settings-sheet, .bulk-save-sheet, .catalog-add-sheet, .paywall-modal-sheet, .share-modal-sheet, .share-popup-dialog');
@@ -1014,6 +1019,7 @@ function render({skipTransition = false, overlayOnly = false} = {}) {
   }
 
   renderContent();
+  applyReadableTypography(app);
   if (kind && !skipTransition && !reduceMotion) {
     if (kind === 'tab' && prevPageMeta?.tab !== pageMeta.tab) {
       applyTransientClass(app.querySelector('.bottom-tabs button.active'), 'guide-tab-arrive');
